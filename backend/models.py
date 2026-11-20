@@ -1,9 +1,10 @@
 """Database models for the InterTaxi backend."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import has_request_context, request
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text
 
 db = SQLAlchemy()
 
@@ -146,3 +147,106 @@ class Booking(db.Model):
             'requested_seats': self.requested_seats,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+
+
+class DriverVerification(db.Model):
+    __tablename__ = 'driver_verifications'
+    __table_args__ = (
+        db.UniqueConstraint('driver_id', 'idempotency_key', name='uq_verification_driver_idempotency'),
+        db.Index(
+            'uq_driver_one_pending_verification', 'driver_id', unique=True,
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+    )
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    document_type = db.Column(db.String(24), nullable=False)
+    document_image_key = db.Column(db.String(255), nullable=False)
+    selfie_image_key = db.Column(db.String(255), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='pending', index=True)
+    reject_reason = db.Column(db.String(500), nullable=True)
+    reviewed_by = db.Column(db.String(128), nullable=True)
+    reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    idempotency_key = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    def to_driver_dict(self):
+        return {
+            'id': self.id,
+            'document_type': self.document_type,
+            'status': self.status,
+            'reject_reason': self.reject_reason,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+    def to_admin_dict(self):
+        return {
+            **self.to_driver_dict(),
+            'driver_id': self.driver_id,
+            'reviewed_by': self.reviewed_by,
+            'reviewed_at': self.reviewed_at.isoformat() if self.reviewed_at else None,
+        }
+
+
+class DriverNotification(db.Model):
+    __tablename__ = 'notifications'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    verification_id = db.Column(db.String(36), nullable=True, index=True)
+    message = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    read_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'verification_id': self.verification_id,
+            'message': self.message,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'read_at': self.read_at.isoformat() if self.read_at else None,
+        }
+
+
+class VerificationSubmissionAttempt(db.Model):
+    __tablename__ = 'verification_submission_attempts'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class VerificationAuditLog(db.Model):
+    __tablename__ = 'audit_logs'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    verification_id = db.Column(db.String(36), nullable=False, index=True)
+    actor_admin_id = db.Column(db.String(36), nullable=False, index=True)
+    action = db.Column(db.String(16), nullable=False)
+    reason = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class AdminAccount(db.Model):
+    __tablename__ = 'admin_accounts'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    username = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(512), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class AdminSession(db.Model):
+    __tablename__ = 'admin_sessions'
+    token_hash = db.Column(db.String(64), primary_key=True)
+    admin_id = db.Column(db.String(36), nullable=False, index=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class AdminLoginAttempt(db.Model):
+    """Persistent rate-limit counters shared by all application instances."""
+    __tablename__ = 'admin_login_attempts'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    fingerprint = db.Column(db.String(64), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)

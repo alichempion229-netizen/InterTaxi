@@ -14,23 +14,35 @@ import io
 import json
 import os
 import logging
+import hashlib
+import hmac
+import secrets
 import shutil
 import tempfile
 import uuid
 import warnings
-from datetime import datetime, timezone
-from flask import Flask, request, render_template_string, send_from_directory
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from flask import Flask, request, render_template_string, send_from_directory, send_file, g
 from flask_cors import CORS
-from flask_socketio import SocketIO, emit
-from sqlalchemy import MetaData, Table, inspect, text
-from models import db, Trip, Booking, UserProfile
+from dotenv import load_dotenv
+from flask_socketio import SocketIO, emit, join_room
+from sqlalchemy import MetaData, Table, inspect, text, update
+from sqlalchemy.exc import IntegrityError
+from models import (
+    db, Trip, Booking, UserProfile, DriverVerification, DriverNotification,
+    VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
+    VerificationSubmissionAttempt,
+)
 from PIL import Image, ImageOps, UnidentifiedImageError
+from storage import create_verification_storage
 
 # ---------------------------------------------------------------------------
 # App & DB setup
 # ---------------------------------------------------------------------------
 app = Flask(__name__)
 basedir = os.path.abspath(os.path.dirname(__file__))
+load_dotenv(os.path.join(basedir, '.env'))
 
 # Prefer DATABASE_URL (e.g. Render PostgreSQL) so data survives redeploys on
 # the ephemeral Render filesystem; fall back to a local SQLite file.
@@ -44,8 +56,47 @@ app.config['SQLALCHEMY_DATABASE_URI'] = database_url or (
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024
 CORS(app)
-UPLOAD_ROOT = os.environ.get('UPLOAD_ROOT', os.path.join(basedir, 'uploads'))
+UPLOAD_ROOT = os.path.realpath(os.environ.get('UPLOAD_ROOT', os.path.join(basedir, 'uploads')))
 MAX_TRIP_PHOTO_BYTES = 8 * 1024 * 1024
+MAX_VERIFICATION_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_VERIFICATION_IMAGE_PIXELS = 40_000_000
+VERIFICATION_STORAGE_ROOT = os.path.realpath(os.environ.get(
+    'VERIFICATION_STORAGE_ROOT', os.path.join(basedir, 'private_verifications')
+))
+ADMIN_SESSION_HOURS = 8
+
+if os.path.commonpath((UPLOAD_ROOT, VERIFICATION_STORAGE_ROOT)) in {
+    UPLOAD_ROOT, VERIFICATION_STORAGE_ROOT,
+}:
+    raise RuntimeError('Verification storage must be outside the public upload directory.')
+
+
+def _verification_storage():
+    storage_env = dict(os.environ)
+    storage_env['VERIFICATION_STORAGE_ROOT'] = VERIFICATION_STORAGE_ROOT
+    return create_verification_storage(storage_env)
+
+
+@app.after_request
+def standardize_api_error_response(response):
+    """Return one error envelope for REST failures, including legacy routes."""
+    if not request.path.startswith('/api/') or response.status_code < 400:
+        return response
+    body = response.get_json(silent=True)
+    if isinstance(body, dict) and isinstance(body.get('error'), dict):
+        return response
+    message = 'Request failed.'
+    if isinstance(body, dict):
+        raw_message = body.get('error') or body.get('message')
+        if isinstance(raw_message, str) and raw_message.strip():
+            message = raw_message
+    elif response.status_code == 404:
+        message = 'Resource not found.'
+    payload = {'error': {'code': 'REQUEST_FAILED', 'message': message}}
+    return app.response_class(
+        json.dumps(payload), status=response.status_code,
+        mimetype='application/json',
+    )
 
 db.init_app(app)
 
@@ -226,8 +277,8 @@ def _firebase_uid_from_request():
         return _firebase_uid_for_token(token.strip()), None
     except ImportError:
         return None, ({'ok': False, 'error': 'Authentication is unavailable'}, 503)
-    except Exception as error:
-        logger.warning('Rejected invalid Firebase ID token', exc_info=True)
+    except Exception:
+        logger.warning('Rejected invalid Firebase ID token.')
         return None, ({'ok': False, 'error': 'Not authorized'}, 401)
 
 
@@ -259,8 +310,438 @@ def send_push(user_id, title, body, data=None):
         ))
         return True
     except Exception:
-        logger.exception('Could not send push notification to %s', user_id)
+        logger.warning('Could not send push notification.')
         return False
+
+
+def _api_error(code, message, status):
+    return {'error': {'code': code, 'message': message}}, status
+
+
+def _verification_status_for(driver_id):
+    return DriverVerification.query.filter_by(driver_id=driver_id).order_by(
+        DriverVerification.created_at.desc(), DriverVerification.id.desc()
+    ).first()
+
+
+def _driver_is_approved(driver_id):
+    latest = _verification_status_for(driver_id)
+    return latest is not None and latest.status == 'approved'
+
+
+def _driver_eligibility_error(driver_id):
+    if not _driver_is_approved(driver_id):
+        return _api_error(
+            'DRIVER_VERIFICATION_REQUIRED',
+            'An approved driver verification is required for this action.',
+            403,
+        )
+    return None
+
+
+def _password_hash(password, salt=None):
+    salt_bytes = salt or secrets.token_bytes(16)
+    result = hashlib.scrypt(
+        password.encode('utf-8'), salt=salt_bytes, n=2**14, r=8, p=1,
+        dklen=64,
+    )
+    return f"scrypt$16384$8$1${salt_bytes.hex()}${result.hex()}"
+
+
+def _password_matches(password, encoded):
+    try:
+        algorithm, n, r, p, salt_hex, expected_hex = encoded.split('$')
+        if algorithm != 'scrypt':
+            return False
+        actual = hashlib.scrypt(
+            password.encode('utf-8'), salt=bytes.fromhex(salt_hex),
+            n=int(n), r=int(r), p=int(p), dklen=64,
+        )
+        return hmac.compare_digest(actual.hex(), expected_hex)
+    except (ValueError, TypeError):
+        return False
+
+
+def _admin_from_request():
+    scheme, _, token = request.headers.get('Authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not token.strip():
+        return None
+    token_hash = hashlib.sha256(token.strip().encode('utf-8')).hexdigest()
+    session = db.session.get(AdminSession, token_hash)
+    if session is None:
+        return None
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        db.session.delete(session)
+        db.session.commit()
+        return None
+    admin = db.session.get(AdminAccount, session.admin_id)
+    if admin is None:
+        return None
+    return admin
+
+
+def require_admin(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        admin = _admin_from_request()
+        if admin is None:
+            return _api_error('ADMIN_AUTH_REQUIRED', 'Administrator authentication required.', 401)
+        g.admin_account = admin
+        return function(*args, **kwargs)
+    return wrapped
+
+
+def _save_private_verification_image(upload):
+    raw = upload.stream.read(MAX_VERIFICATION_IMAGE_BYTES + 1)
+    if not raw:
+        raise ValueError('Image is empty.')
+    if len(raw) > MAX_VERIFICATION_IMAGE_BYTES:
+        raise OverflowError('Each image must be 8 MB or smaller.')
+    if raw.startswith(b'\xff\xd8\xff'):
+        expected_format = 'JPEG'
+    elif raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        expected_format = 'PNG'
+    elif len(raw) >= 12 and raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':
+        expected_format = 'WEBP'
+    else:
+        raise ValueError('Image must be a real JPEG, PNG, or WebP file.')
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(raw)) as probe:
+                if probe.format != expected_format:
+                    raise ValueError('Image bytes do not match the image format.')
+                if (probe.width > 12_000 or probe.height > 12_000
+                        or probe.width * probe.height > MAX_VERIFICATION_IMAGE_PIXELS):
+                    raise ValueError('Image dimensions are too large.')
+                probe.verify()
+            with Image.open(io.BytesIO(raw)) as source:
+                source.load()
+                oriented = ImageOps.exif_transpose(source).convert('RGB')
+                oriented.thumbnail((4000, 4000), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                # Re-encoding strips EXIF, including GPS metadata.
+                oriented.save(output, format='JPEG', quality=90, optimize=True)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning,
+            OSError, UnidentifiedImageError) as error:
+        raise ValueError('Image is corrupt or unsupported.') from error
+
+    key = f'{uuid.uuid4().hex}.jpg'
+    _verification_storage().put(key, output.getvalue())
+    return key
+
+
+def _delete_verification_image(key):
+    try:
+        _verification_storage().delete(key)
+    except Exception:
+        logger.warning('Could not clean up a verification image object.')
+
+
+@app.route('/api/driver/verifications', methods=['POST'])
+def submit_driver_verification():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    storage_backend = os.environ.get('VERIFICATION_STORAGE_BACKEND', 'local').strip().lower()
+    if (storage_backend != 's3' and
+            (os.environ.get('APP_ENV', '').lower() == 'production' or os.environ.get('RENDER'))):
+        return _api_error('STORAGE_NOT_CONFIGURED', 'Production verification storage is not configured.', 503)
+    if storage_backend == 's3':
+        try:
+            _verification_storage()
+        except Exception:
+            return _api_error('STORAGE_NOT_CONFIGURED', 'Verification object storage is not configured.', 503)
+    idempotency_key = request.form.get('idempotency_key', '').strip()
+    document_type = request.form.get('document_type', '').strip().lower()
+    if not idempotency_key or len(idempotency_key) > 64:
+        return _api_error('INVALID_IDEMPOTENCY_KEY', 'A valid idempotency key is required.', 400)
+    if db.engine.dialect.name == 'postgresql':
+        db.session.execute(
+            text('SELECT pg_advisory_xact_lock(hashtext(:driver_id))'),
+            {'driver_id': driver_id},
+        )
+    existing = DriverVerification.query.filter_by(
+        driver_id=driver_id, idempotency_key=idempotency_key
+    ).first()
+    if existing is not None:
+        return {'verification': existing.to_driver_dict(), 'duplicate': True}, 200
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=10)
+    VerificationSubmissionAttempt.query.filter(
+        VerificationSubmissionAttempt.created_at < datetime.now(timezone.utc) - timedelta(hours=24)
+    ).delete(synchronize_session=False)
+    recent_count = VerificationSubmissionAttempt.query.filter(
+        VerificationSubmissionAttempt.driver_id == driver_id,
+        VerificationSubmissionAttempt.created_at >= cutoff,
+    ).count()
+    if recent_count >= 5:
+        return _api_error('RATE_LIMITED', 'Too many submissions. Try again later.', 429)
+    db.session.add(VerificationSubmissionAttempt(driver_id=driver_id))
+    db.session.commit()
+    if document_type not in {'passport', 'driving_license'}:
+        return _api_error('INVALID_DOCUMENT_TYPE', 'Document type must be passport or driving_license.', 400)
+    latest = _verification_status_for(driver_id)
+    if latest is not None and latest.status == 'approved':
+        return _api_error('ALREADY_APPROVED', 'This driver is already approved.', 409)
+    if latest is not None and latest.status == 'pending':
+        return _api_error('VERIFICATION_PENDING', 'A verification is already pending.', 409)
+    if latest is not None and latest.status != 'rejected':
+        return _api_error('INVALID_VERIFICATION_STATE', 'The current verification state does not allow resubmission.', 409)
+    document = request.files.get('document_image')
+    selfie = request.files.get('selfie_image')
+    if document is None or selfie is None:
+        return _api_error('IMAGES_REQUIRED', 'Document and selfie images are required.', 400)
+    stored_keys = []
+    try:
+        document_key = _save_private_verification_image(document)
+        stored_keys.append(document_key)
+        selfie_key = _save_private_verification_image(selfie)
+        stored_keys.append(selfie_key)
+        verification = DriverVerification(
+            driver_id=driver_id, document_type=document_type,
+            document_image_key=document_key, selfie_image_key=selfie_key,
+            status='pending', idempotency_key=idempotency_key,
+        )
+        db.session.add(verification)
+        db.session.commit()
+    except OverflowError as error:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        return _api_error('IMAGE_TOO_LARGE', str(error), 413)
+    except ValueError as error:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        return _api_error('INVALID_IMAGE', str(error), 400)
+    except IntegrityError:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        existing = DriverVerification.query.filter_by(
+            driver_id=driver_id, idempotency_key=idempotency_key
+        ).first()
+        if existing is not None:
+            return {'verification': existing.to_driver_dict(), 'duplicate': True}, 200
+        latest = _verification_status_for(driver_id)
+        if latest is not None and latest.status == 'pending':
+            return _api_error('VERIFICATION_PENDING', 'A verification is already pending.', 409)
+        if latest is not None and latest.status == 'approved':
+            return _api_error('ALREADY_APPROVED', 'This driver is already approved.', 409)
+        logger.warning('Verification submission constraint failed.')
+        return _api_error('SUBMISSION_FAILED', 'Could not submit verification.', 500)
+    except Exception:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        logger.warning('Driver verification submission failed.')
+        return _api_error('SUBMISSION_FAILED', 'Could not submit verification.', 500)
+    return {'verification': verification.to_driver_dict(), 'duplicate': False}, 201
+
+
+@app.route('/api/driver/verification', methods=['GET'])
+def get_my_driver_verification():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    verification = _verification_status_for(driver_id)
+    return {'verification': verification.to_driver_dict() if verification else None}, 200
+
+
+@app.route('/api/driver/notifications', methods=['GET'])
+def get_my_driver_notifications():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    notifications = DriverNotification.query.filter_by(driver_id=driver_id).order_by(
+        DriverNotification.created_at.desc()
+    ).limit(100).all()
+    return {'notifications': [item.to_dict() for item in notifications]}, 200
+
+
+@app.route('/api/admin/login', methods=['POST'])
+def admin_login():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get('username', '')).strip()
+    password = str(data.get('password', ''))
+    if len(username) > 120 or len(password) > 1024:
+        return _api_error('INVALID_CREDENTIALS', 'Invalid username or password.', 401)
+    now = datetime.now(timezone.utc)
+    fingerprint = hashlib.sha256(
+        f"{request.remote_addr or ''}\0{username.casefold()}".encode('utf-8')
+    ).hexdigest()
+    if db.engine.dialect.name == 'postgresql':
+        db.session.execute(
+            text('SELECT pg_advisory_xact_lock(hashtext(:fingerprint))'),
+            {'fingerprint': fingerprint},
+        )
+    AdminLoginAttempt.query.filter(
+        AdminLoginAttempt.created_at < now - timedelta(days=2)
+    ).delete(synchronize_session=False)
+    attempt_count = AdminLoginAttempt.query.filter(
+        AdminLoginAttempt.fingerprint == fingerprint,
+        AdminLoginAttempt.created_at >= now - timedelta(minutes=15),
+    ).count()
+    if attempt_count >= 10:
+        db.session.commit()
+        return _api_error('RATE_LIMITED', 'Too many login attempts. Try again in 15 minutes.', 429)
+    account = AdminAccount.query.filter_by(username=username).first()
+    if account is None or not _password_matches(password, account.password_hash):
+        db.session.add(AdminLoginAttempt(fingerprint=fingerprint, created_at=now))
+        db.session.commit()
+        return _api_error('INVALID_CREDENTIALS', 'Invalid username or password.', 401)
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=ADMIN_SESSION_HOURS)
+    db.session.add(AdminSession(
+        token_hash=token_hash, admin_id=account.id, expires_at=expires_at,
+    ))
+    db.session.commit()
+    return {
+        'access_token': token,
+        'token_type': 'Bearer',
+        'expires_at': expires_at.isoformat(),
+    }, 200
+
+
+@app.route('/api/admin/verifications', methods=['GET'])
+@require_admin
+def list_admin_verifications():
+    status = request.args.get('status', '').strip().lower()
+    search = request.args.get('search', '').strip()
+    try:
+        page = max(1, int(request.args.get('page', '1')))
+        per_page = min(100, max(1, int(request.args.get('per_page', '25'))))
+    except ValueError:
+        return _api_error('INVALID_PAGINATION', 'Page and per_page must be integers.', 400)
+    query = DriverVerification.query
+    if status:
+        if status not in {'pending', 'approved', 'rejected'}:
+            return _api_error('INVALID_STATUS', 'Unknown verification status.', 400)
+        query = query.filter_by(status=status)
+    if search:
+        query = query.filter(DriverVerification.driver_id.ilike(f'%{search[:128]}%'))
+    total = query.count()
+    counts = {
+        item_status: DriverVerification.query.filter_by(status=item_status).count()
+        for item_status in ('pending', 'approved', 'rejected')
+    }
+    items = query.order_by(DriverVerification.created_at.desc()).offset(
+        (page - 1) * per_page
+    ).limit(per_page).all()
+    return {
+        'items': [{
+            **item.to_admin_dict(),
+            'document_image_url': f'/api/admin/verifications/{item.id}/images/document',
+            'selfie_image_url': f'/api/admin/verifications/{item.id}/images/selfie',
+        } for item in items],
+        'page': page, 'per_page': per_page, 'total': total,
+        'pages': (total + per_page - 1) // per_page,
+        'counts': counts,
+    }, 200
+
+
+@app.route('/api/admin/verifications/<verification_id>', methods=['GET'])
+@require_admin
+def get_admin_verification(verification_id):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error('NOT_FOUND', 'Verification not found.', 404)
+    return {
+        'verification': {
+            **verification.to_admin_dict(),
+            'document_image_url': f'/api/admin/verifications/{verification.id}/images/document',
+            'selfie_image_url': f'/api/admin/verifications/{verification.id}/images/selfie',
+        }
+    }, 200
+
+
+@app.route('/api/admin/verifications/<verification_id>/images/<kind>', methods=['GET'])
+@require_admin
+def get_admin_verification_image(verification_id, kind):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error('NOT_FOUND', 'Verification not found.', 404)
+    keys = {'document': verification.document_image_key, 'selfie': verification.selfie_image_key}
+    key = keys.get(kind)
+    if key is None or os.path.basename(key) != key:
+        return _api_error('NOT_FOUND', 'Image not found.', 404)
+    if not key:
+        return _api_error('NOT_FOUND', 'Image not found.', 404)
+    try:
+        image = _verification_storage().get(key)
+    except FileNotFoundError:
+        return _api_error('NOT_FOUND', 'Image not found.', 404)
+    except Exception:
+        logger.warning('Could not read a private verification image.')
+        return _api_error('STORAGE_UNAVAILABLE', 'Image storage is unavailable.', 503)
+    response = send_file(io.BytesIO(image), mimetype='image/jpeg', conditional=False, max_age=0)
+    response.headers['Cache-Control'] = 'no-store, private'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+def _review_verification(verification_id, decision, reason=''):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error('NOT_FOUND', 'Verification not found.', 404)
+    if verification.status != 'pending':
+        return _api_error('ALREADY_REVIEWED', 'Verification has already been reviewed.', 409)
+    if decision == 'rejected' and not 3 <= len(reason) <= 500:
+        return _api_error('INVALID_REASON', 'Rejection reason must contain 3 to 500 characters.', 400)
+    admin = g.admin_account
+    now = datetime.now(timezone.utc)
+    result = db.session.execute(
+        update(DriverVerification)
+        .where(DriverVerification.id == verification_id, DriverVerification.status == 'pending')
+        .values(
+            status=decision,
+            reject_reason=reason if decision == 'rejected' else None,
+            reviewed_by=admin.id,
+            reviewed_at=now,
+            updated_at=now,
+        )
+    )
+    if result.rowcount != 1:
+        db.session.rollback()
+        return _api_error('ALREADY_REVIEWED', 'Verification has already been reviewed.', 409)
+    message = (
+        'Шумо аз санҷиш гузаштед, метавонед барномаро истифода баред'
+        if decision == 'approved' else reason
+    )
+    db.session.add(VerificationAuditLog(
+        verification_id=verification_id, actor_admin_id=admin.id,
+        action=decision, reason=reason if decision == 'rejected' else None,
+    ))
+    db.session.add(DriverNotification(
+        driver_id=verification.driver_id, verification_id=verification_id,
+        message=message,
+    ))
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.warning('Verification review transaction failed.')
+        return _api_error('REVIEW_FAILED', 'Could not save verification review.', 500)
+    db.session.refresh(verification)
+    return {'verification': verification.to_admin_dict()}, 200
+
+
+@app.route('/api/admin/verifications/<verification_id>/approve', methods=['POST'])
+@require_admin
+def approve_admin_verification(verification_id):
+    return _review_verification(verification_id, 'approved')
+
+
+@app.route('/api/admin/verifications/<verification_id>/reject', methods=['POST'])
+@require_admin
+def reject_admin_verification(verification_id):
+    data = request.get_json(silent=True) or {}
+    reason = str(data.get('reason', '')).strip()
+    return _review_verification(verification_id, 'rejected', reason)
 
 
 # ---------------------------------------------------------------------------
@@ -326,6 +807,8 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     """
     if not isinstance(data, dict):
         return None, 'Invalid payload — expected JSON object'
+    if not owner_uid or not _driver_is_approved(owner_uid):
+        return None, 'Driver verification must be approved before going online'
 
     required = ['from_location', 'to_location', 'departure_time', 'price', 'available_seats']
     missing = [f for f in required if f not in data or not str(data[f]).strip()]
@@ -341,7 +824,7 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
         return None, 'Price and available_seats must be positive integers'
 
     trip = Trip(
-        driver_id=data.get('driver_id', fallback_driver_id),
+        driver_id=owner_uid,
         owner_uid=owner_uid,
         driver_name=data.get('driver_name', '').strip(),
         driver_phone=data.get('driver_phone', '').strip(),
@@ -381,14 +864,15 @@ def create_trip_rest():
     if auth_error:
         return auth_error
 
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+
     data = request.get_json(silent=True) or {}
     trip, error = _create_trip(data, owner_uid=owner_uid)
     if error:
         return {'error': error}, 400
-    logger.info(
-        f'REST trip posted: {trip.id} | '
-        f'{trip.from_location} -> {trip.to_location}'
-    )
+    logger.info('Driver trip posted.')
     # Notify connected passengers in real time as well.
     socketio.emit('new_trip', trip.to_dict())
     return {'trip': trip.to_dict()}, 201
@@ -399,6 +883,9 @@ def upload_trip_photos(trip_id):
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
         return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return {'ok': False, 'error': 'Trip not found'}, 404
@@ -551,16 +1038,15 @@ def start_trip_rest(trip_id):
     if error:
         return error
 
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return {'ok': False, 'error': 'Trip not found'}, 404
     if trip.owner_uid != owner_uid:
-        print(
-            f"START 403 token_uid={owner_uid!r} trip_id={trip.id!r} "
-            f"driver_id={getattr(trip, 'driver_id', None)!r} "
-            f"owner_uid={trip.owner_uid!r} status={trip.status!r}",
-            flush=True,
-        )
+        logger.warning('Rejected trip start by a non-owner.')
         return {'ok': False, 'error': 'Not authorized'}, 403
     if trip.status not in {'active', 'booked'}:
         return {'ok': False, 'error': 'Trip cannot be started'}, 409
@@ -647,7 +1133,8 @@ def _create_booking(data, passenger_uid=None):
     db.session.add(booking)
     db.session.commit()
     socketio.emit('trip_updated', trip.to_dict())
-    socketio.emit('passenger_booked', booking.to_dict())
+    if trip.owner_uid:
+        socketio.emit('passenger_booked', booking.to_dict(), to=f'driver:{trip.owner_uid}')
     send_push(
         trip.owner_uid,
         'New booking request',
@@ -661,6 +1148,18 @@ def _create_booking(data, passenger_uid=None):
 def get_bookings_rest():
     driver_id = request.args.get('driver_id', '').strip()
     passenger_phone = request.args.get('passenger_phone', '').strip()
+    if driver_id:
+        owner_uid, auth_error = _firebase_uid_from_request()
+        if auth_error:
+            return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        eligibility_error = _driver_eligibility_error(owner_uid)
+        if eligibility_error:
+            return eligibility_error
+        owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid).subquery()
+        bookings = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids)).order_by(
+            Booking.created_at.desc()
+        ).all()
+        return {'bookings': [booking.to_dict() for booking in bookings]}, 200
     if not driver_id and not passenger_phone:
         return {'bookings': []}, 200
     query = Booking.query
@@ -690,15 +1189,14 @@ def create_booking_rest():
 
 @app.route('/api/bookings', methods=['DELETE'])
 def delete_bookings_rest():
-    driver_id = request.args.get('driver_id', '').strip()
-    passenger_phone = request.args.get('passenger_phone', '').strip()
-    if not driver_id and not passenger_phone:
-        return {'ok': False, 'error': 'User identifier is required'}, 400
-    query = Booking.query
-    if driver_id:
-        query = query.filter_by(driver_id=driver_id)
-    if passenger_phone:
-        query = query.filter_by(passenger_phone=passenger_phone)
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid).subquery()
+    query = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids))
     deleted = query.delete(synchronize_session=False)
     db.session.commit()
     return {'ok': True, 'deleted': deleted}, 200
@@ -707,13 +1205,19 @@ def delete_bookings_rest():
 @app.route('/api/bookings/<booking_id>/decision', methods=['POST'])
 def decide_booking_rest(booking_id):
     """Driver accepts or rejects a passenger booking."""
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
     data = request.get_json(silent=True) or {}
     decision = str(data.get('decision', '')).strip().lower()
-    driver_id = str(data.get('driver_id', '')).strip()
     booking = db.session.get(Booking, booking_id)
     if booking is None:
         return {'ok': False, 'error': 'Booking not found'}, 404
-    if driver_id and booking.driver_id != driver_id:
+    booking_trip = db.session.get(Trip, booking.trip_id)
+    if booking_trip is None or booking_trip.owner_uid != owner_uid:
         return {'ok': False, 'error': 'Booking does not belong to this driver'}, 403
     if decision not in ('approved', 'rejected'):
         return {'ok': False, 'error': 'Invalid decision'}, 400
@@ -762,9 +1266,17 @@ def delete_trip_rest(trip_id):
     is removed from the database and a `trip_deleted` event is broadcast to
     ALL connected clients so every driver/passenger list updates instantly.
     """
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
     trip = Trip.query.get(trip_id)
     if not trip:
         return {'ok': False, 'error': 'Trip not found'}, 404
+    if trip.owner_uid != owner_uid:
+        return _api_error('NOT_AUTHORIZED', 'Trip does not belong to this driver.', 403)
     db.session.delete(trip)
     db.session.commit()
     logger.info(f'Trip deleted via REST: {trip_id}')
@@ -786,9 +1298,19 @@ def health():
 # Socket.IO events
 # ---------------------------------------------------------------------------
 @socketio.on('connect')
-def handle_connect():
+def handle_connect(auth=None):
     """Send the current list of active trips to the newly connected client."""
     logger.info(f'Client connected: {request.sid}')
+    token = auth.get('token') if isinstance(auth, dict) else None
+    if token:
+        try:
+            uid = _firebase_uid_for_token(str(token))
+            if _driver_is_approved(uid):
+                join_room('approved_drivers')
+                join_room(f'driver:{uid}')
+        except Exception:
+            # Guests may browse passenger trips but never receive ride offers.
+            pass
     trips = Trip.query.filter_by(status='active').order_by(Trip.created_at.desc()).all()
     emit('trips_list', {'trips': [t.to_dict() for t in trips]})
 
@@ -807,12 +1329,6 @@ def handle_post_trip(data):
         from_location, to_location, departure_time,
         price (int), available_seats (int)
     """
-    log_data = dict(data) if isinstance(data, dict) else data
-    if isinstance(log_data, dict):
-        log_data.pop('token', None)
-        log_data.pop('id_token', None)
-    logger.info(f'📥 post_trip received: {log_data}')
-
     token = (
         (data.get('token') or data.get('id_token'))
         if isinstance(data, dict)
@@ -825,6 +1341,9 @@ def handle_post_trip(data):
         owner_uid = _firebase_uid_for_token(str(token))
     except Exception:
         emit('error', {'message': 'Authentication required'})
+        return
+    if not _driver_is_approved(owner_uid):
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
         return
 
     trip_data = {
@@ -840,7 +1359,7 @@ def handle_post_trip(data):
         emit('error', {'message': error})
         return
 
-    logger.info(f'New trip posted: {trip.id} | {trip.from_location} -> {trip.to_location}')
+    logger.info('Socket driver trip posted.')
 
     # Broadcast to ALL connected clients (including the poster)
     emit('new_trip', trip.to_dict(), broadcast=True)
@@ -855,6 +1374,18 @@ def handle_delete_trip(data):
     {'id': ...} is broadcast to ALL connected clients (drivers AND
     passengers) so their lists update in real time.
     """
+    token = data.get('token') if isinstance(data, dict) else None
+    if not token:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    try:
+        owner_uid = _firebase_uid_for_token(str(token))
+    except Exception:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    if not _driver_is_approved(owner_uid):
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        return
     trip_id = None
     if isinstance(data, dict):
         trip_id = data.get('trip_id') or data.get('id')
@@ -868,6 +1399,8 @@ def handle_delete_trip(data):
     trip = Trip.query.get(trip_id)
     if not trip:
         return {'ok': False, 'error': 'Trip not found'}
+    if trip.owner_uid != owner_uid:
+        return {'ok': False, 'error': 'Not authorized'}
 
     db.session.delete(trip)
     db.session.commit()
@@ -918,9 +1451,7 @@ def handle_book_trip(data):
     booking = result['booking']
     trip = result['trip']
 
-    logger.info(
-        f'Trip {trip["id"]} booked by {booking["passenger_name"] or "unknown"}'
-    )
+    logger.info('A passenger booking was created.')
 
     # Confirm to the booker
     emit('booking_confirmed', {
@@ -943,28 +1474,59 @@ def handle_book_trip(data):
 # ---------------------------------------------------------------------------
 @socketio.on('new_order')
 def handle_new_order(data):
-    """Broadcast a passenger ride request to all drivers."""
+    """Send passenger ride requests only to approved authenticated drivers."""
     if not isinstance(data, dict):
         emit('error', {'message': 'Invalid payload — expected JSON object'})
         return
     order = dict(data)
     if not order.get('order_id'):
         order['order_id'] = str(uuid.uuid4())
-    socketio.emit('new_order', order)
+    socketio.emit('new_order', order, to='approved_drivers')
 
 
 @socketio.on('accept_order')
 def handle_accept_order(data):
     """Broadcast that a driver accepted an order."""
-    if isinstance(data, dict):
-        socketio.emit('accept_order', dict(data))
+    if not isinstance(data, dict):
+        return
+    token = data.get('token') or data.get('id_token')
+    if not token:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    try:
+        owner_uid = _firebase_uid_for_token(str(token))
+    except Exception:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    if not _driver_is_approved(owner_uid):
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        return
+    payload = {key: value for key, value in data.items() if key not in {'token', 'id_token', 'driver_id'}}
+    payload['driver_id'] = owner_uid
+    socketio.emit('accept_order', payload)
 
 
 @socketio.on('update_location')
 def handle_update_location(data):
-    """Relay driver GPS updates to everyone else (location streams)."""
-    if isinstance(data, dict):
-        socketio.emit('update_location', dict(data), skip_sid=request.sid)
+    """Relay approved driver location updates without trusting client identity."""
+    if not isinstance(data, dict):
+        return
+    token = data.get('token') or data.get('id_token')
+    if not token:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    try:
+        owner_uid = _firebase_uid_for_token(str(token))
+    except Exception:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        return
+    if not _driver_is_approved(owner_uid):
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        return
+    payload = {key: value for key, value in data.items() if key not in {'token', 'id_token', 'driver_id'}}
+    payload['driver_id'] = owner_uid
+    payload['owner_uid'] = owner_uid
+    socketio.emit('update_location', payload, skip_sid=request.sid)
 
 
 # ---------------------------------------------------------------------------

@@ -31,6 +31,16 @@ class StartTripTest(unittest.TestCase):
         return {"Authorization": f"Bearer {uid}"}
 
     def create_trip(self, uid="driver-a"):
+        with backend.app.app_context():
+            backend.db.session.add(backend.DriverVerification(
+                driver_id=uid,
+                document_type="passport",
+                document_image_key="test-document.jpg",
+                selfie_image_key="test-selfie.jpg",
+                status="approved",
+                idempotency_key=f"approved-{uid}",
+            ))
+            backend.db.session.commit()
         response = self.client.post(
             "/api/trips",
             headers=self.headers(uid),
@@ -72,6 +82,16 @@ class StartTripTest(unittest.TestCase):
         self.assertEqual(wrong_owner.status_code, 403, wrong_owner.get_json())
 
     def test_missing_trip_returns_404_after_authentication(self):
+        with backend.app.app_context():
+            backend.db.session.add(backend.DriverVerification(
+                driver_id="driver-a",
+                document_type="passport",
+                document_image_key="test-document.jpg",
+                selfie_image_key="test-selfie.jpg",
+                status="approved",
+                idempotency_key="approved-driver-a",
+            ))
+            backend.db.session.commit()
         response = self.client.post(
             "/api/trips/missing-trip/start", headers=self.headers("driver-a")
         )
