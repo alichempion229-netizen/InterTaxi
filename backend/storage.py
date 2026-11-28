@@ -19,9 +19,16 @@ class LocalPrivateStorage:
         except OSError:
             pass
         path = self.root / key
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, 'wb') as output:
-            output.write(data)
+        # os.fdopen is avoided on purpose: eventlet monkey-patching breaks it on Windows.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+        descriptor = os.open(path, flags, 0o600)
+        try:
+            view = memoryview(data)
+            while view:
+                written = os.write(descriptor, view)
+                view = view[written:]
+        finally:
+            os.close(descriptor)
         return key
 
     def get(self, key):

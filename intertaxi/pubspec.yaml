@@ -39,6 +39,8 @@ dependencies:
   
   # Image picker for avatar
   image_picker: ^1.2.3
+  camera: 0.12.2
+  permission_handler: 13.0.2
   flutter_image_compress: ^2.5.1
   image: ^4.12.0
   path_provider: ^2.1.5
@@ -48,6 +50,9 @@ dependencies:
 
   # Interactive OpenStreetMap map
   flutter_map: ^8.3.1
+  flutter_map_cache: ^2.1.0
+  dio_cache_interceptor: ^4.0.7
+  http_cache_file_store: ^2.0.2
   latlong2: ^0.10.1
   http: ^1.6.0
   http_parser: ^4.1.2
@@ -58,13 +63,11 @@ dependencies:
   # System TTS for passenger route summaries
   flutter_tts: ^4.2.2
 
-  just_audio: ^0.10.6
-
   # Real-time Socket.IO client
   socket_io_client: ^2.0.3+1
 
   # Google Sign-In authentication
-  google_sign_in: ^6.2.1
+  google_sign_in: ^7.0.2
   firebase_core: ^3.3.0
   firebase_auth: ^5.7.0
   firebase_messaging: ^15.2.10
@@ -93,12 +96,18 @@ flutter:
 
   assets:
     - assets/audios/
+    - assets/images/
     - assets/icon.png
+    - assets/iconcar1.png
+    - assets/postannounce.png
     - assets/images/skyline.png
     - assets/images/google_g.png
     - assets/passenger2.png
     - assets/driver1.png
     - assets/background.png
+    - assets/not result.png
+    - assets/not announce.png
+    - assets/notannounceyet.png
     - assets/informationcar.png
     - assets/tojik.jpg
     - assets/tojik_plate.png
@@ -126,6 +135,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  shaders:
+    - shaders/chroma_key.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

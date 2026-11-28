@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intertaxi/l10n/app_localizations.dart';
 import '../constants/glass_theme.dart';
 
-/// Р—Р°РјРёРЅР°Рё СѓРјСѓРјРёРё glassmorphism Р±Р°СЂРѕРё ТіР°РјР°Рё СЃР°ТіРёС„Р°ТіРѕ:
-/// РіСЂР°РґРё РµРЅС‚Рё РєР°Р±СѓРґРё С‚РёСЂР° (#0A1930 в†’ #123B6B в†’ #0A1930) + blob-ТіРѕРё РЅСѓСЂУЈ.
+/// Заминаи умумии glassmorphism барои ҳамаи саҳифаҳо:
+/// гради енти кабуди тира (#0A1930 в†’ #123B6B в†’ #0A1930) + blob-ҳои нурӣ.
 class GlassBackground extends StatelessWidget {
   final Widget child;
 
-  /// РќРёС€РѕРЅ РґРѕРґР°РЅРё blob-ТіРѕРё РЅСѓСЂУЈ (glow blobs)
+  /// Нишон додани blob-ҳои нурӣ (glow blobs)
   final bool showBlobs;
 
-  /// Blob-ТіРѕРё С„Р°СЂРјРѕРёС€УЈ (Р±Р° Т·РѕРё blob-ТіРѕРё РїРµС€С„Р°СЂР·)
+  /// Blob-ҳои фармоишӣ (ба ҷои blob-ҳои пешфарз)
   final List<Widget>? blobs;
 
-  /// Р“СЂР°РґРё РµРЅС‚Рё С„Р°СЂРјРѕРёС€УЈ
+  /// Гради енти фармоишӣ
   final Gradient? gradient;
 
   const GlassBackground({
@@ -29,7 +30,7 @@ class GlassBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        // 1. Р“СЂР°РґРё РµРЅС‚Рё РєР°Р±СѓРґРё С‚РёСЂР°
+        // 1. Гради енти кабуди тира
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -40,9 +41,9 @@ class GlassBackground extends StatelessWidget {
           ),
         ),
 
-        // 2. Blob-ТіРѕРё РЅСѓСЂУЈ РґР°СЂ РєСѓРЅТ·ТіРѕ
+        // 2. Blob-ҳои нурӣ дар кунҷҳо
 
-        // 3. РљРѕРЅС‚РµРЅС‚Рё СЃР°ТіРёС„Р°
+        // 3. Контенти саҳифа
         child,
       ],
     );
@@ -67,7 +68,7 @@ class GlassBackground extends StatelessWidget {
   ];
 }
 
-/// Р”РѕРёСЂР°Рё РєР°Р»РѕРЅРё РЅСѓСЂУЈ (glow blob) Р±Рѕ blur-Рё 80px.
+/// Доираи калони нурӣ (glow blob) бо blur-и 80px.
 class GlowBlob extends StatelessWidget {
   final double size;
   final Color color;
@@ -95,8 +96,8 @@ class GlowBlob extends StatelessWidget {
   }
 }
 
-/// РљР°СЂС‚РѕС‡РєР°Рё С€РёС€Р°РіРёРё glassmorphism:
-/// ClipRRect в†’ BackdropFilter(blur) в†’ С€РёС€Р°Рё СЃР°С„РµРґРё С€Р°С„С„РѕС„ + РєР°РЅРѕСЂРё СЃР°С„РµРґ.
+/// Карточкаи шишагии glassmorphism:
+/// ClipRRect в†’ BackdropFilter(blur) в†’ шишаи сафеди шаффоф + канори сафед.
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -106,17 +107,17 @@ class GlassCard extends StatelessWidget {
   final double radius;
   final double blur;
 
-  /// РЁР°С„С„РѕС„РёСЏС‚Рё С€РёС€Р°Рё СЃР°С„РµРґ (0.08 – 0.15)
+  /// Шаффофияти шишаи сафед (0.08 – 0.15)
   final double fillOpacity;
 
-  /// РЁР°С„С„РѕС„РёСЏС‚Рё РєР°РЅРѕСЂРё СЃР°С„РµРґ (0.25 – 0.35)
+  /// Шаффофияти канори сафед (0.25 – 0.35)
   final double borderOpacity;
 
   final Color? fillColor;
   final Gradient? gradient;
   final List<BoxShadow>? boxShadow;
 
-  /// РЎРѕСЏРё РєР°Р±СѓРґРё Р°РєСЃРµРЅС‚ (Р±Р°СЂРѕРё ТіРѕР»Р°С‚Рё С„Р°СЉРѕР»)
+  /// Сояи кабуди аксент (барои ҳолати фаъол)
   final bool glow;
 
   final VoidCallback? onTap;
@@ -208,8 +209,8 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// РџР°РЅРµР»Рё С€РёС€Р°РіРёРё СЃР°Р±СѓРє (Р±Рµ blur) — Р±Р°СЂРѕРё СЂУЇР№С…Р°С‚ТіРѕРё РґР°СЂРѕР· РІР° С‡РёРїТіРѕ,
-/// С‚Рѕ РєРё СЃР°ТіРёС„Р° С‚РµР· РєРѕСЂ РєСѓРЅР°Рґ.
+/// Панели шишагии сабук (Р±Рµ blur) — барои рӯйхатҳои дароз ва чипҳо,
+/// то ки саҳифа тез кор кунад.
 class GlassSurface extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -276,8 +277,8 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// РўСѓРіРјР°Рё Р°СЃРѕСЃРёРё С€РёС€Р°РіУЈ: РіСЂР°РґРё РµРЅС‚ [#38BDF8, #3B82F6], РєР°РЅРѕСЂРё СЃР°С„РµРґ,
-/// СЃРѕСЏРё РєР°Р±СѓРґ. Р‘Р°СЂРѕРё ТіРѕР»Р°С‚Рё РґСѓСЋРјРґР°СЂР°Т·Р° — outlined: true.
+/// Тугмаи асосии шишагӣ: гради ент [#38BDF8, #3B82F6], канори сафед,
+/// сояи кабуд. Барои ҳолати дуюмдараҷа — outlined: true.
 class GlassButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
@@ -382,7 +383,7 @@ class GlassButton extends StatelessWidget {
                                 const SizedBox(width: 10),
                               ],
                               Text(
-                                text,
+                                AppLocalizations.translate(text),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: isActive
@@ -406,7 +407,7 @@ class GlassButton extends StatelessWidget {
   }
 }
 
-/// РўСѓРіРјР°Рё РёРєРѕРЅР°Рё С€РёС€Р°РіУЈ (РґРѕРёСЂР° С‘ РєРІР°РґСЂР°С‚Рё РјСѓРґР°РІРІР°СЂ).
+/// Тугмаи иконаи шишагӣ (доира С‘ квадрати мудаввар).
 class GlassIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onPressed;
@@ -459,7 +460,7 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
-/// Р§РёРїРё С€РёС€Р°РіРёРё ТіРѕР»Р°С‚ (badge/pill) Р±Рѕ РёРјРєРѕРЅРё СЂР°РЅРіРё С„Р°СЂРјРѕРёС€УЈ.
+/// Чипи шишагии ҳолат (badge/pill) бо имкони ранги фармоишӣ.
 class GlassChip extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -507,8 +508,8 @@ class GlassChip extends StatelessWidget {
   }
 }
 
-/// РњР°Р№РґРѕРЅРё РІРѕСЂРёРґРѕС‚Рё С€РёС€Р°РіУЈ (TextField/TextFormField Р±Рѕ Р·Р°РјРёРЅР°Рё СЃР°С„РµРґРё С€Р°С„С„РѕС„,
-/// РєР°РЅРѕСЂРё СЃР°С„РµРґ РІР° hint-Рё СЃР°С„РµРґРё РЅРёРјС€Р°С„С„РѕС„).
+/// Майдони воридоти шишагӣ (TextField/TextFormField бо заминаи сафеди шаффоф,
+/// канори сафед ва hint-и сафеди нимшаффоф).
 class GlassTextField extends StatelessWidget {
   final String? label;
   final String? hintText;
@@ -529,7 +530,7 @@ class GlassTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final Widget? counter;
 
-  /// РњР°Р№РґРѕРЅ РґР°СЂ РґРѕС…РёР»Рё РєР°СЂС‚РѕС‡РєР°Рё С€РёС€Р°РіУЈ Т·РѕР№РіРёСЂ С€СѓРґР°Р°СЃС‚ (InputBorder.none)
+  /// Майдон дар дохили карточкаи шишагӣ ҷойгир шудааст (InputBorder.none)
   final bool borderless;
 
   final double radius;

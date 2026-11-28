@@ -1,12 +1,12 @@
-import 'package:intertaxi/app_icons.dart';
-import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intertaxi/app_icons.dart';
+
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
 
-enum _EarningsPeriod { day, week, month, year, all }
+enum _EarningsPeriod { day, week, month, all }
 
 class DriverEarningsScreen extends StatefulWidget {
   const DriverEarningsScreen({super.key});
@@ -26,18 +26,15 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   _EarningsPeriod _period = _EarningsPeriod.day;
   int _total = 0;
   int _requestVersion = 0;
-  bool _initialLoading = true;
-  bool _refreshing = false;
+  bool _loading = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _completionSubscription = SocketService.instance.onTripCompleted.listen((
-      _,
-    ) {
-      _loadEarnings();
-    });
+    _completionSubscription = SocketService.instance.onTripCompleted.listen(
+      (_) => _loadEarnings(),
+    );
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _loadEarnings(),
@@ -49,24 +46,43 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     if (!mounted) return;
     final requestVersion = ++_requestVersion;
     setState(() {
-      _refreshing = true;
+      _loading = true;
       _error = null;
     });
-
-    final response = await ApiService.fetchDriverEarnings(period: _period.name);
+    final response = await ApiService.fetchDriverEarnings(
+      period: _period.name,
+    );
     if (!mounted || requestVersion != _requestVersion) return;
+    final trips = response?['trips'];
+    if (response == null || trips is! List) {
+      setState(() {
+        _loading = false;
+        _error = 'Даромадро бор карда натавонистем.';
+      });
+      return;
+    }
+    final rows = trips.whereType<Map<String, dynamic>>().toList();
+    final rowTotal = rows.fold<int>(0, (sum, ride) =>
+        sum + (int.tryParse(ride['earnings']?.toString() ?? '') ?? -1));
+    final serverTotal = int.tryParse(response['total']?.toString() ?? '');
+    final rowsAreValid = rows.every((ride) {
+      final amount = int.tryParse(ride['earnings']?.toString() ?? '');
+      final seats = int.tryParse(ride['seats']?.toString() ?? '');
+      return amount != null && amount >= 0 && seats != null && seats >= 0;
+    });
+    if (!rowsAreValid || serverTotal == null || rowTotal != serverTotal) {
+      setState(() {
+        _loading = false;
+        _error = 'Маълумоти даромад нопурра аст.';
+      });
+      return;
+    }
     setState(() {
-      _refreshing = false;
-      _initialLoading = false;
-      final trips = response?['trips'];
-      if (response == null || trips is! List) {
-        _error = 'Маълумоти даромадро бор карда натавонистем.';
-      } else {
-        _rides
-          ..clear()
-          ..addAll(trips.whereType<Map<String, dynamic>>());
-        _total = int.tryParse(response['total']?.toString() ?? '') ?? 0;
-      }
+      _loading = false;
+      _rides
+        ..clear()
+        ..addAll(rows);
+      _total = serverTotal;
     });
   }
 
@@ -77,26 +93,18 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _filteredRides {
-    return List.of(_rides);
-  }
+  int _earningsFor(Map<String, dynamic> ride) =>
+      int.tryParse(ride['earnings']?.toString() ?? '') ?? 0;
 
   DateTime? _completedAt(Map<String, dynamic> ride) {
     final value = ride['completed_at']?.toString();
     if (value == null || value.isEmpty) return null;
-    final date = DateTime.tryParse(value);
-    return date?.toLocal();
+    return DateTime.tryParse(value)?.toLocal();
   }
 
-  int _earningsFor(Map<String, dynamic> ride) =>
-      int.tryParse(ride['earnings']?.toString() ?? '') ?? 0;
-
-  int get _selectedTotal => _total;
-
-  String _formatAmount(int amount) {
-    final digits = amount.toString();
-    return digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
-  }
+  String _formatAmount(int amount) => amount
+      .toString()
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
 
   String _formatDate(DateTime date) {
     String twoDigits(int value) => value.toString().padLeft(2, '0');
@@ -105,40 +113,45 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   }
 
   String get _periodLabel => switch (_period) {
-    _EarningsPeriod.day => 'Имрӯз',
-    _EarningsPeriod.week => 'Ҳафта',
-    _EarningsPeriod.month => 'Моҳ',
-    _EarningsPeriod.year => 'Сол',
+    _EarningsPeriod.day => 'рӯз',
+    _EarningsPeriod.week => 'ҳафта',
+    _EarningsPeriod.month => 'моҳ',
     _EarningsPeriod.all => 'Ҳамагӣ',
   };
 
+  void _selectPeriod(_EarningsPeriod period) {
+    if (_period == period) return;
+    setState(() {
+      _period = period;
+      _loading = true;
+      _rides.clear();
+      _total = 0;
+    });
+    _loadEarnings();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final rides = _filteredRides;
-    final dataAvailable = !_initialLoading && _error == null;
-
+    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF6F8FC),
       appBar: AppBar(
-        title: Text(
-          AppLocalizations.translate('Даромад'),
-          style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
+        title: const Text(
+          'Даромад',
+          style: TextStyle(
+            fontFamily: 'Inter',
+            color: _ink,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        centerTitle: false,
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF6F8FC),
         foregroundColor: _ink,
         elevation: 0,
         actions: [
           IconButton(
-            onPressed: _refreshing ? null : _loadEarnings,
-            tooltip: AppLocalizations.translate('Навсозӣ'),
-            icon: _refreshing
-                ? const SizedBox(
-                    width: 19,
-                    height: 19,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(AppIcons.refresh_rounded),
+            onPressed: _loading ? null : _loadEarnings,
+            tooltip: 'Навсозӣ',
+            icon: const Icon(AppIcons.refresh_rounded),
           ),
           const SizedBox(width: 8),
         ],
@@ -147,45 +160,15 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         onRefresh: _loadEarnings,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 114 + bottomSafeArea),
           children: [
             _buildPeriodFilters(),
             const SizedBox(height: 18),
-            _buildSummaryCard(rides, dataAvailable: dataAvailable),
-            const SizedBox(height: 12),
-            Text(
-              AppLocalizations.translate(
-                'Даромад пас аз анҷоми сафар сабт мешавад.',
-              ),
-              style: TextStyle(fontSize: 12, height: 1.45, color: _muted),
-            ),
-            const SizedBox(height: 28),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AppLocalizations.translate('Сафарҳои анҷомёфта'),
-                    style: TextStyle(
-                      color: _ink,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  dataAvailable ? '${rides.length}' : '—',
-                  style: const TextStyle(
-                    color: _muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_initialLoading)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 42),
+            _buildSummaryCard(),
+            const SizedBox(height: 20),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 38),
                 child: Center(
                   child: CircularProgressIndicator(
                     color: _blue,
@@ -195,10 +178,8 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
               )
             else if (_error != null)
               _buildErrorState()
-            else if (rides.isEmpty)
-              _buildEmptyState()
             else
-              ...rides.map(_buildRideCard),
+              ..._rides.map(_buildRideCard),
           ],
         ),
       ),
@@ -207,70 +188,75 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
 
   Widget _buildPeriodFilters() {
     const options = <(_EarningsPeriod, String)>[
-      (_EarningsPeriod.day, 'Имрӯз'),
-      (_EarningsPeriod.week, 'Ҳафта'),
-      (_EarningsPeriod.month, 'Моҳ'),
-      (_EarningsPeriod.year, 'Сол'),
-      (_EarningsPeriod.all, 'Ҳамагӣ'),
+      (_EarningsPeriod.day, 'рӯз'),
+      (_EarningsPeriod.week, 'ҳафта'),
+      (_EarningsPeriod.month, 'моҳ'),
+      (_EarningsPeriod.all, 'ҳама'),
     ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A172033),
+            blurRadius: 16,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
       child: Row(
         children: [
-          for (final option in options) ...[
-            ChoiceChip(
-              label: Text(option.$2),
-              selected: _period == option.$1,
-              onSelected: (_) {
-                if (_period == option.$1) return;
-                setState(() {
-                  _period = option.$1;
-                  _initialLoading = true;
-                  _rides.clear();
-                  _total = 0;
-                });
-                _loadEarnings();
-              },
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                color: _period == option.$1 ? Colors.white : _muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+          for (final option in options)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: _period == option.$1
+                    ? FilledButton(
+                        onPressed: () {},
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _blue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(option.$2),
+                      )
+                    : TextButton(
+                        onPressed: () => _selectPeriod(option.$1),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _muted,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(option.$2),
+                      ),
               ),
-              selectedColor: _blue,
-              backgroundColor: Colors.white,
-              side: BorderSide(
-                color: _period == option.$1 ? _blue : const Color(0xFFE4E9F1),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
             ),
-            const SizedBox(width: 8),
-          ],
         ],
       ),
     );
   }
 
-  Widget _buildSummaryCard(
-    List<Map<String, dynamic>> rides, {
-    required bool dataAvailable,
-  }) {
+  Widget _buildSummaryCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE7ECF3)),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFB8D2FF), width: 1.5),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x08132344),
-            blurRadius: 18,
-            offset: Offset(0, 7),
+            color: Color(0x101769E0),
+            blurRadius: 24,
+            offset: Offset(0, 9),
           ),
         ],
       ),
@@ -280,66 +266,61 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Icon(
                   AppIcons.payments_rounded,
                   color: _blue,
-                  size: 21,
+                  size: 24,
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Text(
                 _periodLabel,
                 style: const TextStyle(
+                  fontFamily: 'Inter',
                   color: _muted,
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             child: FittedBox(
-              key: ValueKey(dataAvailable ? _selectedTotal : 'unavailable'),
+              key: ValueKey(_loading ? 'loading' : _error ?? _total),
               alignment: Alignment.centerLeft,
               fit: BoxFit.scaleDown,
               child: Text(
-                dataAvailable ? '${_formatAmount(_selectedTotal)} TJS' : '—',
+                _loading || _error != null
+                    ? '—'
+                    : '${_formatAmount(_total)} сомонӣ',
                 style: const TextStyle(
+                  fontFamily: 'Inter',
                   color: _ink,
-                  fontSize: 30,
+                  fontSize: 34,
                   height: 1.1,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+                  letterSpacing: -0.6,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Icon(AppIcons.route_rounded, size: 16, color: _muted),
-              const SizedBox(width: 7),
-              Text(
-                dataAvailable
-                    ? '${rides.length} сафар'
-                    : _initialLoading
-                    ? 'Маълумот бор шуда истодааст'
-                    : 'Маълумот дастрас нест',
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          const SizedBox(height: 10),
+          const Text(
+            'Ҳамагӣ',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              color: _blue,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -350,26 +331,32 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     final from = ride['from_location']?.toString().trim() ?? '';
     final to = ride['to_location']?.toString().trim() ?? '';
     final completedAt = _completedAt(ride);
-    final earnings = _earningsFor(ride);
-
+    final seats = int.tryParse(ride['seats']?.toString() ?? '') ?? 0;
+    final amount = _earningsFor(ride);
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE7ECF3)),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A172033),
+            blurRadius: 16,
+            offset: Offset(0, 5),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5FC),
-              borderRadius: BorderRadius.circular(11),
+              color: const Color(0xFFEAF2FF),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(AppIcons.route_rounded, color: _blue, size: 19),
+            child: const Icon(AppIcons.route_rounded, color: _blue, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -377,33 +364,36 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$from в†’ $to',
+                  '$from → $to',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
+                    fontFamily: 'Inter',
                     color: _ink,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 6),
                 Text(
-                  completedAt == null
-                      ? 'Санаи анҷом сабт нашудааст'
-                      : _formatDate(completedAt),
-                  style: const TextStyle(color: _muted, fontSize: 11.5),
+                  '${completedAt == null ? '' : _formatDate(completedAt)}  ·  $seats ҷой',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    color: _muted,
+                    fontSize: 12,
+                  ),
                 ),
-                const SizedBox(height: 4),
               ],
             ),
           ),
           const SizedBox(width: 8),
           Text(
-            '+${_formatAmount(earnings)} TJS',
+            '${_formatAmount(amount)} сомонӣ',
             textAlign: TextAlign.right,
             style: const TextStyle(
+              fontFamily: 'Inter',
               color: _blue,
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -412,47 +402,32 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     );
   }
 
-  Widget _buildEmptyState() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+  Widget _buildErrorState() => Container(
+    padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFE7ECF3)),
-    ),
-    child: Column(
-      children: [
-        Icon(AppIcons.receipt_long_rounded, color: Color(0xFFA7B1C1), size: 30),
-        SizedBox(height: 10),
-        Text(
-          AppLocalizations.translate(
-            'Дар ин давра сафарҳои анҷомёфта нестанд.',
-          ),
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A172033),
+          blurRadius: 16,
+          offset: Offset(0, 5),
         ),
       ],
-    ),
-  );
-
-  Widget _buildErrorState() => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFE7ECF3)),
     ),
     child: Column(
       children: [
         Text(
           _error!,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _muted, fontSize: 13),
+          style: const TextStyle(fontFamily: 'Inter', color: _muted),
         ),
         const SizedBox(height: 10),
-        TextButton.icon(
+        FilledButton.icon(
           onPressed: _loadEarnings,
           icon: const Icon(AppIcons.refresh_rounded, size: 18),
-          label: Text(AppLocalizations.translate('Аз нав кӯшиш кардан')),
+          label: const Text('Боз кӯшиш кунед'),
+          style: FilledButton.styleFrom(backgroundColor: _blue),
         ),
       ],
     ),

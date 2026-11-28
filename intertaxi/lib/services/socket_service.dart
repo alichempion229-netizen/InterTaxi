@@ -19,6 +19,12 @@ class SocketService {
   io.Socket? _socket;
   bool _isConnected = false;
   Timer? _connectTimeout;
+  Timer? _reconnectTimer;
+  String? _lastUrl;
+  String? _lastUserId;
+  String? _lastRole;
+  bool _manualDisconnect = false;
+  int _reconnectDelaySeconds = 2;
 
   // Controllers for broadcasting events to listeners
   final _newOrderController =
@@ -110,7 +116,7 @@ class SocketService {
   ///
   /// [url] is optional — when omitted, the effective backend address from
   /// [ApiService.resolveBaseUrl] is used (custom override if the user set
-  /// one in Profile в†’ РЎРµСЂРІРµСЂ, otherwise the platform default).
+  /// one in Profile в†’ Сервер, otherwise the platform default).
   /// [userId] and [role] are sent as query parameters so the server can
   /// identify and route messages to this client.
   Future<void> connect({
@@ -118,6 +124,7 @@ class SocketService {
     required String userId,
     required String role,
   }) async {
+    _manualDisconnect = false;
     // Avoid creating a duplicate connection.
     if (_socket != null && _isConnected) {
       debugPrint('[SocketService] Already connected.');
@@ -125,6 +132,16 @@ class SocketService {
     }
 
     url ??= await ApiService.resolveBaseUrl();
+    final token = await ApiService.firebaseIdToken();
+    if (token == null || token.isEmpty) {
+      debugPrint('[SocketService] Firebase token unavailable; socket not connected.');
+      return;
+    }
+    _lastUrl = url;
+    _lastUserId = userId;
+    _lastRole = role;
+    _connectTimeout?.cancel();
+    _connectTimeout = null;
 
     _socket = io.io(
       url,
@@ -132,10 +149,8 @@ class SocketService {
           .setTransports(['websocket'])
           .disableAutoConnect()
           .enableForceNew()
-          .enableReconnection()
-          .setReconnectionAttempts(10)
-          .setReconnectionDelay(2000)
-          .setReconnectionDelayMax(15000)
+          .disableReconnection()
+          .setAuth({'token': token})
           .setQuery({'user_id': userId, 'role': role})
           .build(),
     );
@@ -154,6 +169,7 @@ class SocketService {
         _socket?.dispose();
         _socket = null;
         _connectionStatusController.add(false);
+        _scheduleReconnect();
       }
     });
   }
@@ -163,6 +179,9 @@ class SocketService {
 
     socket.onConnect((_) {
       _isConnected = true;
+      _reconnectDelaySeconds = 2;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
       _connectTimeout?.cancel();
       _connectTimeout = null;
       _connectionStatusController.add(true);
@@ -173,12 +192,15 @@ class SocketService {
       _isConnected = false;
       _connectionStatusController.add(false);
       debugPrint('[SocketService] Disconnected');
+      _scheduleReconnect();
     });
+    socket.on('connect_error', (_) => _scheduleReconnect());
 
     socket.onConnectError((error) {
       _isConnected = false;
       _connectionStatusController.add(false);
       debugPrint('[SocketService] Connection error: $error');
+      _scheduleReconnect();
     });
 
     socket.onError((error) {
@@ -367,19 +389,38 @@ class SocketService {
 
     // Server error messages
     socket.on('error', (data) {
-      debugPrint('[SocketService] error received: $data');
       if (data is Map<String, dynamic>) {
+        if (ApiService.apiErrorCode(data) == 'DRIVER_VERIFICATION_REQUIRED') {
+          ApiService.handleGuardResponse(data);
+          return;
+        }
         final msg = data['message']?.toString() ?? 'Unknown error';
         _errorController.add(msg);
       } else if (data is String) {
         try {
           final decoded = jsonDecode(data) as Map<String, dynamic>;
+          if (ApiService.apiErrorCode(decoded) == 'DRIVER_VERIFICATION_REQUIRED') {
+            ApiService.handleGuardResponse(decoded);
+            return;
+          }
           final msg = decoded['message']?.toString() ?? 'Unknown error';
           _errorController.add(msg);
         } catch (_) {
           _errorController.add(data);
         }
       }
+    });
+  }
+
+  void _scheduleReconnect() {
+    if (_manualDisconnect || _lastUserId == null || _reconnectTimer != null) return;
+    _reconnectTimer = Timer(Duration(seconds: _reconnectDelaySeconds), () async {
+      _reconnectTimer = null;
+      final oldSocket = _socket;
+      _socket = null;
+      oldSocket?.dispose();
+      _reconnectDelaySeconds = (_reconnectDelaySeconds * 2).clamp(2, 15).toInt();
+      await connect(url: _lastUrl, userId: _lastUserId!, role: _lastRole!);
     });
   }
 
@@ -570,6 +611,9 @@ class SocketService {
 
   /// Disconnects from the server and cleans up resources.
   void disconnect() {
+    _manualDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _connectTimeout?.cancel();
     _connectTimeout = null;
     _socket?.disconnect();

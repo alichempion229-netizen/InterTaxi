@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
+import '../l10n/app_localizations.dart';
 import '../models/intertaxi_models.dart';
 import '../screens/driver_earnings_screen.dart';
 import '../screens/server_settings_screen.dart';
@@ -172,7 +173,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openAbout() => showAboutAppSheet(context: context);
 
   /// 6. Server — override the backend address (default is the Render
-  /// deployment: https://intertaxi-zarc.onrender.com).
+  /// deployment: https://intertaxi.onrender.com).
   Future<void> _openServerSettings() {
     return AppRoute.pushModal<void>(context, const ServerSettingsScreen());
   }
@@ -209,17 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 16),
-          const Text(
-            'Профил',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
           _buildUserCard(),
           const SizedBox(height: 24),
           _buildMenuCard(
@@ -575,6 +566,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String label,
     required VoidCallback onTap,
   }) {
+    final readableLabel = AppLocalizations.translate(label);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -598,7 +590,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  label,
+                  readableLabel,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -700,7 +692,7 @@ class _DetailsSheet extends StatelessWidget {
                 ),
                 _buildDetailRow(
                   AppIcons.phone_rounded,
-                  'Раками телефон',
+                  'Рақами телефон',
                   phone,
                 ),
                 _buildDetailRow(
@@ -762,7 +754,7 @@ class _DetailsSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
+                  AppLocalizations.translate(label),
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textTertiary,
@@ -846,6 +838,29 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
     await _loadTrips();
   }
 
+  Future<void> _clearHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear trip history?'),
+        content: const Text('This removes saved history from this phone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await deleteAllDriverTripHistory();
+    await _loadTrips();
+  }
+
   String _formatDate(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
@@ -881,15 +896,30 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.all(AppConstants.screenPadding),
-            child: Text(
-              'Таърихи сафарҳо',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+          Padding(
+            padding: const EdgeInsets.all(AppConstants.screenPadding),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Таърихи сафарҳо',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (widget.isDriver && _trips.isNotEmpty)
+                  IconButton(
+                    onPressed: _clearHistory,
+                    tooltip: 'Clear history',
+                    icon: const Icon(
+                      AppIcons.delete_outline_rounded,
+                      color: AppColors.error,
+                    ),
+                  ),
+              ],
             ),
           ),
           Flexible(child: _buildBody()),

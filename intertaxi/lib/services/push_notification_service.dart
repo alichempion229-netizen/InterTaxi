@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -10,8 +12,8 @@ final FlutterLocalNotificationsPlugin _notifications =
 
 const AndroidNotificationChannel _interTaxiChannel = AndroidNotificationChannel(
   'intertaxi',
-  'InterTaxi',
-  description: 'InterTaxi ride and message alerts',
+  'Огоҳиномаҳо',
+  description: 'Паёмҳо дар бораи ҳолати дархост',
   importance: Importance.max,
   playSound: true,
 );
@@ -26,6 +28,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 abstract final class PushNotificationService {
   static bool _initialized = false;
+  static Future<void> Function()? onVerificationNotificationTap;
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -35,6 +38,9 @@ abstract final class PushNotificationService {
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
           iOS: DarwinInitializationSettings(),
         ),
+        onDidReceiveNotificationResponse: (response) {
+          _handleTap(response.payload);
+        },
       );
       await _notifications
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -46,6 +52,17 @@ abstract final class PushNotificationService {
           ?.requestNotificationsPermission();
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       FirebaseMessaging.onMessage.listen(showMessage);
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        _handleTap(jsonEncode(message.data));
+      });
+      final initialMessage = await messaging.getInitialMessage();
+      if (initialMessage != null) {
+        _handleTap(jsonEncode(initialMessage.data));
+      }
+      final launchDetails = await _notifications.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        _handleTap(launchDetails?.notificationResponse?.payload);
+      }
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {
         await ApiService.registerPushToken(token);
@@ -68,19 +85,30 @@ abstract final class PushNotificationService {
     if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) return;
     await _notifications.show(
       message.hashCode,
-      title ?? 'InterTaxi',
+      title ?? 'Огоҳинома',
       body ?? '',
       const NotificationDetails(
         android: AndroidNotificationDetails(
           'intertaxi',
-          'InterTaxi',
-          channelDescription: 'InterTaxi ride and message alerts',
+          'Огоҳиномаҳо',
+          channelDescription: 'Паёмҳо дар бораи ҳолати дархост',
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
         ),
         iOS: DarwinNotificationDetails(presentSound: true),
       ),
+      payload: jsonEncode(message.data),
     );
+  }
+
+  static void _handleTap(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final data = jsonDecode(payload);
+      if (data is Map && data['type'] == 'driver_verification') {
+        onVerificationNotificationTap?.call();
+      }
+    } catch (_) {}
   }
 }

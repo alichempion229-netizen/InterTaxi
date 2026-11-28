@@ -19,8 +19,8 @@ abstract final class AppIcons {
   static const IconData arrow_forward_ios = LucideIcons.chevronRight;
   static const IconData arrow_forward_ios_rounded = LucideIcons.chevronRight;
   static const IconData arrow_forward_rounded = LucideIcons.arrowRight;
-  static const IconData attach_money = LucideIcons.dollarSign;
-  static const IconData attach_money_rounded = LucideIcons.dollarSign;
+  static const IconData attach_money = LucideIcons.coins;
+  static const IconData attach_money_rounded = LucideIcons.coins;
   static const IconData badge_rounded = LucideIcons.badgeCheck;
   static const IconData cake_rounded = LucideIcons.cakeSlice;
   static const IconData calendar_month_rounded = LucideIcons.calendarDays;

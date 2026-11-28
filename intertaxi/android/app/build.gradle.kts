@@ -6,17 +6,18 @@ plugins {
 }
 
 android {
-    namespace = "com.intertaxi.intertaxi"
-    compileSdk = 36
+    namespace = "com.example.intertaxi"
+    compileSdk = 37
     ndkVersion = "30.0.16138531"
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        applicationId = "com.intertaxi.intertaxi"
+        applicationId = "com.example.intertaxi"
         minSdk = flutter.minSdkVersion
         targetSdk = 34
         versionCode = flutter.versionCode
@@ -38,4 +39,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

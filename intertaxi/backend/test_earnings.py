@@ -26,6 +26,15 @@ atexit.register(_cleanup_test_database)
 
 class EarningsTest(unittest.TestCase):
     def setUp(self):
+        if "test_unhandled_api_error" not in backend.app.view_functions:
+            def raise_api_error():
+                raise RuntimeError("private database detail")
+
+            backend.app.add_url_rule(
+                "/api/test-unhandled-error",
+                endpoint="test_unhandled_api_error",
+                view_func=raise_api_error,
+            )
         with backend.app.app_context():
             backend.db.drop_all()
             backend.db.create_all()
@@ -210,6 +219,21 @@ class EarningsTest(unittest.TestCase):
             "/api/earnings?period=decade", headers=self.headers("driver-a")
         )
         self.assertEqual(invalid.status_code, 400)
+
+    def test_api_errors_are_json_and_do_not_expose_internal_exception(self):
+        missing = self.client.get("/api/does-not-exist")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.mimetype, "application/json")
+        self.assertFalse(missing.get_json()["ok"])
+
+        response = self.client.get("/api/test-unhandled-error")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.mimetype, "application/json")
+        self.assertEqual(response.get_json(), {
+            "ok": False,
+            "error": "Internal server error",
+        })
+        self.assertNotIn("private database detail", response.get_data(as_text=True))
 
 
 if __name__ == "__main__":

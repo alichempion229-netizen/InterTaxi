@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -12,9 +13,10 @@ import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../utils/app_route.dart';
+import '../utils/route_metrics.dart';
 import '../data/tajik_location_coordinates.dart';
 
-/// InterTaxi Trip Detail Screen (РџРѕРґСЂРѕР±РЅРѕ).
+/// InterTaxi Trip Detail Screen (Подробно).
 ///
 /// Shows the FULL information about a single trip: from/to locations,
 /// available seats, price, departure time and driver details (name, phone).
@@ -150,11 +152,25 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   int _requestedSeats = 1;
   List<String> _localCarPhotoPaths = const <String>[];
   String? _localAvatarPath;
+  late Map<String, dynamic> _tripDetails;
 
   @override
   void initState() {
     super.initState();
+    _tripDetails = Map<String, dynamic>.from(widget.trip);
     _loadLocalCarPhotos();
+    if (!_hasCarPhotos) unawaited(_refreshTripDetails());
+  }
+
+  Future<void> _refreshTripDetails() async {
+    final tripId = _tripDetails['id']?.toString() ?? '';
+    if (tripId.isEmpty) return;
+    final trips = await ApiService.fetchTrips();
+    for (final trip in trips) {
+      if (trip['id']?.toString() != tripId) continue;
+      if (mounted) setState(() => _tripDetails = {..._tripDetails, ...trip});
+      return;
+    }
   }
 
   Future<void> _loadLocalCarPhotos() async {
@@ -186,15 +202,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   // --- Field accessors with safe fallbacks ---------------------------------
 
-  String get _id => widget.trip['id']?.toString() ?? '';
-  String get _from => widget.trip['from_location']?.toString() ?? '-';
-  String get _to => widget.trip['to_location']?.toString() ?? '-';
-  String get _price => widget.trip['price']?.toString() ?? '0';
-  String get _seats => widget.trip['available_seats']?.toString() ?? '0';
+  String get _id => _tripDetails['id']?.toString() ?? '';
+  String get _from => _tripDetails['from_location']?.toString() ?? '-';
+  String get _to => _tripDetails['to_location']?.toString() ?? '-';
+  String get _price => _tripDetails['price']?.toString() ?? '0';
+  String get _seats => _tripDetails['available_seats']?.toString() ?? '0';
   String get _departure {
-    final raw = widget.trip['departure_time']?.toString() ?? '';
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) return raw;
+    final raw = _tripDetails['departure_time']?.toString() ?? '';
+    final value = DateTime.tryParse(raw);
+    if (value == null) return raw;
+    final parsed = tajikistanLocalDateTime(value);
     final hour = parsed.hour.toString().padLeft(2, '0');
     final minute = parsed.minute.toString().padLeft(2, '0');
     final day = parsed.day.toString().padLeft(2, '0');
@@ -202,27 +219,37 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return '$hour:$minute $day.$month.${parsed.year}';
   }
 
+  String get _arrival {
+    final departure = DateTime.tryParse(
+      _tripDetails['departure_time']?.toString() ?? '',
+    );
+    if (departure == null || _durationMinutes <= 0) return '-';
+    return formatLocalDateTime(
+      calculateArrival(departure, _durationMinutes * 60),
+    );
+  }
+
   int get _durationMinutes =>
-      int.tryParse(widget.trip['duration_minutes']?.toString() ?? '') ?? 0;
+      int.tryParse(_tripDetails['duration_minutes']?.toString() ?? '') ?? 0;
   String get _carBrand =>
-      widget.trip['car_brand']?.toString().trim() ??
-      widget.trip['carBrand']?.toString().trim() ??
+      _tripDetails['car_brand']?.toString().trim() ??
+      _tripDetails['carBrand']?.toString().trim() ??
       '';
   String get _carModel {
     for (final key in ['car_model', 'model', 'driver_car_model']) {
-      final value = widget.trip[key]?.toString().trim();
+      final value = _tripDetails[key]?.toString().trim();
       if (value != null && value.isNotEmpty) return value;
     }
     return '';
   }
   String get _carColor {
     for (final key in ['car_color', 'carColor', 'color']) {
-      final value = widget.trip[key]?.toString().trim() ?? '';
+      final value = _tripDetails[key]?.toString().trim() ?? '';
       if (value.isEmpty ||
           value == '-' ||
           value == '\u2014' ||
-          value == 'вЂ”' ||
-          value.contains('вЂ') ||
+          value == '—' ||
+          value.contains('\u0432\u0402') ||
           value.contains('â€”')) {
         continue;
       }
@@ -230,12 +257,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     }
     return '';
   }
-  String get _carPlate => widget.trip['car_plate']?.toString() ?? '';
-  String get _driverName => widget.trip['driver_name']?.toString() ?? '';
-  String get _driverPhone => widget.trip['driver_phone']?.toString() ?? '';
-  String get _driverAvatarUrl => widget.trip['driver_avatar_url']?.toString() ?? '';
+  String get _carPlate => _tripDetails['car_plate']?.toString() ?? '';
+  String get _driverName => _tripDetails['driver_name']?.toString() ?? '';
+  String get _driverPhone => _tripDetails['driver_phone']?.toString() ?? '';
+  String get _driverAvatarUrl => _tripDetails['driver_avatar_url']?.toString() ?? '';
   List<String> get _carPhotoUrls {
-    final rawPhotos = widget.trip['car_photos'];
+    final rawPhotos = _tripDetails['car_photos'];
     final photos = rawPhotos is List
         ? rawPhotos.map((photo) => photo?.toString().trim() ?? '').take(3).toList()
         : <String>[];
@@ -249,12 +276,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         return ApiService.resolvePhotoUrl(photos[index]);
       }
       return ApiService.resolvePhotoUrl(
-        widget.trip[photoKeys[index]]?.toString().trim() ?? '',
+        _tripDetails[photoKeys[index]]?.toString().trim() ?? '',
       );
     });
   }
   List<String> get _carPhotoThumbUrls {
-    final rawPhotos = widget.trip['car_photo_thumbs'];
+    final rawPhotos = _tripDetails['car_photo_thumbs'];
     final photos = rawPhotos is List
         ? rawPhotos.map((photo) => photo?.toString().trim() ?? '').take(3).toList()
         : <String>[];
@@ -268,14 +295,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         return ApiService.resolvePhotoUrl(photos[index]);
       }
       return ApiService.resolvePhotoUrl(
-        widget.trip[photoKeys[index]]?.toString().trim() ?? '',
+        _tripDetails[photoKeys[index]]?.toString().trim() ?? '',
       );
     });
   }
   bool get _hasCarPhotos =>
       _carPhotoUrls.any((url) => url.isNotEmpty) ||
       _localCarPhotoPaths.any((path) => path.isNotEmpty);
-  bool get _isActive => widget.trip['status']?.toString() == 'active';
+  bool get _isActive => _tripDetails['status']?.toString() == 'active';
   int get _seatsInt => int.tryParse(_seats) ?? 0;
   bool get _bookable => _isActive && _seatsInt > 0;
 
@@ -697,7 +724,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  _isActive ? 'ДАСТРАС' : 'Р‘РђРЎРўРђ',
+                  _isActive ? 'ДАСТРАС' : 'БАСТА',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -869,6 +896,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             color: const Color(0xFF7A55D8),
             fullValue: true,
           ),
+          const SizedBox(height: 8),
+          _summaryTile(
+            icon: AppIcons.flag_rounded,
+            label: 'Вақти расидан',
+            value: _arrival,
+            color: const Color(0xFF27956B),
+            fullValue: true,
+          ),
         ],
       ),
     );
@@ -982,6 +1017,28 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           if (_hasCarPhotos) ...[
             const SizedBox(height: 8),
             _buildCarPhotosButton(),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 76,
+              child: Row(
+                children: List<Widget>.generate(
+                  3,
+                  (index) => Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: index == 2 ? 0 : 8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: _buildCarPhotoImage(
+                          index,
+                          _carPhotoUrls,
+                          _carPhotoThumbUrls,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ),

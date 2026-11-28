@@ -162,6 +162,8 @@ class DriverVerification(db.Model):
 
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     driver_id = db.Column(db.String(128), nullable=False, index=True)
+    driver_name = db.Column(db.String(128), nullable=False, default='')
+    driver_phone = db.Column(db.String(32), nullable=False, default='')
     document_type = db.Column(db.String(24), nullable=False)
     document_image_key = db.Column(db.String(255), nullable=False)
     selfie_image_key = db.Column(db.String(255), nullable=False)
@@ -187,6 +189,8 @@ class DriverVerification(db.Model):
         return {
             **self.to_driver_dict(),
             'driver_id': self.driver_id,
+            'driver_name': self.driver_name,
+            'driver_phone': self.driver_phone,
             'reviewed_by': self.reviewed_by,
             'reviewed_at': self.reviewed_at.isoformat() if self.reviewed_at else None,
         }

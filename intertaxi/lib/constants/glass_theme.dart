@@ -2,65 +2,65 @@ import 'package:flutter/material.dart';
 
 /// InterTaxi Glassmorphism Design System
 ///
-/// РџР°Р»РёС‚Р°Рё СЏРіРѕРЅР°Рё РєР°Р±СѓРґ-СЃР°С„РµРґ Р±Р°СЂРѕРё С‚Р°РјРѕРјРё СЃР°ТіРёС„Р°ТіРѕРё Р±Р°СЂРЅРѕРјР°:
-/// Р·Р°РјРёРЅР°Рё РєР°Р±СѓРґРё С‚РёСЂР° + С€РёС€Р°Рё СЃР°С„РµРґРё С€Р°С„С„РѕС„ + Р°РєСЃРµРЅС‚ТіРѕРё РєР°Р±СѓРґРё СЂР°РІС€Р°РЅ.
+/// Палитаи ягонаи кабуд-сафед барои тамоми саҳифаҳои барнома:
+/// заминаи кабуди тира + шишаи сафеди шаффоф + аксентҳои кабуди равшан.
 class GlassColors {
   // ---------------------------------------------------------------------------
-  // 1. Р—Р°РјРёРЅР°Рё РіСЂР°РґРё РµРЅС‚ (deep blue background)
+  // 1. Заминаи гради ент (deep blue background)
   // ---------------------------------------------------------------------------
   static const Color bgDeep = Color(0xFF0A1930);
   static const Color bgMid = Color(0xFF123B6B);
 
-  /// Р’Р°СЂРёР°РЅС‚Рё РґСѓСЋРјРё Р·Р°РјРёРЅР° (Р±Р°СЂРѕРё РЅР°РІР±Р°С‚УЈ/СЌРєСЂР°РЅТіРѕРё РёР»РѕРІР°РіУЈ)
+  /// Варианти дуюми замина (барои навбатӣ/экранҳои иловагӣ)
   static const Color bgAltDeep = Color(0xFF0F172A);
   static const Color bgAltMid = Color(0xFF1E3A5F);
 
   // ---------------------------------------------------------------------------
-  // 2. Р Р°РЅРіТіРѕРё Р°РєСЃРµРЅС‚ (accent blues)
+  // 2. Рангҳои аксент (accent blues)
   // ---------------------------------------------------------------------------
-  /// Р Р°РЅРіРё Р°РєСЃРµРЅС‚ 1 — РєР°Р±СѓРґРё СЂР°РІС€Р°РЅ
+  /// Ранги аксент 1 — кабуди равшан
   static const Color accentSky = Color(0xFF38BDF8);
 
-  /// Р Р°РЅРіРё Р°РєСЃРµРЅС‚ 2 — РєР°Р±СѓРґРё С‚РёСЂР° / РёРЅРґРёРіРѕ
+  /// Ранги аксент 2 — кабуди тира / индиго
   static const Color accentBlue = Color(0xFF3B82F6);
 
-  /// Р Р°РЅРіРё Р°РєСЃРµРЅС‚ 3 — РєР°Р±СѓРґРё СЂР°РІС€Р°РЅРё РёР»РѕРІР°РіУЈ (Р±Р°СЂРѕРё glow blob)
+  /// Ранги аксент 3 — кабуди равшани иловагӣ (барои glow blob)
   static const Color accentLight = Color(0xFF60A5FA);
 
   // ---------------------------------------------------------------------------
-  // 3. РЁРёС€Р°Рё СЃР°С„РµРґ (white glass layers)
+  // 3. Шишаи сафед (white glass layers)
   // ---------------------------------------------------------------------------
-  /// 8% СЃР°С„РµРґ — С€РёС€Р°Рё СЃР°Р±СѓРє
+  /// 8% сафед — шишаи сабук
   static const Color glassSoft = Color(0x14FFFFFF);
 
-  /// 12% СЃР°С„РµРґ — С€РёС€Р°Рё Р°СЃРѕСЃУЈ (РєР°СЂС‚ТіРѕ РІР° РїР°РЅРµР»ТіРѕ)
+  /// 12% сафед — шишаи асосӣ (картҳо ва панелҳо)
   static const Color glassFill = Color(0x1FFFFFFF);
 
-  /// 15% СЃР°С„РµРґ — С€РёС€Р°Рё Т›Р°РІРёС‚Р°СЂ (РјР°Р№РґРѕРЅТіРѕРё РІРѕСЂРёРґРѕС‚, С‡РёРїТіРѕ)
+  /// 15% сафед — шишаи қавитар (майдонҳои воридот, чипҳо)
   static const Color glassStrong = Color(0x26FFFFFF);
 
-  /// 25% СЃР°С„РµРґ — РєР°РЅРѕСЂРё С€РёС€Р°
+  /// 25% сафед — канори шиша
   static const Color glassBorder = Color(0x40FFFFFF);
 
-  /// 35% СЃР°С„РµРґ — РєР°РЅРѕСЂРё С€РёС€Р°Рё С„Р°СЉРѕР» / Р°РєСЃРµРЅС‚
+  /// 35% сафед — канори шишаи фаъол / аксент
   static const Color glassBorderStrong = Color(0x59FFFFFF);
 
   // ---------------------------------------------------------------------------
-  // 4. РњР°С‚РЅ
+  // 4. Матн
   // ---------------------------------------------------------------------------
   static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xBFFFFFFF); // 75% СЃР°С„РµРґ
-  static const Color textMuted = Color(0x99FFFFFF); // 60% СЃР°С„РµРґ
+  static const Color textSecondary = Color(0xBFFFFFFF); // 75% сафед
+  static const Color textMuted = Color(0x99FFFFFF); // 60% сафед
 
   // ---------------------------------------------------------------------------
-  // 5. Р Р°РЅРіТіРѕРё ТіРѕР»Р°С‚ (semantic)
+  // 5. Рангҳои ҳолат (semantic)
   // ---------------------------------------------------------------------------
   static const Color success = Color(0xFF34D399);
   static const Color danger = Color(0xFFF87171);
   static const Color warning = Color(0xFFFBBF24);
   static const Color info = accentSky;
 
-  /// РЎРѕСЏРё РєР°Р±СѓРґ Р±Р°СЂРѕРё С‚СѓРіРјР°ТіРѕ РІР° РєР°СЂС‚ТіРѕРё С„Р°СЉРѕР»
+  /// Сояи кабуд барои тугмаҳо ва картҳои фаъол
   static Color accentShadow([double opacity = 0.35]) =>
       accentBlue.withValues(alpha: opacity);
 
@@ -71,37 +71,37 @@ class GlassColors {
   GlassColors._();
 }
 
-/// Р“СЂР°РґРё РµРЅС‚ТіРѕРё СЏРіРѕРЅР°Рё Р±Р°СЂРЅРѕРјР°
+/// Гради ентҳои ягонаи барнома
 class GlassGradients {
-  /// Р“СЂР°РґРё РµРЅС‚Рё Р°СЃРѕСЃРёРё Р·Р°РјРёРЅР°: #0A1930 в†’ #123B6B в†’ #0A1930
+  /// Гради енти асосии замина: #0A1930 в†’ #123B6B в†’ #0A1930
   static const LinearGradient background = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [Color(0xFF09182F), Color(0xFF174B80), Color(0xFF0A1930)],
   );
 
-  /// Р“СЂР°РґРё РµРЅС‚Рё Р°Р»С‚РµСЂРЅР°С‚РёРІРёРё Р·Р°РјРёРЅР°: #0F172A в†’ #1E3A5F в†’ #0A1930
+  /// Гради енти алтернативии замина: #0F172A в†’ #1E3A5F в†’ #0A1930
   static const LinearGradient backgroundAlt = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [Color(0xFF0D1B33), Color(0xFF1D4775), Color(0xFF0A1930)],
   );
 
-  /// Р“СЂР°РґРё РµРЅС‚Рё С‚СѓРіРјР°Рё Р°СЃРѕСЃУЈ: #38BDF8 в†’ #3B82F6
+  /// Гради енти тугмаи асосӣ: #38BDF8 в†’ #3B82F6
   static const LinearGradient accent = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [GlassColors.accentSky, GlassColors.accentBlue],
   );
 
-  /// Р“СЂР°РґРё РµРЅС‚Рё СЃР°Р±СѓРєРё Р°РєСЃРµРЅС‚ (Р±Р°СЂРѕРё РёРєРѕРЅТіРѕ РІР° С‡РёРїТіРѕРё С„Р°СЉРѕР»)
+  /// Гради енти сабуки аксент (барои иконҳо ва чипҳои фаъол)
   static const LinearGradient accentSoft = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [GlassColors.accentLight, GlassColors.accentBlue],
   );
 
-  /// Р“СЂР°РґРё РµРЅС‚ Р±Р°СЂРѕРё ТіРѕР»Р°С‚Рё С…РѕРјУЇС€ (disabled)
+  /// Гради ент барои ҳолати хомӯш (disabled)
   static const LinearGradient disabled = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -112,7 +112,7 @@ class GlassGradients {
   GlassGradients._();
 }
 
-/// Р Р°РґРёСѓСЃТіРѕРё СЏРіРѕРЅР°Рё С€РёС€Р°
+/// Радиусҳои ягонаи шиша
 class GlassRadius {
   static const double card = 22.0;
   static const double panel = 26.0;
@@ -128,7 +128,7 @@ class GlassRadius {
   GlassRadius._();
 }
 
-/// РћСЂРѕРёС€Рё (decoration) СЏРіРѕРЅР°Рё С€РёС€Р° Р±Р°СЂРѕРё РєР°СЂС‚ТіРѕ, РїР°РЅРµР»ТіРѕ РІР° РјР°Р№РґРѕРЅТіРѕ.
+/// Ороиши (decoration) ягонаи шиша барои картҳо, панелҳо ва майдонҳо.
 BoxDecoration glassDecoration({
   double radius = GlassRadius.card,
   double fillOpacity = 0.12,
@@ -167,10 +167,10 @@ BoxDecoration glassDecoration({
   );
 }
 
-/// РћСЂРѕРёС€Рё РјР°Р№РґРѕРЅРё РІРѕСЂРёРґРѕС‚Рё С€РёС€Р°РіУЈ (InputDecoration СЏРіРѕРЅР°).
+/// Ороиши майдони воридоти шишагӣ (InputDecoration ягона).
 ///
-/// [borderless] — Р±Р°СЂРѕРё РјР°Р№РґРѕРЅТіРѕРµ, РєРё С…СѓРґР°С€РѕРЅ РґР°СЂ РґРѕС…РёР»Рё РєР°СЂС‚РѕС‡РєР°Рё С€РёС€Р°РіУЈ
-/// Т·РѕР№РіРёСЂР°РЅРґ (InputBorder.none, С‚Р°РЅТіРѕ Р·Р°РјРёРЅР°Рё СЃР°С„РµРґРё С€Р°С„С„РѕС„).
+/// [borderless] — барои майдонҳое, ки худашон дар дохили карточкаи шишагӣ
+/// ҷойгиранд (InputBorder.none, танҳо заминаи сафеди шаффоф).
 InputDecoration glassInputDecoration({
   String? hintText,
   String? labelText,
@@ -243,8 +243,8 @@ InputDecoration glassInputDecoration({
   );
 }
 
-/// РўРµРјР°Рё СѓРјСѓРјРёРё Р±Р°СЂРЅРѕРјР°: СЂР°РЅРіТіРѕРё Material-СЂРѕ Р±Рѕ С€РёС€Р° ТіР°РјРѕТіР°РЅРі РјРµРєСѓРЅР°Рґ
-/// (РґРёР°Р»РѕРіТіРѕ, SnackBar, InputDecoration, AppBar РІР° Т“Р°Р№СЂР°).
+/// Темаи умумии барнома: рангҳои Material-ро бо шиша ҳамоҳанг мекунад
+/// (диалогҳо, SnackBar, InputDecoration, AppBar ва ғайра).
 ThemeData buildGlassTheme() {
   final base = ThemeData(
     useMaterial3: true,

@@ -8,6 +8,7 @@ import '../models/intertaxi_models.dart' as models;
 import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
+import '../widgets/announcement_entry_animation.dart';
 
 /// InterTaxi — "Все объявления" tab.
 ///
@@ -116,6 +117,9 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
   List<_AdItem> _ads = [];
   StreamSubscription<Map<String, dynamic>>? _newTripSubscription;
 
+  double _listBottomPadding(BuildContext context) =>
+      76 + 14 + MediaQuery.of(context).padding.bottom + 24;
+
   @override
   void initState() {
     super.initState();
@@ -196,18 +200,27 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 8),
+        const SizedBox(height: 40),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  AppLocalizations.translate('Все объявления'),
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                child: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF2FF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0x260066FF)),
+                  ),
+                  child: Text(
+                    'Ҳамаи эълонҳо',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.black87,
+                    ),
                   ),
                 ),
               ),
@@ -222,18 +235,16 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            _isLoading
-                ? 'Р‘РѕСЂРєСѓРЅУЈ...'
-                : _ads.isEmpty
-                ? 'Ҳоло ягон эълони ронандагон нест'
-                : 'Ҳамаи эълонҳои ронандагон (${_ads.length})',
-            style: const TextStyle(fontSize: 14, color: Colors.grey),
+        if (_ads.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'Ҳамаи эълонҳо (${_ads.length})',
+              style: const TextStyle(fontSize: 14, color: Colors.grey),
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 12),
         Expanded(child: _buildBody()),
       ],
@@ -242,7 +253,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return Center(child: CircularProgressIndicator(color: Color(0xFF0066FF)));
+      return const _AllAdsSkeletonList();
     }
 
     if (_error != null) {
@@ -259,15 +270,22 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
         color: const Color(0xFF0066FF),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: _listBottomPadding(context)),
           children: [
-            SizedBox(height: 120),
-            _MessageBlock(
-              icon: AppIcons.campaign_rounded,
-              title: AppLocalizations.translate(
-                'Ҳоло эълонҳо нестанд',
-              ),
-              subtitle: AppLocalizations.translate(
-                'Вақте ронандагон заказ мегузоранд, онҳо дар ин ҷо пайдо мешаванд.',
+            SizedBox(height: MediaQuery.sizeOf(context).height * 0.2),
+            Image.asset(
+              'assets/not announce.png',
+              height: 180,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Ҳоло эълон нест!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
               ),
             ),
           ],
@@ -280,10 +298,174 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
       color: const Color(0xFF0066FF),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, _listBottomPadding(context)),
         itemCount: _ads.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _AdCard(item: _ads[index]),
+        itemBuilder: (context, index) => AnnouncementEntryAnimation(
+          key: ValueKey('announcement-${_ads[index].id}'),
+          index: index,
+          child: _AdCard(item: _ads[index]),
+        ),
+      ),
+    );
+  }
+}
+
+class _AllAdsSkeletonList extends StatefulWidget {
+  const _AllAdsSkeletonList();
+
+  @override
+  State<_AllAdsSkeletonList> createState() => _AllAdsSkeletonListState();
+}
+
+class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion == reduceMotion &&
+        (_controller.isAnimating || reduceMotion)) {
+      return;
+    }
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 0;
+    } else {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _placeholder(double width, double height, {double radius = 5}) =>
+      Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: const Color(0xFFE9EEF5),
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      );
+
+  Widget _infoRow({double labelWidth = 54, double valueWidth = 118}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            _placeholder(17, 17, radius: 9),
+            const SizedBox(width: 10),
+            _placeholder(labelWidth, 12),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _placeholder(valueWidth, 13),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _card() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0x260066FF)),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0D000000),
+          blurRadius: 10,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _placeholder(18, 18, radius: 9),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _placeholder(104, 16),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _placeholder(18, 18, radius: 9),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _placeholder(92, 16),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 58,
+              height: 22,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF2FF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ],
+        ),
+        const Divider(height: 24, color: Color(0xFFEEF1F5)),
+        _infoRow(labelWidth: 42, valueWidth: 88),
+        _infoRow(labelWidth: 50, valueWidth: 64),
+        _infoRow(labelWidth: 76, valueWidth: 112),
+        _infoRow(labelWidth: 58, valueWidth: 122),
+        _infoRow(labelWidth: 46, valueWidth: 106),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        76 + 14 + MediaQuery.of(context).padding.bottom + 24,
+      ),
+      itemCount: 2,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, _) => _card(),
+    );
+    if (_reduceMotion) return cards;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment(-1.2 + 2.4 * _controller.value, 0),
+          end: Alignment(-0.2 + 2.4 * _controller.value, 0),
+          colors: const [
+            Color(0xFFE9EEF5),
+            Color(0xFFF8FAFD),
+            Color(0xFFE9EEF5),
+          ],
+          stops: const [0.35, 0.5, 0.65],
+        ).createShader(bounds),
+        child: cards,
       ),
     );
   }

@@ -10,10 +10,9 @@ import '../widgets/glass_widgets.dart';
 
 /// Lets the user point the app at the InterTaxi Flask backend.
 ///
-/// The backend is deployed on Render at `https://intertaxi-zarc.onrender.com` and
-/// that is the default address for every REST and Socket.IO call. This screen
-/// only exists as an override for local development (e.g. pointing the app at
-/// a Flask instance running on a PC: `http://192.168.1.20:5000`). The address
+/// The compile-time API base URL is the default for every REST and Socket.IO
+/// call. This screen lets users override it for local development or another
+/// backend deployment. The address
 /// is stored in SharedPreferences (key `backend_url`) and used by every REST
 /// and Socket.IO call through [ApiService.resolveBaseUrl].
 class ServerSettingsScreen extends StatefulWidget {
@@ -104,7 +103,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         content: Text(
           trips.isNotEmpty
               ? 'Пайваст шуд! Эълонҳои фаъол: ${trips.length}'
-              : 'Пайвастшавӣ нагузашт ё эълонҳо нестанд. IP-и компютерро санҷед.',
+              : 'Пайвастшавӣ нагузашт С‘ эълонҳо нестанд. IP-и компютерро санҷед.',
         ),
         backgroundColor: trips.isNotEmpty
             ? GlassColors.success
@@ -152,7 +151,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                 GlassTextField(
                   controller: _urlCtrl,
                   keyboardType: TextInputType.url,
-                  hintText: 'https://intertaxi-zarc.onrender.com',
+                  hintText: ApiService.defaultBaseUrl,
                   prefixIcon: const Icon(AppIcons.link_rounded),
                 ),
                 const SizedBox(height: 8),

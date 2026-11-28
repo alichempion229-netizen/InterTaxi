@@ -7,6 +7,7 @@ import 'profile_screen.dart';
 import 'route_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/animated_tab_body.dart';
+import '../widgets/somoni_letter.dart';
 
 /// InterTaxi Driver Home Screen
 /// Professional taxi driver interface with modern design
@@ -69,7 +70,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 Expanded(
                   child: AnimatedTabBody(
                     index: _currentIndex,
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 280),
                     children: [
                       _buildHomeTab(),
                       _buildRouteTab(),
@@ -515,7 +516,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 ),
                 const SizedBox(width: 16),
                 _buildTripDetail(
-                  icon: AppIcons.attach_money_rounded,
+                  leading: const SomoniLetter(
+                    size: 18,
+                    color: Color(0xFF0066FF),
+                  ),
                   label: 'Нарх',
                   value: request.estimatedPrice,
                   isHighlighted: true,
@@ -580,7 +584,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   Widget _buildTripDetail({
-    required IconData icon,
+    IconData? icon,
+    Widget? leading,
     required String label,
     required String value,
     bool isHighlighted = false,
@@ -589,11 +594,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: isHighlighted ? const Color(0xFF0066FF) : Colors.grey[600],
-          ),
+          leading ??
+              Icon(
+                icon!,
+                size: 18,
+                color: isHighlighted
+                    ? const Color(0xFF0066FF)
+                    : Colors.grey[600],
+              ),
           const SizedBox(height: 4),
           Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
           const SizedBox(height: 2),
@@ -649,7 +657,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Заказ қабул шуд!',
+              'Қабул кардан',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -682,7 +690,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   void _deleteRideRequest() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Заказ нест карда шуд'),
+        content: Text('Нест кардан'),
         backgroundColor: Colors.red,
         duration: Duration(seconds: 2),
       ),
@@ -742,7 +750,7 @@ class EarningsTab extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(AppIcons.attach_money_rounded, size: 64, color: Colors.grey[400]),
+          SomoniLetter(size: 64, color: Colors.grey[400]!),
           const SizedBox(height: 16),
           Text(
             'Даромадҳо',

@@ -9,6 +9,8 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_cache/flutter_map_cache.dart';
+import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'dart:math';
@@ -23,23 +25,32 @@ import 'package:http/http.dart' as http;
 import 'constants/light_glass_theme.dart';
 import 'screens/passenger_home_screen.dart';
 import 'screens/driver_earnings_screen.dart';
+import 'screens/driver_verification_screen.dart';
+import 'models/driver_verification.dart';
 import 'screens/server_settings_screen.dart';
 import 'screens/google_sign_in_screen.dart';
 import 'screens/role_selection_screen.dart' as role_selection;
 import 'models/car_brand.dart';
+import 'models/intertaxi_models.dart'
+    show Order, deleteAllDriverTripHistory, deleteDriverTripHistory, saveDriverTripHistory;
 import 'services/api_service.dart';
 import 'services/driver_car_info.dart';
 import 'services/socket_service.dart';
-import 'services/trip_voice_assistant.dart';
+import 'services/map_tile_cache.dart';
 import 'services/push_notification_service.dart';
-import 'widgets/intertaxi_logo.dart';
+import 'services/user_role.dart';
 import 'widgets/app_bottom_nav.dart';
 import 'widgets/animated_tab_body.dart';
+import 'widgets/somoni_letter.dart';
 import 'widgets/city_selection_modal.dart';
 import 'data/tajik_location_coordinates.dart';
 import 'utils/app_route.dart';
+import 'utils/route_metrics.dart';
 
 const String _appSessionVersion = 'intertaxi_session_v2';
+late final Future<bool> _firebaseInitialization;
+final GlobalKey<NavigatorState> _appNavigatorKey = GlobalKey<NavigatorState>();
+bool _driverVerificationGateOpen = false;
 
 Future<File> _persistAvatarFile(File source) async {
   final directory = await getApplicationSupportDirectory();
@@ -119,21 +130,54 @@ class _AnimatedCarLoadingState extends State<_AnimatedCarLoading>
   }
 }
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(systemNavigationBarColor: Colors.transparent),
-  );
-  var firebaseReady = false;
-  try {
-    await Firebase.initializeApp();
-    firebaseReady = true;
-  } catch (error) {
-    debugPrint('Firebase initialization failed: $error');
-  }
-  if (firebaseReady) unawaited(PushNotificationService.initialize());
+  _firebaseInitialization = Firebase.initializeApp()
+      .timeout(const Duration(seconds: 15))
+      .then((_) => true)
+      .catchError((Object error, StackTrace stackTrace) {
+        debugPrint('Firebase initialization failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+        return false;
+      });
+  ApiService.onDriverVerificationRequired = _showDriverVerificationGate;
+  PushNotificationService.onVerificationNotificationTap =
+      _openVerificationFromNotification;
   runApp(const InterTaxiApp());
+  unawaited(_configureSystemUi());
+  unawaited(_initializePushNotifications());
+}
+
+Future<void> _configureSystemUi() async {
+  try {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      ),
+    );
+  } catch (error, stackTrace) {
+    debugPrint('System UI configuration failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+}
+
+Future<void> _initializePushNotifications() async {
+  try {
+    if (await _firebaseInitialization) {
+      await PushNotificationService.initialize();
+    }
+  } catch (error, stackTrace) {
+    // Push notifications are optional during startup. A plugin or token
+    // failure must not surface as an uncaught startup exception.
+    debugPrint('Push notification initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 }
 
 /* class InterTaxiApp extends StatelessWidget {
@@ -338,6 +382,7 @@ void main() async {
           },
         ),
       ),
+      ),
     );
   }
 }
@@ -350,12 +395,62 @@ class InterTaxiApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _appNavigatorKey,
       title: 'InterTaxi',
       debugShowCheckedModeBanner: false,
+      color: const Color(0xFFF4F8FF),
       theme: buildLightGlassTheme(),
       home: const SplashScreen(),
     );
   }
+}
+
+Future<void> _showDriverVerificationGate() async {
+  if (_driverVerificationGateOpen) return;
+  final prefs = await SharedPreferences.getInstance();
+  final navigator = _appNavigatorKey.currentState;
+  if (navigator == null || prefs.getString('user_role') != 'driver') return;
+  _driverVerificationGateOpen = true;
+  final name = prefs.getString('user_name') ?? '';
+  final phone = prefs.getString('user_phone') ?? '';
+  navigator.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => DriverVerificationScreen(
+        onboarding: true,
+        onApproved: () => _openDriverHome(name, phone),
+      ),
+    ),
+    (_) => false,
+  );
+}
+
+Future<void> _openVerificationFromNotification() async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getString('user_role') != 'driver') return;
+  final name = prefs.getString('user_name') ?? '';
+  final phone = prefs.getString('user_phone') ?? '';
+  _driverVerificationGateOpen = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _appNavigatorKey.currentState?.pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DriverVerificationScreen(
+          onboarding: true,
+          onApproved: () => _openDriverHome(name, phone),
+        ),
+      ),
+      (_) => false,
+    );
+  });
+}
+
+void _openDriverHome(String name, String phone) {
+  _driverVerificationGateOpen = false;
+  _appNavigatorKey.currentState?.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => DriverHomeScreen(driverName: name, driverPhone: phone),
+    ),
+    (_) => false,
+  );
 }
 
 class SplashScreen extends StatefulWidget {
@@ -366,74 +461,191 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _introController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: const Duration(milliseconds: 1050),
   );
-  late final Animation<double> _logoScale = CurvedAnimation(
+  late final AnimationController _loadingController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+  final Completer<void> _twoLoadingCyclesComplete = Completer<void>();
+  int _loadingCycleCount = 0;
+  double _previousLoadingValue = 0;
+  bool _connectionIssue = false;
+  late final Animation<double> _loadingProgress = CurvedAnimation(
+    parent: _loadingController,
+    curve: Curves.easeInOutSine,
+  );
+  late final Animation<double> _logoOpacity = CurvedAnimation(
     parent: _introController,
-    curve: Curves.easeOutBack,
+    curve: const Interval(0, 0.68, curve: Curves.easeOutCubic),
   );
+  late final Animation<double> _logoScale = Tween<double>(
+    begin: 0.92,
+    end: 1,
+  ).animate(CurvedAnimation(
+    parent: _introController,
+    curve: const Interval(0, 0.82, curve: Curves.easeOutCubic),
+  ));
+  late final Animation<Offset> _logoSlide = Tween<Offset>(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(
+    parent: _introController,
+    curve: const Interval(0, 0.82, curve: Curves.easeOutCubic),
+  ));
+  late final Animation<double> _titleOpacity = CurvedAnimation(
+    parent: _introController,
+    curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
+  );
+  late final Animation<Offset> _titleSlide = Tween<Offset>(
+    begin: const Offset(0, 0.16),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(
+    parent: _introController,
+    curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
+  ));
 
   @override
   void initState() {
     super.initState();
-    // The Android launch screen already shows the app logo; start the Flutter
-    // splash with the same visible mark on its very first frame.
-    _introController.value = 0.86;
     _introController.forward();
-    _navigateToHome();
+    _loadingController.addListener(_onLoadingProgressChanged);
+    _loadingController.repeat();
+    _checkStartupConnection();
+    unawaited(_navigateToHome().catchError(_recoverStartupFailure));
+  }
+
+  void _recoverStartupFailure(Object error, StackTrace stackTrace) {
+    debugPrint('Startup navigation failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    if (!mounted) return;
+
+    // Registration is an existing, functional recovery route. It keeps the
+    // user inside the app if auth restoration or route replacement fails.
+    AppRoute.replaceAll<void>(context, const RegistrationScreen());
+  }
+
+  Future<void> _checkStartupConnection() async {
+    final stopwatch = Stopwatch()..start();
+    try {
+      await http
+          .get(Uri.parse('https://connectivitycheck.gstatic.com/generate_204'))
+          .timeout(const Duration(seconds: 4));
+      stopwatch.stop();
+      if (stopwatch.elapsed > const Duration(milliseconds: 1800) && mounted) {
+        setState(() => _connectionIssue = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _connectionIssue = true);
+    }
+  }
+
+  void _onLoadingProgressChanged() {
+    final value = _loadingController.value;
+    if (value < _previousLoadingValue) {
+      _loadingCycleCount++;
+      if (_loadingCycleCount >= 2 && !_twoLoadingCyclesComplete.isCompleted) {
+        _twoLoadingCyclesComplete.complete();
+      }
+    }
+    _previousLoadingValue = value;
+  }
+
+  Future<void> _waitForLoadingCycles() async {
+    try {
+      await _twoLoadingCyclesComplete.future.timeout(
+        const Duration(seconds: 8),
+      );
+    } on TimeoutException {
+      debugPrint('Splash animation timed out; continuing startup.');
+    }
   }
 
   Future<void> _navigateToHome() async {
-    final splashStartedAt = DateTime.now();
-    final prefs = await SharedPreferences.getInstance();
-    final remaining =
-        const Duration(milliseconds: 1450) -
-        DateTime.now().difference(splashStartedAt);
-    if (remaining > Duration.zero) await Future.delayed(remaining);
-    if (!mounted) return;
-
     User? firebaseUser;
     try {
-      firebaseUser = FirebaseAuth.instance.currentUser;
-      if (firebaseUser == null) {
-        firebaseUser = await FirebaseAuth.instance
-            .authStateChanges()
-            .first
-            .timeout(const Duration(seconds: 8));
+      final firebaseReady = await _firebaseInitialization;
+      if (firebaseReady) {
+        firebaseUser = FirebaseAuth.instance.currentUser;
+        if (firebaseUser == null) {
+          firebaseUser = await FirebaseAuth.instance
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 8));
+        }
       }
     } catch (error) {
       debugPrint('Could not restore Firebase session: $error');
     }
 
+    if (!mounted) return;
+
     if (firebaseUser == null) {
+      await _waitForLoadingCycles();
+      if (!mounted) return;
       AppRoute.replace<void, void>(
         context,
-        GoogleSignInScreen(onSignedIn: _navigateAuthenticatedUser),
+        GoogleSignInScreen(
+          onSignedIn: _navigateAuthenticatedUserAfterGoogleSignIn,
+        ),
       );
       return;
     }
 
-    await _navigateAuthenticatedUser(context);
+    await _navigateAuthenticatedUser(context, waitForLoadingCycles: true);
   }
 
-  Future<void> _navigateAuthenticatedUser(BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _navigateAuthenticatedUserAfterGoogleSignIn() async {
+    final navigatorContext = _appNavigatorKey.currentState?.overlay?.context;
+    if (navigatorContext == null || !navigatorContext.mounted) {
+      throw StateError('App navigator is unavailable after Google sign-in.');
+    }
+    await _navigateAuthenticatedUser(navigatorContext);
+  }
+
+  Future<void> _navigateAuthenticatedUser(
+    BuildContext context, {
+    bool waitForLoadingCycles = false,
+  }) async {
+    late final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (error) {
+      debugPrint('Could not restore local user profile: $error');
+      if (waitForLoadingCycles) await _waitForLoadingCycles();
+      if (!context.mounted) return;
+      AppRoute.replaceAll<void>(context, const RegistrationScreen());
+      return;
+    }
     if (!context.mounted) return;
+    if (waitForLoadingCycles) {
+      await _waitForLoadingCycles();
+      if (!context.mounted) return;
+    }
     final name = prefs.getString('user_name');
     final phone = prefs.getString('user_phone');
-    final role = prefs.getString('user_role');
+    final storedRole = prefs.getString('user_role');
+    final role = appUserRoleFromStorage(storedRole);
 
     if (name != null && name.isNotEmpty && phone != null && phone.isNotEmpty) {
-      if (role == 'driver') {
+      if (role == AppUserRole.driver) {
         AppRoute.replaceAll<void>(
           context,
-          DriverHomeScreen(driverName: name, driverPhone: phone),
+          DriverVerificationScreen(
+            onboarding: true,
+            onApproved: () => _openDriverHome(name, phone),
+          ),
         );
         return;
-      } else if (role == 'passenger') {
+      } else if (role == AppUserRole.passenger) {
+        if (storedRole != 'passenger') {
+          unawaited(_saveCanonicalPassengerRole(prefs));
+        }
         AppRoute.replaceAll<void>(
           context,
           PassengerHomeScreen(passengerName: name, passengerPhone: phone),
@@ -446,95 +658,213 @@ class _SplashScreenState extends State<SplashScreen>
     AppRoute.replaceAll<void>(context, const RegistrationScreen());
   }
 
+  Future<void> _saveCanonicalPassengerRole(SharedPreferences prefs) async {
+    try {
+      await prefs.setString('user_role', 'passenger');
+    } catch (error) {
+      debugPrint('Could not normalize saved passenger role: $error');
+    }
+  }
+
   @override
   void dispose() {
+    _loadingController.removeListener(_onLoadingProgressChanged);
+    if (!_twoLoadingCyclesComplete.isCompleted) {
+      _twoLoadingCyclesComplete.complete();
+    }
     _introController.dispose();
+    _loadingController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
+      backgroundColor: const Color(0xFFF4F8FF),
+      body: SizedBox.expand(
+        child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFF4F8FF), Color(0xFFE7F0FF), Color(0xFFDCEAFF)],
+            colors: [Color(0xFFF8FBFF), Color(0xFFEAF3FF), Color(0xFFF7FAFF)],
           ),
         ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ScaleTransition(
-                scale: _logoScale,
-                child: Container(
-                  width: 148,
-                  height: 148,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .82),
-                    shape: BoxShape.circle,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x1A1557B8),
-                        blurRadius: 32,
-                        offset: Offset(0, 12),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                Positioned(
+                  top: constraints.maxHeight * 0.18,
+                  left: constraints.maxWidth * 0.18,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: constraints.maxWidth * 0.64,
+                      height: constraints.maxWidth * 0.64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF2684FF).withValues(alpha: 0.13),
+                            blurRadius: 100,
+                            spreadRadius: 8,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
+                ),
+                Positioned(
+                  top: constraints.maxHeight * 0.24,
+                  left: 0,
+                  right: 0,
                   child: Center(
                     child: FadeTransition(
-                      opacity: CurvedAnimation(
-                        parent: _introController,
-                        curve: Curves.easeOut,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(26),
-                        child: Image.asset(
-                          'assets/icon.png',
-                          width: 112,
-                          height: 112,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                AppIcons.local_taxi_rounded,
-                                size: 96,
-                                color: Color(0xFF1769E0),
-                              ),
+                      opacity: _logoOpacity,
+                      child: SlideTransition(
+                        position: _logoSlide,
+                        child: ScaleTransition(
+                          scale: _logoScale,
+                          child: Container(
+                            padding: const EdgeInsets.all(15),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.88),
+                              border: Border.all(color: Colors.white, width: 1.5),
+                              boxShadow: const [
+                                BoxShadow(color: Color(0x332878F5), blurRadius: 42, spreadRadius: 1, offset: Offset(0, 14)),
+                                BoxShadow(color: Color(0xAAFFFFFF), blurRadius: 12, offset: Offset(-5, -5)),
+                              ],
+                            ),
+                            child: Image.asset(
+                              'assets/icon.png',
+                              width: 122,
+                              height: 122,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 30),
-              Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1557B8).withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 22,
-                    child: LinearProgressIndicator(
-                      minHeight: 4,
-                      backgroundColor: Colors.transparent,
-                      color: Color(0xFF1557B8),
+                Positioned(
+                  top: constraints.maxHeight * 0.24 + 180,
+                  left: 24,
+                  right: 24,
+                  child: FadeTransition(
+                    opacity: _titleOpacity,
+                    child: SlideTransition(
+                      position: _titleSlide,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RichText(
+                            textAlign: TextAlign.center,
+                            text: const TextSpan(
+                              style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1.1),
+                              children: [
+                                TextSpan(text: 'Inter', style: TextStyle(color: Color(0xFF1671E8))),
+                                TextSpan(text: 'Taxi', style: TextStyle(color: Color(0xFF172033))),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                Positioned(
+                  left: 32,
+                  right: 32,
+                  bottom: 66,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 650),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: _connectionIssue
+                        ? const Text(
+                            'Лутфан, ба интернет пайваст шавед',
+                            key: ValueKey('connection-issue'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1769C2),
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('no-message')),
+                  ),
+                ),
+                Positioned(
+                  left: 40,
+                  right: 40,
+                  bottom: 42,
+                  child: AnimatedBuilder(
+                    animation: _loadingController,
+                    builder: (context, child) => CustomPaint(
+                      painter: _StartupProgressPainter(
+                        progress: _loadingProgress.value,
+                      ),
+                      child: const SizedBox(height: 4),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
         ),
       ),
     );
   }
+}
+
+class _StartupProgressPainter extends CustomPainter {
+  const _StartupProgressPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final radius = Radius.circular(size.height / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds, radius),
+      Paint()..color = const Color(0xFFDCE8F8),
+    );
+
+    final segmentWidth = size.width * 0.38;
+    final segmentLeft = (size.width + segmentWidth) * progress - segmentWidth;
+    final segment = Rect.fromLTWH(
+      segmentLeft,
+      0,
+      segmentWidth,
+      size.height,
+    ).intersect(bounds);
+    if (segment.isEmpty) return;
+
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(bounds, radius));
+    final gradient = const LinearGradient(
+      colors: [
+        Color(0x0069AFFF),
+        Color(0xFF69AFFF),
+        Color(0xFF1769E0),
+        Color(0xFF69AFFF),
+        Color(0x0069AFFF),
+      ],
+      stops: [0, 0.2, 0.5, 0.8, 1],
+    ).createShader(Rect.fromLTWH(segmentLeft, 0, segmentWidth, size.height));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(segment, radius),
+      Paint()..shader = gradient,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StartupProgressPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class RegistrationScreen extends StatefulWidget {
@@ -820,6 +1150,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 final inset = width * .063;
                 final fieldWidth = width - inset * 2;
                 final normalFieldHeight = width * .141;
+                final genderFieldHeight = normalFieldHeight + 18 * scale;
+                final genderFieldOffset = 14 * scale;
                 final normalGap = width * .039;
                 final theme = Theme.of(context).copyWith(
                   popupMenuTheme: const PopupMenuThemeData(
@@ -836,7 +1168,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? _validateLastName(_lastNameController.text)
                     : null;
                 final genderError = _hasSubmitted && _selectedGender == null
-                    ? 'Ҷинсро интихоб кунед'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : null;
                 final birthError = _hasSubmitted
                     ? _validateBirthYear(_birthYearController.text)
@@ -852,10 +1184,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   required String? error,
                   required Widget child,
                   Widget? trailing,
+                  double? height,
                 }) => _AuthInput(
                   label: label,
                   icon: icon,
-                  height: normalFieldHeight,
+                  height: height ?? normalFieldHeight,
                   scale: scale,
                   hasFocus: focus.hasFocus,
                   errorText: error,
@@ -878,7 +1211,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       scrollPadding: const EdgeInsets.only(bottom: 120),
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(
+                          /*
                           RegExp(r"[A-Za-zА-Яа-яЁёӣӯқғҳҷІіӢӨөҒғҲҳҶҷ'’ -]"),
+                          */
+                          RegExp(r"[A-Za-z\u0400-\u04FF\u0027\u2019\u02BC \-]"),
                         ),
                       ],
                       style: _registrationValueStyle(scale),
@@ -900,7 +1236,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       scrollPadding: const EdgeInsets.only(bottom: 120),
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(
+                          /*
                           RegExp(r"[A-Za-zА-Яа-яЁёӣӯқғҳҷІіӢӨөҒғҲҳҶҷ'’ -]"),
+                          */
+                          RegExp(r"[A-Za-z\u0400-\u04FF\u0027\u2019\u02BC \-]"),
                         ),
                       ],
                       style: _registrationValueStyle(scale),
@@ -913,6 +1252,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     icon: Icons.male_rounded,
                     focus: _genderFocus,
                     error: genderError,
+                    height: genderFieldHeight,
                     child: Focus(
                       focusNode: _genderFocus,
                       child: Row(
@@ -942,7 +1282,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       style: _registrationValueStyle(scale),
                       decoration: _registrationInputDecoration(
                         scale,
-                        hintText: '2007',
+                  hintText: 'Санаи таваллуд',
                       ),
                       textInputAction: TextInputAction.next,
                     ),
@@ -961,7 +1301,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       style: _registrationValueStyle(scale),
                       decoration: _registrationInputDecoration(
                         scale,
-                        hintText: '+992 90 123 45 67',
+                  hintText: 'Рақами телефон',
                       ),
                       textInputAction: TextInputAction.done,
                     ),
@@ -1044,10 +1384,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     for (var i = 0; i < fields.length; i++)
                       Positioned(
                         top:
-                            height * .446 + i * (normalFieldHeight + normalGap),
+                            height * .446 +
+                            i * (normalFieldHeight + normalGap) +
+                            (i > 2 ? genderFieldOffset : 0),
                         left: inset,
                         width: fieldWidth,
-                        height: normalFieldHeight,
+                        height: i == 2 ? genderFieldHeight : normalFieldHeight,
                         child: KeyedSubtree(
                           key: [
                             _firstNameFieldKey,
@@ -1813,7 +2155,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
               onChanged: (value) => setState(() => _query = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Ҷустуҷӯи шаҳр...',
+                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
                 prefixIcon: const Icon(AppIcons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -2047,7 +2389,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
             child: TextField(
               onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
-                hintText: 'Search car brand',
+                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: const Color(0xFFF4F6F9),
@@ -2311,6 +2653,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   final _priceController = TextEditingController();
   int _seats = 3;
   bool _isLoading = false;
+  bool _routeDurationApproximate = false;
   DateTime? _departureTime;
   String? _selectedFromLocation;
   String? _selectedToLocation;
@@ -2398,16 +2741,23 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       final response = await http.get(uri).timeout(const Duration(seconds: 8));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final routes = data['routes'] as List<dynamic>?;
-        final seconds = routes?.isNotEmpty == true
-            ? (routes!.first['duration'] as num?)?.toDouble() ?? 0
-            : 0;
-        if (seconds > 0) return (seconds / 60).round();
+        final metrics = RouteMetrics.fromOsrm(
+          data,
+          straightLineMeters: const Distance().as(
+            LengthUnit.Kilometer, from, to,
+          ) * 1000,
+        );
+        _routeDurationApproximate = false;
+        return (metrics.durationSeconds / 60).round();
       }
     } catch (_) {
       // Fall back to a local estimate when routing is temporarily offline.
     }
-    return approximateDrivingDurationMinutes(_selectedFromLocation, _selectedToLocation)?.clamp(1, 24 * 60)?.toInt() ?? 0;
+    final metrics = RouteMetrics.estimate(
+      const Distance().as(LengthUnit.Kilometer, from, to) * 1000,
+    );
+    _routeDurationApproximate = true;
+    return (metrics.durationSeconds / 60).round().clamp(1, 24 * 60).toInt();
   }
 
   String _formatDuration(int totalMinutes) {
@@ -2483,7 +2833,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       final serverTrip = serverResponse['trip'] as Map<String, dynamic>? ?? {};
       final tripId = serverTrip['id']?.toString() ?? '';
       if (tripId.isNotEmpty) {
-        unawaited(_uploadCreatedTripPhotos(carInfo.photoPaths, tripId));
+        await _uploadCreatedTripPhotos(carInfo.photoPaths, tripId);
       }
 
       // Save the announcement so it appears on the driver home screen AND in
@@ -2592,328 +2942,549 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFF),
-      appBar: AppBar(
-        title: const Text('Эълон кардан'),
-        backgroundColor: const Color(0xFFF8FAFF),
-        foregroundColor: Colors.black87,
-        elevation: 0,
-        titleTextStyle: const TextStyle(
-          color: Colors.black87,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // From Location Selection
-              GestureDetector(
-                onTap: () async {
-                  final selected = await AppRoute.push<String>(
-                    context,
-                    LocationSelectionScreen(
-                      title: 'Аз куҷо меравед?',
-                      locations: _allLocations,
-                      selectedLocation: _selectedFromLocation,
-                    ),
-                  );
-                  if (selected != null) {
-                    setState(() => _selectedFromLocation = selected);
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFE0E7F1)),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x0A173B73),
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.trip_origin, size: 24, color: Colors.green),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _selectedFromLocation ?? 'Аз куҷо меравед?',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: _selectedFromLocation != null
-                                ? Colors.black87
-                                : Colors.grey[600],
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        AppIcons.arrow_forward_ios,
-                        size: 16,
-                        color: Colors.grey[600],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // To Location Selection
-              GestureDetector(
-                onTap: () async {
-                  final selected = await AppRoute.push<String>(
-                    context,
-                    LocationSelectionScreen(
-                      title: 'Ба куҷо рафтан мехоҳед?',
-                      locations: _allLocations,
-                      selectedLocation: _selectedToLocation,
-                    ),
-                  );
-                  if (selected != null) {
-                    setState(() => _selectedToLocation = selected);
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFE0E7F1)),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x0A173B73),
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.location_on, size: 24, color: Colors.red),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _selectedToLocation ?? 'Ба куҷо рафтан мехоҳед?',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: _selectedToLocation != null
-                                ? Colors.black87
-                                : Colors.grey[600],
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        AppIcons.arrow_forward_ios,
-                        size: 16,
-                        color: Colors.grey[600],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              // Price input
-              TextFormField(
-                controller: _priceController,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Нархро ворид кунед';
-                  }
-                  return null;
-                },
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Нарх (сомонӣ)',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
-                    borderSide: BorderSide(color: Color(0xFFE0E7F1)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
-                    borderSide: BorderSide(color: Color(0xFFE0E7F1)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(14)),
-                    borderSide: BorderSide(
-                      color: Color(0xFF0066FF),
-                      width: 1.5,
-                    ),
-                  ),
-                  hintText: 'Масалан: 150',
-                ),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _selectDepartureTime,
-                icon: const Icon(AppIcons.event_rounded),
-                label: Text(
-                  _departureTime == null
-                      ? 'Рӯз ва вақти рафтанро интихоб кунед'
-                      : '${_departureTime!.hour.toString().padLeft(2, '0')}:${_departureTime!.minute.toString().padLeft(2, '0')} '
-                            '${_departureTime!.day.toString().padLeft(2, '0')}.${_departureTime!.month.toString().padLeft(2, '0')}.${_departureTime!.year}',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF31548C),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFF31548C)),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Seats selection
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ҷойҳои холӣ: $_seats',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _buildSeatButton(
-                        icon: AppIcons.remove_rounded,
-                        onTap: _seats > 1
-                            ? () => setState(() => _seats--)
-                            : null,
-                      ),
-                      const SizedBox(width: 16),
-                      // Seats display
-                      Container(
-                        width: 80,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0066FF), Color(0xFF3385FF)],
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x330066FF),
-                              blurRadius: 12,
-                              offset: Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            transitionBuilder: (child, animation) =>
-                                ScaleTransition(scale: animation, child: child),
-                            child: Text(
-                              '$_seats',
-                              key: ValueKey(_seats),
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      _buildSeatButton(
-                        icon: AppIcons.add_rounded,
-                        onTap: _seats < 8
-                            ? () => setState(() => _seats++)
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-              // Create order button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleCreateOrder,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1769E0),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(0xFF9CC2FF),
-                    elevation: 8,
-                    shadowColor: const Color(0x660066FF),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _publishAnimationController,
-                        builder: (context, child) => Transform.rotate(
-                          angle: _isLoading
-                              ? _publishAnimationController.value * 6.28318
-                              : 0,
-                          child: child,
-                        ),
-                        child: const Icon(AppIcons.directions_car_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Эълон кардан',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+    final textScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1);
+    final dateLabel = _departureTime == null
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+        : '${_departureTime!.hour.toString().padLeft(2, '0')}:${_departureTime!.minute.toString().padLeft(2, '0')} ${_departureTime!.day.toString().padLeft(2, '0')}.${_departureTime!.month.toString().padLeft(2, '0')}.${_departureTime!.year}';
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        resizeToAvoidBottomInset: true,
+        body: SizedBox.expand(
+          child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF3F6FF), Colors.white],
+            ),
           ),
+          child: SafeArea(
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: _circleButton(
+                          Icons.chevron_left_rounded,
+                          onTap: () => Navigator.of(context).maybePop(),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const Text(
+                                '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0B1B4D),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                width: 56,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Color(0xFF0A5CFF),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 40),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    _locationCard(
+                      title: '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                      value: _selectedFromLocation,
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF17B26A),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.near_me,
+                          size: 23,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onTap: () async {
+                        final selected = await AppRoute.push<String>(
+                          context,
+                          LocationSelectionScreen(
+                            title: '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                            locations: _allLocations,
+                            selectedLocation: _selectedFromLocation,
+                          ),
+                        );
+                        if (selected != null) {
+                          setState(() => _selectedFromLocation = selected);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    _locationCard(
+                      title: '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                      value: _selectedToLocation,
+                      leading: const Icon(
+                        Icons.location_on,
+                        size: 40,
+                        color: Color(0xFFF04438),
+                      ),
+                      onTap: () async {
+                        final selected = await AppRoute.push<String>(
+                          context,
+                          LocationSelectionScreen(
+                            title: '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                            locations: _allLocations,
+                            selectedLocation: _selectedToLocation,
+                          ),
+                        );
+                        if (selected != null) {
+                          setState(() => _selectedToLocation = selected);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    _priceCard(),
+                    const SizedBox(height: 16),
+                    _dateCard(dateLabel),
+                    const SizedBox(height: 20),
+                    _seatsCard(),
+                    const SizedBox(height: 24),
+                    _submitButton(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         ),
       ),
     );
   }
 
+  Widget _circleButton(
+    IconData icon, {
+    required VoidCallback onTap,
+  }) => Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: const Color(0x22173B73),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              icon,
+              size: 28,
+              color: const Color(0xFF0B1B4D),
+            ),
+          ),
+        ),
+      );
+
+  Widget _locationCard({
+    required String title,
+    required String? value,
+    required Widget leading,
+    required VoidCallback onTap,
+  }) => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(32),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(32),
+          onTap: onTap,
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: 20),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value ?? title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: value == null
+                            ? const Color(0xFF6B7BA8)
+                            : const Color(0xFF0B1B4D),
+                      ),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 28,
+                  color: Color(0xFF0B1B4D),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _priceCard() => Container(
+        height: 56,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.account_balance_wallet,
+              size: 32,
+              color: Color(0xFF0B2A8A),
+            ),
+            const SizedBox(width: 20),
+            Expanded(
+              child: TextFormField(
+                controller: _priceController,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Нархо ворид кунед';
+                  }
+                  return null;
+                },
+                keyboardType: TextInputType.number,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF0B1B4D),
+                ),
+                decoration: const InputDecoration(
+                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                  hintStyle: TextStyle(color: Color(0xFF6B7BA8)),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  fillColor: Colors.transparent,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _dateCard(String label) => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(32),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(32),
+          onTap: _selectDepartureTime,
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_month,
+                  size: 28,
+                  color: Color(0xFF1D4ED8),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: _departureTime == null ? 17 : 15,
+                      fontWeight: FontWeight.w500,
+                      color: _departureTime == null
+                          ? const Color(0xFF6B7BA8)
+                          : const Color(0xFF0B1B4D),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 28,
+                  color: Color(0xFF0B1B4D),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+  Widget _seatsCard() => Container(
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE6EDFB),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0A5CFF).withValues(alpha: 0.10),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.groups_rounded,
+                      size: 26,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      '\u0686\u043e\u0439\u04b3\u043e\u0438 \u0445\u043e\u043b\u04e3:',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0B1B4D),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    _buildSeatButton(
+                      icon: Icons.remove,
+                      onTap: _seats > 1
+                          ? () => setState(() => _seats--)
+                          : null,
+                    ),
+                    const SizedBox(width: 28),
+                    SizedBox(
+                      width: 48,
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(
+                                scale: animation,
+                                child: child,
+                              ),
+                          child: Text(
+                            '$_seats',
+                            key: ValueKey(_seats),
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0B1B4D),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 28),
+                    _buildSeatButton(
+                      icon: Icons.add,
+                      onTap: _seats < 8
+                          ? () => setState(() => _seats++)
+                          : null,
+                      isAdd: true,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _submitButton() => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(32),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(32),
+          onTap: _isLoading ? null : _handleCreateOrder,
+          child: Container(
+          height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0A5CFF), Color(0xFF0B7BFF)],
+              ),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.5),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.35),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.center,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.12),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'assets/postannounce.png',
+                              width: 28,
+                              height: 28,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 12),
+                            const Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
   Widget _buildSeatButton({
     required IconData icon,
     required VoidCallback? onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 2,
-      shadowColor: const Color(0x22173B73),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Icon(
-            icon,
-            color: onTap == null ? Colors.grey[300] : const Color(0xFF0066FF),
+    bool isAdd = false,
+  }) => Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isAdd ? null : Colors.white,
+          gradient: isAdd
+              ? const LinearGradient(
+                  colors: [Color(0xFF0A5CFF), Color(0xFF2F8CFF)],
+                )
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: isAdd
+                  ? const Color(0x660A5CFF)
+                  : const Color(0x22173B73),
+              blurRadius: isAdd ? 12 : 6,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Icon(
+              icon,
+              color: onTap == null
+                  ? Colors.grey[300]
+                  : (isAdd ? Colors.white : const Color(0xFF1D4ED8)),
+              size: 26,
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
+
 
 class OrderDetailsScreen extends StatelessWidget {
   final String fromLocation;
@@ -3064,7 +3635,7 @@ class OrderDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
             // Price
             _buildInfoRow(
-              icon: AppIcons.attach_money_rounded,
+              leading: SomoniLetter(size: 24, color: Colors.green),
               label: 'Нарх',
               value: price,
               iconColor: Colors.green,
@@ -3213,7 +3784,8 @@ class OrderDetailsScreen extends StatelessWidget {
   }
 
   Widget _buildInfoRow({
-    required IconData icon,
+    IconData? icon,
+    Widget? leading,
     required String label,
     required String value,
     required Color iconColor,
@@ -3227,7 +3799,7 @@ class OrderDetailsScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 24, color: iconColor),
+          leading ?? Icon(icon!, size: 24, color: iconColor),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -3469,6 +4041,11 @@ Future<String?> _resolveServerTripId(Order? order) async {
   return candidates.first['id']?.toString();
 }
 
+String firstName(String fullName) {
+  final parts = fullName.trim().split(RegExp(r'\s+'));
+  return parts.isEmpty || parts.first.isEmpty ? '' : parts.first;
+}
+
 class DriverHomeScreen extends StatefulWidget {
   final String driverName;
   final String driverPhone;
@@ -3489,7 +4066,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   final ImagePicker _imagePicker = ImagePicker();
   Uint8List? _profileImage;
   int _currentIndex = 0;
+  late final Widget _routeMapTabWidget = _RouteMapTab(
+    onEndTripRequested: _startEndTripCountdown,
+  );
+  bool _routeMapTabMounted = false;
   bool _isOnline = true;
+  bool _verificationChecked = false;
   List<Order> _orders = [];
   String? _activeTripId;
   final Set<String> _dismissingTripIds = <String>{};
@@ -3509,11 +4091,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadOrders();
-    _loadActiveTripId();
-    _connectDriverMessages();
-    _carPhotoPathsFuture = _loadCarPhotoPaths();
-    _loadDriverAvatar();
+    _checkDriverVerification();
   }
 
   Future<void> _loadDriverAvatar() async {
@@ -3710,6 +4288,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       return;
     }
     final tripId = _activeTripId!;
+    final matchingOrders = _orders.where((order) => order.id == tripId);
+    final completedOrder = matchingOrders.isEmpty ? null : matchingOrders.first;
     setState(() {
       _currentIndex = 0;
       _tripEndCountdown = _tripEndCountdownDuration;
@@ -3756,19 +4336,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       setState(() {
         _tripEndCountdown = null;
         _isEndingTripFromHome = true;
-        _activeTripId = null;
-        _dismissingTripIds.add(tripId);
       });
-      TripVoiceAssistant.instance.stop();
-      unawaited(_clearRouteAfterTripEnds(tripId));
-      Timer(const Duration(milliseconds: 420), () {
-        if (!mounted) return;
-        setState(() {
-          _orders.removeWhere((order) => order.id == tripId);
-          _dismissingTripIds.remove(tripId);
-        });
-      });
-      unawaited(_finishTripOnBackend(tripId));
+      unawaited(_finishTripOnBackend(tripId, completedOrder));
     });
   }
 
@@ -3796,16 +4365,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     }
   }
 
-  Future<void> _finishTripOnBackend(String tripId) async {
+  Future<void> _finishTripOnBackend(
+    String tripId,
+    Order? completedOrder,
+  ) async {
     String? requestError;
+    var confirmed = false;
     try {
-      // The deployed backend completes this flow by deleting the announcement.
-      // It has no POST /api/trips/{id}/complete route.
-      final deletion = await ApiService.deleteTripWithResult(tripId);
-      if (deletion['ok'] != true) {
+      var completion = await SocketService.instance.endTrip(tripId: tripId);
+      if (completion['ok'] != true) {
+        completion = await ApiService.completeTrip(tripId: tripId);
+      }
+      if (completion['ok'] != true) {
         requestError =
-            deletion['error']?.toString() ??
-            'Announcement deletion request failed';
+            completion['error']?.toString() ?? 'Trip completion request failed';
+      } else {
+        confirmed = true;
       }
     } catch (error, stackTrace) {
       requestError = error.toString();
@@ -3819,6 +4394,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         setState(() {
           _tripEndCountdown = null;
           _isEndingTripFromHome = false;
+          if (confirmed && _activeTripId == tripId) {
+            _activeTripId = null;
+            _dismissingTripIds.add(tripId);
+          }
+        });
+      }
+    }
+
+    if (confirmed) {
+      if (completedOrder != null) {
+        await saveDriverTripHistory(completedOrder.toJson());
+      }
+      await _clearRouteAfterTripEnds(tripId);
+      if (mounted) {
+        setState(() {
+          _orders.removeWhere((order) => order.id == tripId);
+          _dismissingTripIds.remove(tripId);
         });
       }
     }
@@ -3908,7 +4500,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       _cancelEndTripCountdown();
     }
     if (_activeTripId == orderId) {
-      TripVoiceAssistant.instance.stop();
     }
     setState(() {
       _orders.removeWhere((order) => order.id == orderId);
@@ -3923,7 +4514,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   @override
   void dispose() {
-    TripVoiceAssistant.instance.stop();
     WidgetsBinding.instance.removeObserver(this);
     _passengerBookedSubscription?.cancel();
     _tripUpdatedSubscription?.cancel();
@@ -3985,6 +4575,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!_verificationChecked) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     debugPrint(
       'DriverHomeScreen build: tab=$_currentIndex, '
       'animationsDisabled=${MediaQuery.of(context).disableAnimations}',
@@ -4004,7 +4599,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     duration: const Duration(milliseconds: 200),
                     children: [
                       _buildHomeTab(),
-                      _buildRouteTab(),
+                      _routeMapTabMounted
+                          ? _buildRouteTab()
+                          : const ColoredBox(color: Color(0xFFE8ECF1)),
                       _buildMessagesTab(),
                       _buildProfileTab(),
                     ],
@@ -4022,6 +4619,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Widget _buildHomeTab() {
+    final name = firstName(widget.driverName);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -4032,115 +4630,130 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 32),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Салом, Ронанда!',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Барои кор омодаед?',
-                      style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 12),
           const SizedBox(height: 16),
 
           // "Закази нав" button — compact card
-          GestureDetector(
-            onTap: () async {
-              final wasCreated = await AppRoute.pushModal<bool>(
-                context,
-                CreateOrderScreen(
-                  driverName: widget.driverName,
-                  driverPhone: widget.driverPhone,
-                ),
-              );
-              if (wasCreated == true && mounted) {
-                _loadOrders();
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0066FF), Color(0xFF3399FF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0066FF).withValues(alpha: 0.3),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0A6CFF), Color(0xFF0B7BFF)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      AppIcons.directions_car_rounded,
-                      size: 28,
-                      color: Colors.white,
-                    ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0A6CFF).withValues(alpha: 0.25),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(30),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(30),
+              onTap: () async {
+                final wasCreated = await AppRoute.pushModal<bool>(
+                  context,
+                  CreateOrderScreen(
+                    driverName: widget.driverName,
+                    driverPhone: widget.driverPhone,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                );
+                if (wasCreated == true && mounted) {
+                  _loadOrders();
+                }
+              },
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 102,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
                       children: [
-                        const Text(
-                          'Эълон кардан',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Image.asset(
+                            'assets/postannounce.png',
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.contain,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Барои эълон кардан зер кунед',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.white.withValues(alpha: 0.8),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 2,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: const Text(
+                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '\u0411\u0430\u0440\u043e\u0438 \u044d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d \u0437\u0435\u0440 \u043a\u0443\u043d\u0435\u0434',
+                                maxLines: 2,
+                                textScaler: TextScaler.noScaling,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.15,
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.chevron_right_rounded,
+                  size: 28,
+                            color: Colors.white,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(
-                    AppIcons.arrow_forward_ios_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-
           const SizedBox(height: 24),
 
           // Section title: Эълонҳо
@@ -4191,25 +4804,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          AppIcons.inbox_rounded,
-                          size: 64,
-                          color: Colors.grey[300],
+                        Image.asset(
+                          'assets/notannounceyet.png',
+                          width: 150,
+                          height: 150,
+                          fit: BoxFit.contain,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Ҳанӯз эълон вуҷуд надорад',
+                        const SizedBox(height: 16),
+                        const Text(
+                          '\u0428\u0443\u043c\u043e \u04b3\u043e\u043b\u043e \u044d\u044a\u043b\u043e\u043d \u043d\u0430\u0434\u043e\u0440\u0435\u0434',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey[500],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Аввалин эълони худро созед',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[400],
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF24364B),
                           ),
                         ),
                       ],
@@ -4326,8 +4934,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ),
                     child: Column(
                       children: [
-                        const Icon(
-                          AppIcons.attach_money_rounded,
+                        const SomoniLetter(
                           size: 18,
                           color: Color(0xFF0066FF),
                         ),
@@ -4358,7 +4965,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         _buildOrderInfoChip(
                           icon: AppIcons.access_time_rounded,
                           label: order.duration.isNotEmpty
-                              ? '${order.duration} дақ'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                               : '—',
                           color: Colors.blue,
                         ),
@@ -4425,8 +5032,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                             ),
                             label: Text(
                               _activeTripId == order.id
-                                  ? 'End trip'
-                                  : 'Start trip',
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                                  : 'Оғози сафар',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -4490,7 +5097,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     final distanceKm = _estimateDistanceKm(fromCity, toCity);
     final durationMinutes = order.durationMinutes > 0
         ? order.durationMinutes
-        : (distanceKm > 0 ? (distanceKm / 50 * 60).round() : 0);
+        : approximateDrivingDurationMinutes(fromCity, toCity) ?? 0;
     await prefs.setString('active_route_from', order.fromLocation);
     await prefs.setString('active_route_to', order.toLocation);
     await prefs.setString('active_trip_id', order.id);
@@ -4500,12 +5107,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     await prefs.setDouble('active_route_distance_km', distanceKm);
     // Start the camera introduction from the newly selected trip.
     await prefs.setBool('route_fit_pending', true);
-    unawaited(
-      TripVoiceAssistant.instance.playTripStart(
-        destination: order.toLocation,
-        durationMinutes: durationMinutes,
-      ),
-    );
     if (!mounted) return;
     setState(() {
       _activeTripId = order.id;
@@ -4551,7 +5152,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Widget _buildRouteTab() {
-    return _RouteMapTab(onEndTripRequested: _startEndTripCountdown);
+    return _routeMapTabWidget;
   }
 
   Widget _buildMessagesTab() {
@@ -4573,7 +5174,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 final message = _passengerMessages[index];
                 final name = message['passenger_name']?.toString().trim();
                 final passengerName = name == null || name.isEmpty
-                    ? 'Мусофир'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : name;
                 final requestedSeats =
                     int.tryParse(
@@ -4587,9 +5188,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final statusText = status == 'approved'
-                    ? 'Иҷозат дода шуд'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : status == 'rejected'
-                    ? 'Рад карда шуд'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : 'Интизорӣ';
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -5109,16 +5710,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Профил',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -5384,6 +5976,24 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     AppRoute.push<void>(context, const DriverEarningsScreen());
   }
 
+  Future<void> _checkDriverVerification() async {
+    final verification = await ApiService.fetchDriverVerification();
+    if (!mounted) return;
+    if (verification?.status == DriverVerificationStatus.approved) {
+      setState(() => _verificationChecked = true);
+      _loadOrders();
+      _loadActiveTripId();
+      _connectDriverMessages();
+      _carPhotoPathsFuture = _loadCarPhotoPaths();
+      _loadDriverAvatar();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _routeMapTabMounted = true);
+      });
+      return;
+    }
+    await _showDriverVerificationGate();
+  }
+
   Widget _buildProfileActionDivider() {
     return const Divider(
       height: 1,
@@ -5592,7 +6202,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 16),
             Text(
               passengerName == null || passengerName.isEmpty
-                  ? 'Мусофир'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                   : passengerName,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
@@ -5612,7 +6222,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 12),
             Text(
               pending == 'pending'
-                  ? 'Мусофир ҷойро брон кардан мехоҳад.'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                   : 'Ин дархост аллакай ҷавоб гирифтааст.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey[700]),
@@ -5666,6 +6276,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
   static const _cameraFocusDuration = Duration(milliseconds: 700);
   static const _cameraPauseDuration = Duration(seconds: 1);
   final _mapController = MapController();
+  final Future<FileCacheStore> _tileCacheStore = MapTileCache.store;
   late final AnimationController _cameraAnimationController =
       AnimationController(
         vsync: this,
@@ -5880,19 +6491,19 @@ class _RouteMapTabState extends State<_RouteMapTab>
       }
 
       // Extract distance (meters) and duration (seconds) from OSRM
-      final distanceMeters = (route['distance'] as num?)?.toDouble() ?? 0;
-      final durationSeconds = (route['duration'] as num?)?.toDouble() ?? 0;
+      final straightLineMeters = const Distance().as(
+        LengthUnit.Kilometer, from, to,
+      ) * 1000;
+      final metrics = RouteMetrics.fromOsrm(
+        data,
+        straightLineMeters: straightLineMeters,
+      );
+      final distanceMeters = metrics.distanceMeters;
+      final durationSeconds = metrics.durationSeconds;
 
       final distanceKm = distanceMeters / 1000;
-      final distanceText = distanceKm >= 100
-          ? '${distanceKm.toStringAsFixed(0)} км'
-          : '${distanceKm.toStringAsFixed(1)} км';
-
-      final hours = (durationSeconds / 3600).floor();
-      final minutes = ((durationSeconds % 3600) / 60).round();
-      final durationText = hours > 0
-          ? '$hours соат $minutes дақ'
-          : '$minutes дақ';
+      final distanceText = formatRouteDistance(distanceMeters);
+      final durationText = formatRouteDuration(durationSeconds);
 
       if (!mounted) return;
       if (requestId != _routeRequestId) return;
@@ -5901,7 +6512,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
         // The map itself (OSRM) is the single source of truth for the duration
         // and distance that the screen shows.
         _routeDuration = durationText;
-        _routeDistance = distanceText;
+          _routeDistance = distanceText;
         _traveledDistance.value = 0;
       });
       if (_routeAnimationPending && _routeIntroComplete) {
@@ -5913,20 +6524,14 @@ class _RouteMapTabState extends State<_RouteMapTab>
       // If OSRM fails, fall back to a straight line
       if (!mounted) return;
       if (requestId != _routeRequestId) return;
-      final distanceKm = approximateDrivingDistanceKm(
-        _routeStartName,
-        _routeEndName,
+      final metrics = RouteMetrics.estimate(
+        const Distance().as(LengthUnit.Kilometer, from, to) * 1000,
       );
-      final durationMinutes = approximateDrivingDurationMinutes(
-        _routeStartName,
-        _routeEndName,
-      );
+      final distanceKm = metrics.distanceMeters / 1000;
       setState(() {
         _routePoints = [from, to];
-        if (distanceKm != null && durationMinutes != null) {
-          _routeDistance = '≈${distanceKm.toStringAsFixed(1)} км';
-          _routeDuration = '≈$durationMinutes дақ.';
-        }
+        _routeDistance = 'Тақрибан ${formatRouteDistance(metrics.distanceMeters)}';
+        _routeDuration = 'Тақрибан ${formatRouteDuration(metrics.durationSeconds)}';
         _traveledDistance.value = 0;
       });
       if (_routeAnimationPending && _routeIntroComplete) {
@@ -6090,7 +6695,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
         );
       }
       _carPosition.value = point;
-      setState(() {});
     }
   }
   Widget _buildSpeedIndicator() => ValueListenableBuilder<_SpeedDisplay>(
@@ -6368,7 +6972,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       final response = await http.get(
         uri,
         headers: const {
-          'User-Agent': 'InterTaxi/1.0 (com.intertaxi.intertaxi)',
+          'User-Agent': 'InterTaxi/1.0 (com.example.intertaxi)',
           'Accept-Language': 'tg,ru;q=0.9,en;q=0.8',
         },
       );
@@ -6408,13 +7012,22 @@ class _RouteMapTabState extends State<_RouteMapTab>
 
   @override
   Widget build(BuildContext context) {
+    if (kDebugMode) debugPrint('driver map build'); // TEMP DEBUG
     final double navClearance =
         76 + 14 + 14 + MediaQuery.of(context).padding.bottom + 16;
     return Stack(
       children: [
-        FlutterMap(
+        FutureBuilder<FileCacheStore>(
+          future: _tileCacheStore,
+          builder: (context, snapshot) {
+            final cacheStore = snapshot.data;
+            if (cacheStore == null) {
+              return const ColoredBox(color: Color(0xFFE8ECF1));
+            }
+            return FlutterMap(
           mapController: _mapController,
           options: MapOptions(
+            backgroundColor: const Color(0xFFE8ECF1),
             initialCenter: _initialLocation,
             initialZoom: 13,
             maxZoom: 18,
@@ -6425,7 +7038,17 @@ class _RouteMapTabState extends State<_RouteMapTab>
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.intertaxi.app',
+              tileProvider: CachedTileProvider(
+                store: cacheStore,
+                maxStale: const Duration(days: 30),
+              ),
+              keepBuffer: 4,
+              panBuffer: 2,
+              tileDisplay: const TileDisplay.fadeIn(
+                duration: Duration(milliseconds: 150),
+              ),
               maxNativeZoom: 19,
+              errorTileCallback: (tile, error, stackTrace) {},
             ),
             if (_routePoints.isNotEmpty)
               AnimatedBuilder(
@@ -6446,14 +7069,16 @@ class _RouteMapTabState extends State<_RouteMapTab>
                   );
                 },
               ),
-            MarkerLayer(
-              markers: _routeStart != null && _routeEnd != null
+            ValueListenableBuilder<LatLng?>(
+              valueListenable: _carPosition,
+              builder: (context, carPosition, _) => MarkerLayer(
+                markers: _routeStart != null && _routeEnd != null
                   ? [
                       _routeMarker(_routeStart!, Colors.green, 'А'),
                       _routeMarker(_routeEnd!, Colors.red, 'Б'),
-                      if (_carPosition.value != null)
+                      if (carPosition != null)
                         Marker(
-                          point: _carPosition.value!,
+                          point: carPosition,
                           width: 48,
                           height: 48,
                           child: Container(
@@ -6463,8 +7088,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
                               border: Border.all(color: Colors.white, width: 3),
                               boxShadow: const [
                                 BoxShadow(color: Colors.black38, blurRadius: 5),
-                              ],
-                            ),
+                  ],
+              ),
                             child: const Icon(
                               AppIcons.local_taxi_rounded,
                               size: 28,
@@ -6489,19 +7114,27 @@ class _RouteMapTabState extends State<_RouteMapTab>
                       ),
                     ],
             ),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: navClearance, right: 6),
-                child: RichAttributionWidget(
-                  alignment: AttributionAlignment.bottomRight,
-                  attributions: [
-                    TextSourceAttribution('OpenStreetMap contributors'),
-                  ],
+            ),
+            Positioned(
+              right: 8,
+              bottom: navClearance,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Text(
+                    'В© OpenStreetMap contributors',
+                    style: TextStyle(fontSize: 9, color: Colors.black87),
+                  ),
                 ),
               ),
             ),
           ],
+            );
+          },
         ),
         Positioned(top: 18, right: 16, child: _buildSpeedIndicator()),
         if (_routeStartName != null &&
@@ -6787,14 +7420,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
               ),
             ),
           ),
-        Positioned(
-          right: 16,
-          bottom: navClearance,
-          child: _MapControlButton(
-            icon: AppIcons.my_location_rounded,
-            onPressed: _goToInitialLocation,
-          ),
-        ),
       ],
     );
   }
@@ -7615,8 +8240,65 @@ class _AboutFeature extends StatelessWidget {
   }
 }
 
-class _DriverRideHistorySheet extends StatelessWidget {
+class _DriverRideHistorySheet extends StatefulWidget {
   const _DriverRideHistorySheet();
+
+  @override
+  State<_DriverRideHistorySheet> createState() => _DriverRideHistorySheetState();
+}
+
+class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
+  late Future<List<Order>> _historyFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyFuture = _loadDriverHistory();
+  }
+
+  Future<List<Order>> _loadDriverHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('driver_trip_history');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .whereType<Map<String, dynamic>>()
+          .map(Order.fromJson)
+          .toList()
+          .reversed
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() => _historyFuture = _loadDriverHistory());
+  }
+
+  Future<void> _clearHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear trip history?'),
+        content: const Text('This removes saved history from this phone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await deleteAllDriverTripHistory();
+    _reload();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -7644,19 +8326,38 @@ class _DriverRideHistorySheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Таърихи сафарҳо',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF172235),
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Таърихи сафарҳо',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF172235),
+                  ),
+                ),
+              ),
+              FutureBuilder<List<Order>>(
+                future: _historyFuture,
+                builder: (context, snapshot) => snapshot.data?.isNotEmpty == true
+                    ? IconButton(
+                        onPressed: _clearHistory,
+                        tooltip: 'Clear history',
+                        icon: const Icon(
+                          AppIcons.delete_outline_rounded,
+                          color: Colors.red,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           SizedBox(
             height: MediaQuery.of(context).size.height * 0.58,
             child: FutureBuilder<List<Order>>(
-              future: loadOrders(),
+              future: _historyFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -7686,13 +8387,6 @@ class _DriverRideHistorySheet extends StatelessWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final order = orders[index];
-                    final departure = DateTime.tryParse(order.departureTime);
-                    final isCompleted =
-                        departure != null && departure.isBefore(DateTime.now());
-                    final status = isCompleted ? 'Анҷом ёфт' : 'Фаъол';
-                    final statusColor = isCompleted
-                        ? const Color(0xFF718096)
-                        : const Color(0xFF168A52);
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -7727,7 +8421,17 @@ class _DriverRideHistorySheet extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${order.fromLocation} → ${order.toLocation}',
+                                  order.fromLocation,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1D2735),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  order.toLocation,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -7746,12 +8450,16 @@ class _DriverRideHistorySheet extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Text(
-                            status,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: statusColor,
+                          IconButton(
+                            onPressed: () async {
+                              await deleteDriverTripHistory(order.id);
+                              _reload();
+                            },
+                            tooltip: 'Delete trip',
+                            icon: const Icon(
+                              AppIcons.delete_outline_rounded,
+                              color: Colors.red,
+                              size: 19,
                             ),
                           ),
                         ],
@@ -8148,7 +8856,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                           onChanged: (_) => setState(() {}),
                                           validator: (value) =>
                                               value == null || value.trim().isEmpty
-                                              ? 'Модели мошинро ворид кунед'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                                               : null,
                                           textInputAction: TextInputAction.next,
                                           textAlignVertical: TextAlignVertical.center,
@@ -8939,7 +9647,7 @@ class _DriverPhotoCollectionScreenState
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Галерея'),
+                title: const Text('Аз галерея'),
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
             ],
@@ -8995,9 +9703,9 @@ class _DriverPhotoCollectionScreenState
       }
       AppRoute.replace<void, void>(
         context,
-        DriverHomeScreen(
-          driverName: widget.driverName,
-          driverPhone: widget.driverPhone,
+        DriverVerificationScreen(
+          onboarding: true,
+          onApproved: () => _openDriverHome(widget.driverName, widget.driverPhone),
         ),
       );
     } catch (_) {
@@ -9116,7 +9824,7 @@ class _DriverPhotoCollectionScreenState
       curve: Curves.elasticOut,
       child: AppButton(
         text: _isPickingColor
-            ? 'Интихоби ранги мошин...'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
             : 'Идома додан',
         enabled: enabled,
         onPressed: _continue,
@@ -9298,9 +10006,7 @@ class _DriverPhotoCollectionScreenState
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
-                                      path == null
-                                          ? 'Акс'
-                                          : 'Дубора',
+                                      path == null ? 'Акс гирифтан' : 'Иваз кардан',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -9488,8 +10194,8 @@ class _LicensePlateCardState extends State<_LicensePlateCard> {
                       ),
                       decoration: const InputDecoration(
                         counterText: '',
-                        hintText: '0000AA00',
-                        hintStyle: TextStyle(color: Color(0x55111111)),
+                        hintText: null,
+                         hintStyle: TextStyle(color: Color(0x55111111)),
                         filled: false,
                         fillColor: Colors.transparent,
                         border: InputBorder.none,

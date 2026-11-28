@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class GlassScaffold extends StatelessWidget {
   final Widget body;
@@ -21,7 +21,7 @@ class GlassScaffold extends StatelessWidget {
       appBar: appBar,
       body: Stack(
         children: [
-          // 1. РџР°СЃРјР°РЅР·Р°СЂРё СЏРіРѕРЅР°Рё РіСЂР°РґРёРµРЅС‚РёРё РєР°Р±СѓРґ Р±Р°СЂРѕРё С‚Р°РјРѕРјРё Р±Р°СЂРЅРѕРјР°
+          // 1. Пасманзари ягонаи градиентии кабуд барои тамоми барнома
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -36,7 +36,7 @@ class GlassScaffold extends StatelessWidget {
             ),
           ),
 
-          // 2. РљРѕРЅС‚РµРЅС‚Рё Р°СЃР»РёРё СЃР°ТіРёС„Р°
+          // 2. Контенти аслии саҳифа
           SafeArea(child: body),
         ],
       ),

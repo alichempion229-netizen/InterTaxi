@@ -6,8 +6,8 @@ import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
 
 /// InterTaxi Custom Text Field (glassmorphism)
-/// РњР°Р№РґРѕРЅРё РІРѕСЂРёРґРѕС‚ Р±Рѕ Р·Р°РјРёРЅР°Рё СЃР°С„РµРґРё С€Р°С„С„РѕС„, РєР°РЅРѕСЂРё СЃР°С„РµРґ РІР° hint-Рё СЃР°С„РµРґРё
-/// РЅРёРјС€Р°С„С„РѕС„ — РјСѓРІРѕС„РёТ›Рё СѓСЃР»СѓР±Рё С€РёС€Р°РіРёРё Р±Р°СЂРЅРѕРјР°.
+/// Майдони воридот бо заминаи сафеди шаффоф, канори сафед ва hint-и сафеди
+/// нимшаффоф — мувофиқи услуби шишагии барнома.
 class CustomTextField extends StatefulWidget {
   final String label;
   final String? hintText;

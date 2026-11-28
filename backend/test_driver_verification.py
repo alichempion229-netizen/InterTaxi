@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from PIL import Image
@@ -14,6 +15,7 @@ from sqlalchemy import create_engine, text
 _database_directory = tempfile.TemporaryDirectory(prefix='intertaxi-verification-')
 _database_path = os.path.join(_database_directory.name, 'verification.sqlite')
 os.environ['DATABASE_URL'] = f"sqlite:///{_database_path.replace(os.sep, '/')}"
+os.environ.pop('ADMIN_AUTH_DISABLED', None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import app as backend  # noqa: E402
@@ -105,20 +107,81 @@ class DriverVerificationTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('error', response.get_json())
 
-    def test_admin_review_is_one_time_audited_and_notifies_driver(self):
+    def test_oversized_image_is_rejected(self):
+        response = self.client.post(
+            '/api/driver/verifications', headers=self.driver_headers(),
+            data={
+                'document_type': 'driving_license',
+                'idempotency_key': str(uuid.uuid4()),
+                'document_image': (
+                    io.BytesIO(b'x' * (backend.MAX_VERIFICATION_IMAGE_BYTES + 1)),
+                    'document.jpg',
+                ),
+                'selfie_image': (self.make_jpeg(), 'selfie.jpg'),
+            }, content_type='multipart/form-data',
+        )
+        self.assertEqual(response.status_code, 413, response.get_json())
+        self.assertEqual(response.get_json()['error']['code'], 'IMAGE_TOO_LARGE')
+
+    def test_approved_review_updates_driver_status(self):
         submitted = self.submit()
         verification_id = submitted.get_json()['verification']['id']
         admin_headers = self.create_admin()
         review = self.client.post(
-            f'/api/admin/verifications/{verification_id}/reject',
-            headers=admin_headers, json={'reason': 'The image is not clear'},
+            f'/api/admin/verifications/{verification_id}/approve',
+            headers=admin_headers,
         )
         self.assertEqual(review.status_code, 200, review.get_json())
+        self.assertEqual(review.get_json()['verification']['status'], 'approved')
+        status = self.client.get(
+            '/api/driver/verification', headers=self.driver_headers(),
+        )
+        self.assertEqual(status.get_json()['verification']['status'], 'approved')
+
+    def test_approve_sends_tajik_push_to_driver(self):
+        submitted = self.submit()
+        verification_id = submitted.get_json()['verification']['id']
+        admin_headers = self.create_admin()
+        with patch.object(backend, 'send_push') as send_push:
+            review = self.client.post(
+                f'/api/admin/verifications/{verification_id}/approve',
+                headers=admin_headers,
+            )
+        self.assertEqual(review.status_code, 200, review.get_json())
+        send_push.assert_called_once_with(
+            'driver-a', 'Табрик!',
+            'Дархости шумо қабул шуд. Акнун метавонед ҳамчун ронанда кор кунед.',
+            data={'type': 'driver_verification', 'status': 'approved'},
+        )
+
+    def test_admin_review_is_one_time_audited_and_notifies_driver(self):
+        submitted = self.submit()
+        verification_id = submitted.get_json()['verification']['id']
+        admin_headers = self.create_admin()
+        with patch.object(backend, 'send_push') as send_push:
+            review = self.client.post(
+                f'/api/admin/verifications/{verification_id}/reject',
+                headers=admin_headers, json={'reason': 'The image is not clear'},
+            )
+        self.assertEqual(review.status_code, 200, review.get_json())
+        send_push.assert_called_once_with(
+            'driver-a', 'Дархост рад шуд',
+            'Дархости шумо қабул нашуд. Лутфан ҳуҷҷатҳоро аз нав равон кунед.',
+            data={'type': 'driver_verification', 'status': 'rejected'},
+        )
+        self.assertEqual(review.get_json()['verification']['status'], 'rejected')
+        self.assertEqual(review.get_json()['verification']['reject_reason'], 'The image is not clear')
         self.assertEqual(self.client.post(
             f'/api/admin/verifications/{verification_id}/approve', headers=admin_headers,
         ).status_code, 409)
         notifications = self.client.get('/api/driver/notifications', headers=self.driver_headers())
-        self.assertEqual(notifications.get_json()['notifications'][0]['message'], 'The image is not clear')
+        self.assertEqual(
+            notifications.get_json()['notifications'][0]['message'],
+            'Дархости шумо қабул нашуд. Лутфан ҳуҷҷатҳоро аз нав равон кунед.',
+        )
+        status = self.client.get('/api/driver/verification', headers=self.driver_headers())
+        self.assertEqual(status.get_json()['verification']['status'], 'rejected')
+        self.assertEqual(status.get_json()['verification']['reject_reason'], 'The image is not clear')
         with backend.app.app_context():
             self.assertEqual(backend.VerificationAuditLog.query.count(), 1)
             self.assertEqual(backend.DriverNotification.query.count(), 1)

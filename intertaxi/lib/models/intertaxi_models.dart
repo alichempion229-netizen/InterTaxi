@@ -124,6 +124,34 @@ Future<void> deleteDriverTripHistory(String orderId) async {
   }
 }
 
+Future<void> saveDriverTripHistory(Map<String, dynamic> trip) async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = prefs.getString('driver_trip_history');
+  final history = <Map<String, dynamic>>[];
+  if (raw != null && raw.isNotEmpty) {
+    try {
+      history.addAll((jsonDecode(raw) as List).whereType<Map<String, dynamic>>());
+    } catch (_) {
+      history.clear();
+    }
+  }
+  final id = trip['id']?.toString();
+  if (id == null || id.isEmpty) return;
+  history.removeWhere((item) => item['id']?.toString() == id);
+  final completedAt = DateTime.now().toIso8601String();
+  history.add({
+    ...trip,
+    'createdAt': completedAt,
+    'departureTime': completedAt,
+  });
+  await prefs.setString('driver_trip_history', jsonEncode(history));
+}
+
+Future<void> deleteAllDriverTripHistory() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.remove('driver_trip_history');
+}
+
 Future<void> updateOrderSeats(String orderId, int seats) async {
   final prefs = await SharedPreferences.getInstance();
   final orders = await loadOrders();

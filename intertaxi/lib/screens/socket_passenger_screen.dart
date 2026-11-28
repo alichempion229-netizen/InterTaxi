@@ -403,8 +403,8 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
 
   /// Premium compact, flat, modern trip card.
   ///
-  /// Shows ONLY: Driver Name (РќРѕРјСѓ РќР°СЃР°Р±), Phone Number (Р Р°Т›Р°РјРё С‚РµР»РµС„РѕРЅ),
-  /// Available Seats (Т¶РѕРё РЅРёС€Р°СЃС‚), the Route (РњР°СЃРёСЂ: Р°Р· РєСѓТ·Рѕ С‚Рѕ РєСѓТ·Рѕ) and a
+  /// Shows ONLY: Driver Name (Ному Насаб), Phone Number (Рақами телефон),
+  /// Available Seats (Ҷои нишаст), the Route (Масир: аз куҷо то куҷо) and a
   /// "Подробно" button that opens [TripDetailScreen] with the full info.
   Widget _tripCard(Map<String, dynamic> t) {
     final dName = t['driver_name']?.toString() ?? '';
@@ -485,7 +485,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          // Route (РњР°СЃРёСЂ: Р°Р· РєСѓТ·Рѕ С‚Рѕ РєСѓТ·Рѕ).
+          // Route (Масир: аз куҷо то куҷо).
           Row(
             children: [
               Container(
@@ -525,7 +525,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          // Available seats (Т¶РѕРё РЅРёС€Р°СЃС‚) + "Подробно" button.
+          // Available seats (Ҷои нишаст) + "Подробно" button.
           Row(
             children: [
               const Icon(

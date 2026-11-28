@@ -1,4 +1,4 @@
-package com.intertaxi.intertaxi
+package com.example.intertaxi
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +9,17 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/driver_verification.dart';
+
+class DriverVerificationException implements Exception {
+  const DriverVerificationException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
 
 /// Lightweight HTTP client for the InterTaxi Flask backend.
 ///
@@ -26,8 +39,184 @@ class ApiService {
   static String? _customBaseUrl;
 
   /// Deployed backend (Render) — used for HTTP and Socket.IO alike.
-  static const String defaultBaseUrl = 'https://intertaxi-zarc.onrender.com';
+  static const String defaultBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://intertaxi-zarc.onrender.com',
+  );
   static String? _firebaseAuthFailure;
+  static VoidCallback? onDriverVerificationRequired;
+
+  static String? apiErrorCode(Map<String, dynamic>? body) {
+    final error = body?['error'];
+    if (error is Map) return error['code']?.toString();
+    return body?['code']?.toString();
+  }
+
+  static void handleGuardResponse(Map<String, dynamic>? body) {
+    if (apiErrorCode(body) == 'DRIVER_VERIFICATION_REQUIRED') {
+      onDriverVerificationRequired?.call();
+    }
+  }
+
+  static String newIdempotencyKey() {
+    final random = Random.secure();
+    return List<int>.generate(32, (_) => random.nextInt(256))
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+  }
+
+  static Future<DriverVerification?> fetchDriverVerification() async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      throw const DriverVerificationException(
+        'No Firebase user is signed in. Sign in with Google, then retry.',
+      );
+    }
+    final base = await resolveBaseUrl();
+    final headers = await _freshAuthenticatedHeaders();
+    if (headers == null) {
+      throw const DriverVerificationException(
+        'Could not get a Firebase ID token. Check Google sign-in and retry.',
+      );
+    }
+
+    late final http.Response response;
+    try {
+      response = await http.get(
+        Uri.parse('$base/api/driver/verification'),
+        headers: headers..remove('Content-Type'),
+      ).timeout(const Duration(seconds: 20));
+    } on SocketException {
+      throw const DriverVerificationException(
+        'No network connection to the backend. Check the phone and PC are on the same Wi-Fi and verify the backend URL.',
+      );
+    } on TimeoutException {
+      throw const DriverVerificationException(
+        'The backend did not respond in time. Check the network and retry.',
+      );
+    } on http.ClientException {
+      throw const DriverVerificationException(
+        'Could not connect to the backend. Check the backend URL and network.',
+      );
+    }
+
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw DriverVerificationException(
+        'The backend returned an unreadable response (HTTP ${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw DriverVerificationException(
+        'The backend returned an unexpected response (HTTP ${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
+    }
+    if (response.statusCode != 200) {
+      handleGuardResponse(decoded);
+      final message = switch (response.statusCode) {
+        401 => 'Backend rejected the Firebase ID token (HTTP 401). Check that Firebase Android config and FIREBASE_PROJECT_ID use the same project, then sign in again.',
+        >= 500 => 'Backend error (HTTP ${response.statusCode}). Check the Flask server log and retry.',
+        _ => 'Backend request failed (HTTP ${response.statusCode}): ${apiErrorCode(decoded) ?? 'request rejected'}.',
+      };
+      throw DriverVerificationException(message, statusCode: response.statusCode);
+    }
+    final verification = decoded['verification'];
+    return DriverVerification.fromJson(
+      verification is Map<String, dynamic> ? verification : null,
+    );
+  }
+
+  static Future<Map<String, dynamic>> submitDriverVerification({
+    required String documentType,
+    required Uint8List documentImage,
+    required Uint8List selfieImage,
+    required String idempotencyKey,
+    void Function(double progress)? onProgress,
+  }) async {
+    final client = http.Client();
+    try {
+      final base = await resolveBaseUrl();
+      final token = await firebaseIdToken();
+      if (token == null || token.isEmpty) {
+        return {'ok': false, 'code': 'AUTH_REQUIRED'};
+      }
+      final profile = await SharedPreferences.getInstance();
+      final request = http.MultipartRequest(
+        'POST', Uri.parse('$base/api/driver/verifications'),
+      )..headers['Authorization'] = 'Bearer $token';
+      request.fields.addAll({
+        'document_type': documentType,
+        'idempotency_key': idempotencyKey,
+        'driver_name': profile.getString('user_name')?.trim() ?? '',
+        'driver_phone': profile.getString('user_phone')?.trim() ?? '',
+      });
+      request.files.add(http.MultipartFile.fromBytes(
+        'document_image', documentImage, filename: 'document.jpg',
+        contentType: MediaType('image', 'jpeg'),
+      ));
+      request.files.add(http.MultipartFile.fromBytes(
+        'selfie_image', selfieImage, filename: 'selfie.jpg',
+        contentType: MediaType('image', 'jpeg'),
+      ));
+
+      final total = request.contentLength;
+      final body = request.finalize();
+      final streamed = http.StreamedRequest(request.method, request.url)
+        ..headers.addAll(request.headers)
+        ..contentLength = total;
+      var sent = 0;
+      Stream<List<int>> reportProgress() async* {
+        await for (final chunk in body) {
+          sent += chunk.length;
+          onProgress?.call(total == 0 ? 0 : sent / total);
+          yield chunk;
+        }
+      }
+
+      Future<http.StreamedResponse> sendRequest() async {
+        final responseFuture = client.send(streamed);
+        try {
+          await streamed.sink.addStream(reportProgress());
+        } finally {
+          await streamed.sink.close();
+        }
+        return responseFuture;
+      }
+
+      final response = await sendRequest().timeout(const Duration(seconds: 60));
+      final responseBody = (await http.Response.fromStream(response)).body;
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(responseBody);
+      } on FormatException {
+        if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; invalid JSON response');
+        return {'ok': false, 'code': 'INVALID_RESPONSE', 'status': response.statusCode};
+      }
+      if (decoded is! Map<String, dynamic>) {
+        if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; unexpected response');
+        return {'ok': false, 'code': 'INVALID_RESPONSE', 'status': response.statusCode};
+      }
+      handleGuardResponse(decoded);
+      final code = apiErrorCode(decoded);
+      if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; code=${code ?? 'OK'}');
+      return {
+        'ok': response.statusCode == 200 || response.statusCode == 201,
+        'status': response.statusCode,
+        if (code != null) 'code': code,
+        ...decoded,
+      };
+    } on TimeoutException {
+      if (kDebugMode) debugPrint('[Verification] request timed out');
+      return {'ok': false, 'code': 'TIMEOUT'};
+    } catch (_) {
+      return {'ok': false, 'code': 'NETWORK_ERROR'};
+    } finally {
+      client.close();
+    }
+  }
 
   static String resolvePhotoUrl(String value) {
     final path = value.trim();
@@ -113,13 +302,14 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_baseUrlPrefsKey)?.trim() ?? '';
     if (saved.isNotEmpty) {
-      _customBaseUrl = _normalizeUrl(saved);
+      final normalized = _normalizeUrl(saved);
+      _customBaseUrl = normalized;
       return _customBaseUrl!;
     }
     return _platformDefault();
   }
 
-  /// Saves a custom server address (e.g. `https://intertaxi-zarc.onrender.com`).
+  /// Saves a custom server address for local or alternate deployments.
   /// An empty value resets to the deployed default (Render).
   static Future<void> setCustomBaseUrl(String value) async {
     final trimmed = value.trim();
@@ -201,6 +391,15 @@ class ApiService {
             body: requestBody,
           )
           .timeout(const Duration(seconds: 45));
+      dynamic responseData;
+      try {
+        responseData = jsonDecode(response.body);
+      } on FormatException {
+        responseData = null;
+      }
+      if (responseData is Map<String, dynamic>) {
+        handleGuardResponse(responseData);
+      }
       if (kDebugMode) {
         // TEMP DEBUG
         debugPrint(
@@ -209,7 +408,7 @@ class ApiService {
         );
       }
       if (response.statusCode == 201 || response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = responseData;
         if (data is Map<String, dynamic>) {
           final trip = data['trip'];
           if (returnEnvelope) return data;
@@ -339,6 +538,27 @@ class ApiService {
     }
   }
 
+  static Future<List<Map<String, dynamic>>> fetchDriverNotifications() async {
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _freshAuthenticatedHeaders();
+      if (headers == null) return const [];
+      final response = await http.get(
+        Uri.parse('$base/api/driver/notifications'),
+        headers: headers..remove('Content-Type'),
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return const [];
+      final payload = jsonDecode(response.body);
+      final notifications = payload is Map ? payload['notifications'] : null;
+      if (notifications is! List) return const [];
+      return notifications.whereType<Map>().map(
+        (item) => Map<String, dynamic>.from(item),
+      ).toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Pushes a driver trip/announcement to the backend (REST fallback used by
   /// the create-order flow). Returns `true` when the server accepted it.
   static Future<bool> postTrip(Map<String, dynamic> payload) async {
@@ -370,21 +590,26 @@ class ApiService {
   static Future<Map<String, dynamic>?> fetchDriverEarnings({
     required String period,
   }) async {
+    String? requestUrl;
     try {
       final base = await resolveBaseUrl();
-      final headers = await _authenticatedHeaders();
+      final headers = await _freshAuthenticatedHeaders();
       if (headers == null) return null;
       final uri = Uri.parse(
         '$base/api/earnings',
       ).replace(queryParameters: {'period': period});
+      requestUrl = uri.toString();
       final response = await http
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = _decodeApiResponse(response, requestUrl);
+      if (decoded['ok'] == true && decoded['data'] is Map<String, dynamic>) {
+        return decoded['data'] as Map<String, dynamic>;
       }
-    } catch (_) {
+      debugPrint('[ApiService] earnings failed: ${decoded['error']}');
+    } catch (error, stackTrace) {
       // Preserve a distinction between unavailable real data and zero income.
+      debugPrint('[ApiService] earnings request failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace');
     }
     return null;
   }
@@ -472,6 +697,75 @@ class ApiService {
         'error=$error\n$stackTrace',
       );
       return {'ok': false, 'error': 'Start trip request failed: $error'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> completeTrip({
+    required String tripId,
+  }) async {
+    String? requestUrl;
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _freshAuthenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': _firebaseAuthErrorMessage};
+      }
+      final healthUrl = '$base/api/health';
+      final health = await http.get(Uri.parse(healthUrl))
+          .timeout(const Duration(seconds: 45));
+      final healthResult = _decodeApiResponse(health, healthUrl);
+      if (healthResult['ok'] != true) {
+        return {'ok': false, 'error': healthResult['error']};
+      }
+      requestUrl = '$base/api/trips/${Uri.encodeComponent(tripId)}/complete';
+      final response = await http
+          .post(
+            Uri.parse(requestUrl),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = _decodeApiResponse(response, requestUrl);
+      if (decoded['ok'] != true) {
+        return {'ok': false, 'error': decoded['error']};
+      }
+      return decoded['data'] as Map<String, dynamic>;
+    } catch (error, stackTrace) {
+      debugPrint('[ApiService] trip completion failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace');
+      return {'ok': false, 'error': 'Could not reach the server to complete this trip. Check the connection and retry.'};
+    }
+  }
+
+  static Map<String, dynamic> _decodeApiResponse(
+    http.Response response,
+    String requestUrl,
+  ) {
+    final contentType = response.headers['content-type'] ?? '';
+    final isJson = RegExp(r'application/(?:[a-z0-9.+-]*\+)?json', caseSensitive: false)
+        .hasMatch(contentType);
+    if (!isJson) {
+      final message = 'Server returned ${contentType.isEmpty ? 'an unknown content type' : contentType} '
+          '(HTTP ${response.statusCode}) for $requestUrl. Check the backend address and deployment.';
+      debugPrint('[ApiService] non-JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType; location=${response.headers['location'] ?? ''}');
+      return {'ok': false, 'error': message};
+    }
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return {'ok': false, 'error': 'Server returned an invalid JSON object (HTTP ${response.statusCode}).'};
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return {
+          'ok': false,
+          'error': decoded['error']?.toString() ?? 'Server request failed (HTTP ${response.statusCode}).',
+        };
+      }
+      if (decoded['ok'] == false) {
+        return {'ok': false, 'error': decoded['error']?.toString() ?? 'Server rejected the request.'};
+      }
+      return {'ok': true, 'data': decoded};
+    } on FormatException {
+      debugPrint('[ApiService] malformed JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType');
+      return {'ok': false, 'error': 'Server returned malformed JSON (HTTP ${response.statusCode}). Please retry.'};
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'intertaxi_models.dart';
 import '../services/api_service.dart';
+import '../utils/route_metrics.dart';
 
 /// InterTaxi Driver Ride Model
 /// Represents a driver's announced trip with an ordered route (list of stops).
@@ -61,7 +62,7 @@ class DriverRide {
     final departureRaw = map['departure_time']?.toString() ?? '';
     DateTime departure;
     try {
-      departure = DateTime.parse(departureRaw);
+      departure = tajikistanLocalDateTime(DateTime.parse(departureRaw));
     } on FormatException {
       departure = DateTime.now();
     }
@@ -107,8 +108,8 @@ class DriverRide {
       if (value.isEmpty ||
           value == '-' ||
           value == '\u2014' ||
-          value == 'вЂ”' ||
-          value.contains('вЂ') ||
+          value == '—' ||
+          value.contains('\u0432\u0402') ||
           value.contains('â€”')) {
         continue;
       }
@@ -370,7 +371,10 @@ DriverRide? orderToRide(Order order) {
   final departureRaw = order.departureTime.isNotEmpty
       ? order.departureTime
       : order.createdAt;
-  final departure = DateTime.tryParse(departureRaw) ?? DateTime.now();
+  final parsedDeparture = DateTime.tryParse(departureRaw);
+  final departure = parsedDeparture == null
+      ? DateTime.now()
+      : tajikistanLocalDateTime(parsedDeparture);
 
   final brand = order.carBrand.trim();
   final model = order.carModel.trim();

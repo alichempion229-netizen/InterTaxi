@@ -14,14 +14,14 @@ Color carColorSwatch(String value, {Color fallback = const Color(0xFFB8C0CC)}) {
   if (['green', 'сабз', 'зеленый', 'зелёный'].contains(color)) return const Color(0xFF35A66F);
   if (['yellow', 'зард', 'желтый', 'жёлтый'].contains(color)) return const Color(0xFFFFC107);
   // Values used by the older color picker were saved as mojibake text.
-  if (color == 'РљСѓР»'.toLowerCase()) return const Color(0xFFB8C0CC);
-  if (color == 'РЎР°С„РµРґ'.toLowerCase()) return const Color(0xFFE8EDF5);
-  if (color == 'РЎРёС‘Ті'.toLowerCase()) return const Color(0xFF252A34);
-  if (color == 'РљР°Р±СѓРґ'.toLowerCase()) return const Color(0xFF1769E0);
-  if (color == 'РЎСѓСЂС…'.toLowerCase()) return const Color(0xFFE53935);
-  if (color == 'РЎР°Р±Р·'.toLowerCase()) return const Color(0xFF35A66F);
-  if (color == 'Р—Р°СЂРґ'.toLowerCase()) return const Color(0xFFFFC107);
+  if (color == 'Кул'.toLowerCase()) return const Color(0xFFB8C0CC);
+  if (color == 'Сафед'.toLowerCase()) return const Color(0xFFE8EDF5);
+  if (color == 'Сиёҳ'.toLowerCase()) return const Color(0xFF252A34);
+  if (color == 'Кабуд'.toLowerCase()) return const Color(0xFF1769E0);
+  if (color == 'Сурх'.toLowerCase()) return const Color(0xFFE53935);
+  if (color == 'Сабз'.toLowerCase()) return const Color(0xFF35A66F);
+  if (color == 'Зард'.toLowerCase()) return const Color(0xFFFFC107);
   // Legacy mojibake values stay neutral rather than misleadingly blue.
-  if (color.contains('РЅСѓ')) return const Color(0xFFB8C0CC);
+  if (color.contains('ну')) return const Color(0xFFB8C0CC);
   return fallback;
 }

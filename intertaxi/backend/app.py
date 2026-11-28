@@ -32,6 +32,7 @@ from flask_socketio import SocketIO, emit, join_room
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData, Table, func, inspect, text
 from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.exceptions import HTTPException, InternalServerError
 
 # ---------------------------------------------------------------------------
 # App & extensions
@@ -53,6 +54,21 @@ db = SQLAlchemy(app)
 
 socketio = SocketIO(app, cors_allowed_origins="*")
 EARNINGS_TIMEZONE = timezone(timedelta(hours=5), "Asia/Dushanbe")
+
+
+@app.errorhandler(HTTPException)
+def api_http_error(error):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": error.description}), error.code
+    return error
+
+
+@app.errorhandler(Exception)
+def api_unhandled_error(error):
+    if request.path.startswith("/api/"):
+        app.logger.exception("Unhandled API error for %s", request.path)
+        return jsonify({"ok": False, "error": "Internal server error"}), 500
+    return InternalServerError()
 
 
 def _utc_iso(value):
@@ -585,16 +601,22 @@ def get_driver_earnings(driver_id=None):
         query = query.filter(Earning.created_at >= start_utc)
         query = query.filter(Earning.created_at < end_utc)
     earnings = query.order_by(Earning.created_at.desc()).all()
-    rows = [{
-        "id": earning.id,
-        "trip_id": earning.trip_id,
-        "from_location": earning.from_location,
-        "to_location": earning.to_location,
-        "earnings": earning.amount,
-        "amount": earning.amount,
-        "completed_at": _utc_iso(earning.created_at),
-        "created_at": _utc_iso(earning.created_at),
-    } for earning in earnings]
+    rows = []
+    for earning in earnings:
+        seats = db.session.query(
+            func.coalesce(func.sum(Booking.requested_seats), 0),
+        ).filter_by(trip_id=earning.trip_id, status="approved").scalar()
+        rows.append({
+            "id": earning.id,
+            "trip_id": earning.trip_id,
+            "from_location": earning.from_location,
+            "to_location": earning.to_location,
+            "seats": int(seats or 0),
+            "earnings": earning.amount,
+            "amount": earning.amount,
+            "completed_at": _utc_iso(earning.created_at),
+            "created_at": _utc_iso(earning.created_at),
+        })
     return jsonify({"total": sum(row["amount"] for row in rows), "trips": rows})
 
 

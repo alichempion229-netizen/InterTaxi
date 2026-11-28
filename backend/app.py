@@ -42,7 +42,18 @@ from storage import create_verification_storage
 # ---------------------------------------------------------------------------
 app = Flask(__name__)
 basedir = os.path.abspath(os.path.dirname(__file__))
+ADMIN_PANEL_ROOT = os.path.join(basedir, 'admin_panel')
 load_dotenv(os.path.join(basedir, '.env'))
+
+ADMIN_AUTH_DISABLED = os.environ.get('ADMIN_AUTH_DISABLED') == '1'
+if ADMIN_AUTH_DISABLED and (
+        'RENDER' in os.environ
+        or os.environ.get('FLASK_ENV', '').strip().lower() == 'production'
+        or os.environ.get('APP_ENV', '').strip().lower() == 'production'):
+    raise RuntimeError(
+        'ADMIN_AUTH_DISABLED=1 is for local development only and cannot be '
+        'used when RENDER or production environment settings are present.'
+    )
 
 # Prefer DATABASE_URL (e.g. Render PostgreSQL) so data survives redeploys on
 # the ephemeral Render filesystem; fall back to a local SQLite file.
@@ -51,7 +62,7 @@ if database_url.startswith('postgres://'):
     # Older SQLAlchemy versions reject the `postgres://` scheme.
     database_url = database_url.replace('postgres://', 'postgresql://', 1)
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url or (
-    'sqlite:///' + os.path.join(basedir, 'intertaxi.db')
+    'sqlite:///' + os.path.join(basedir, 'intertaxi-local.db')
 )
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024
@@ -143,6 +154,20 @@ def create_tables():
                         f'{column_name} {definition}'
                     )
                 )
+        db.session.commit()
+        verification_columns = {
+            column['name']
+            for column in inspect(db.engine).get_columns('driver_verifications')
+        }
+        for column_name, definition in {
+            'driver_name': "VARCHAR(128) DEFAULT '' NOT NULL",
+            'driver_phone': "VARCHAR(32) DEFAULT '' NOT NULL",
+        }.items():
+            if column_name not in verification_columns:
+                db.session.execute(text(
+                    f'ALTER TABLE driver_verifications ADD COLUMN '
+                    f'{column_name} {definition}'
+                ))
         db.session.commit()
         if db.engine.dialect.name == 'sqlite':
             trip_info = db.session.execute(text('PRAGMA table_info(trips)')).fetchall()
@@ -243,6 +268,21 @@ create_tables()
 def home():
     return {"status": "online", "message": "InterTaxi Backend is running!"}, 200
 
+
+@app.route('/admin')
+def admin_panel_root():
+    return send_from_directory(ADMIN_PANEL_ROOT, 'index.html')
+
+
+@app.route('/admin/')
+def admin_panel_index():
+    return send_from_directory(ADMIN_PANEL_ROOT, 'index.html')
+
+
+@app.route('/admin/<path:filename>')
+def admin_panel_asset(filename):
+    return send_from_directory(ADMIN_PANEL_ROOT, filename)
+
 socketio = SocketIO(app, cors_allowed_origins='*', async_mode='eventlet')
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
@@ -272,13 +312,25 @@ def _firebase_uid_from_request():
     authorization = request.headers.get('Authorization', '')
     scheme, _, token = authorization.partition(' ')
     if scheme.lower() != 'bearer' or not token.strip():
+        logger.warning(
+            'Firebase authentication rejected: missing or malformed Bearer header.'
+        )
         return None, ({'ok': False, 'error': 'Authentication required'}, 401)
     try:
         return _firebase_uid_for_token(token.strip()), None
-    except ImportError:
+    except ImportError as error:
+        logger.error(
+            'Firebase token verification unavailable; dependency import failed (%s).',
+            type(error).__name__,
+        )
         return None, ({'ok': False, 'error': 'Authentication is unavailable'}, 503)
-    except Exception:
-        logger.warning('Rejected invalid Firebase ID token.')
+    except Exception as error:
+        logger.warning(
+            'Firebase ID token verification failed; check token expiry, '
+            'FIREBASE_PROJECT_ID, and Google certificate connectivity '
+            '(error type: %s).',
+            type(error).__name__,
+        )
         return None, ({'ok': False, 'error': 'Not authorized'}, 401)
 
 
@@ -312,6 +364,15 @@ def send_push(user_id, title, body, data=None):
     except Exception:
         logger.warning('Could not send push notification.')
         return False
+
+
+def _tajik_notification_reason(reason):
+    """Keep admin supplied Latin text out of Tajik-only push notifications."""
+    import unicodedata
+    return ''.join(
+        character for character in str(reason or '')
+        if not unicodedata.name(character, '').startswith('LATIN ')
+    ).strip()
 
 
 def _api_error(code, message, status):
@@ -362,7 +423,29 @@ def _password_matches(password, encoded):
         return False
 
 
+def _is_loopback_admin_request():
+    """Only enable the development shortcut for direct loopback clients."""
+    return request.remote_addr in {'127.0.0.1', '::1'}
+
+
+def _dev_admin_account():
+    """Return the first admin, creating a local-only account when necessary."""
+    account = AdminAccount.query.order_by(
+        AdminAccount.created_at.asc(), AdminAccount.id.asc()
+    ).first()
+    if account is None:
+        account = AdminAccount(
+            username='dev-admin',
+            password_hash=_password_hash(secrets.token_urlsafe(48)),
+        )
+        db.session.add(account)
+        db.session.commit()
+    return account
+
+
 def _admin_from_request():
+    if ADMIN_AUTH_DISABLED and _is_loopback_admin_request():
+        return _dev_admin_account()
     scheme, _, token = request.headers.get('Authorization', '').partition(' ')
     if scheme.lower() != 'bearer' or not token.strip():
         return None
@@ -392,6 +475,13 @@ def require_admin(function):
         g.admin_account = admin
         return function(*args, **kwargs)
     return wrapped
+
+
+@app.route('/api/admin/auth-mode', methods=['GET'])
+def admin_auth_mode():
+    return {'auth_disabled': bool(
+        ADMIN_AUTH_DISABLED and _is_loopback_admin_request()
+    )}, 200
 
 
 def _save_private_verification_image(upload):
@@ -457,6 +547,10 @@ def submit_driver_verification():
             return _api_error('STORAGE_NOT_CONFIGURED', 'Verification object storage is not configured.', 503)
     idempotency_key = request.form.get('idempotency_key', '').strip()
     document_type = request.form.get('document_type', '').strip().lower()
+    driver_name = request.form.get('driver_name', '').strip()
+    driver_phone = request.form.get('driver_phone', '').strip()
+    if len(driver_name) > 128 or len(driver_phone) > 32:
+        return _api_error('INVALID_DRIVER_PROFILE', 'Driver name or phone is too long.', 400)
     if not idempotency_key or len(idempotency_key) > 64:
         return _api_error('INVALID_IDEMPOTENCY_KEY', 'A valid idempotency key is required.', 400)
     if db.engine.dialect.name == 'postgresql':
@@ -501,7 +595,8 @@ def submit_driver_verification():
         selfie_key = _save_private_verification_image(selfie)
         stored_keys.append(selfie_key)
         verification = DriverVerification(
-            driver_id=driver_id, document_type=document_type,
+            driver_id=driver_id, driver_name=driver_name,
+            driver_phone=driver_phone, document_type=document_type,
             document_image_key=document_key, selfie_image_key=selfie_key,
             status='pending', idempotency_key=idempotency_key,
         )
@@ -537,7 +632,7 @@ def submit_driver_verification():
         db.session.rollback()
         for key in stored_keys:
             _delete_verification_image(key)
-        logger.warning('Driver verification submission failed.')
+        logger.exception('Driver verification submission failed.')
         return _api_error('SUBMISSION_FAILED', 'Could not submit verification.', 500)
     return {'verification': verification.to_driver_dict(), 'duplicate': False}, 201
 
@@ -716,6 +811,16 @@ def _review_verification(verification_id, decision, reason=''):
         verification_id=verification_id, actor_admin_id=admin.id,
         action=decision, reason=reason if decision == 'rejected' else None,
     ))
+    notification_title = 'Табрик!' if decision == 'approved' else 'Дархост рад шуд'
+    notification_body = (
+        'Дархости шумо қабул шуд. Акнун метавонед ҳамчун ронанда кор кунед.'
+        if decision == 'approved' else
+        'Дархости шумо қабул нашуд. Лутфан ҳуҷҷатҳоро аз нав равон кунед.'
+    )
+    safe_reason = _tajik_notification_reason(reason)
+    if decision == 'rejected' and safe_reason:
+        notification_body = f'{notification_body}\n{safe_reason}'
+    message = notification_body
     db.session.add(DriverNotification(
         driver_id=verification.driver_id, verification_id=verification_id,
         message=message,
@@ -727,6 +832,10 @@ def _review_verification(verification_id, decision, reason=''):
         logger.warning('Verification review transaction failed.')
         return _api_error('REVIEW_FAILED', 'Could not save verification review.', 500)
     db.session.refresh(verification)
+    send_push(
+        verification.driver_id, notification_title, notification_body,
+        data={'type': 'driver_verification', 'status': decision},
+    )
     return {'verification': verification.to_admin_dict()}, 200
 
 

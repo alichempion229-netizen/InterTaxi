@@ -3,14 +3,18 @@ import 'package:intertaxi/app_icons.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, kDebugMode;
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_cache/flutter_map_cache.dart';
+import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 import '../data/tajik_location_coordinates.dart';
+import '../services/map_tile_cache.dart';
+import '../utils/route_metrics.dart';
 
 /// Parses the first OSRM route geometry from a raw JSON body. Runs in a
 /// background isolate via [compute] — the `full` polyline can be hundreds of
@@ -59,11 +63,13 @@ class _RouteScreenState extends State<RouteScreen> {
   LatLng? _origin;
   LatLng? _destination;
   double _distanceKm = 0;
+  double _durationSeconds = 0;
   bool _isApproximate = true;
   bool _isApproximateDuration = true;
-  bool _isMapReady = false;
   late MapController _mapController;
+  final Future<FileCacheStore> _tileCacheStore = MapTileCache.store;
   List<LatLng>? _cachedPolyline;
+  bool _didFitInitialCamera = false;
 
   /// Incremented on every route change so stale OSRM responses that arrive
   /// after the user already picked another route are discarded.
@@ -78,16 +84,6 @@ class _RouteScreenState extends State<RouteScreen> {
       final requestId = _routeRequestId;
       _resolvePoints();
       await _fetchRoutePolyline(requestId);
-    });
-    // Lazy render map after 500ms to allow screen animation to complete
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        setState(() {
-          _isMapReady = true;
-        });
-        // Fit camera bounds after map is ready
-        _fitMapBounds();
-      }
     });
   }
 
@@ -112,7 +108,9 @@ class _RouteScreenState extends State<RouteScreen> {
     setState(() {
       _cachedPolyline = null;
       _distanceKm = 0;
+      _durationSeconds = 0;
       _isApproximate = true;
+      _isApproximateDuration = true;
     });
     _resolvePoints();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -141,6 +139,9 @@ class _RouteScreenState extends State<RouteScreen> {
     if (_origin != null && _destination != null) {
       const distance = Distance();
       _distanceKm = distance.as(LengthUnit.Kilometer, _origin!, _destination!);
+      final estimate = RouteMetrics.estimate(_distanceKm * 1000);
+      _distanceKm = estimate.distanceMeters / 1000;
+      _durationSeconds = estimate.durationSeconds;
       _isApproximate = true;
     }
   }
@@ -171,6 +172,14 @@ class _RouteScreenState extends State<RouteScreen> {
           );
 
       if (response.statusCode == 200) {
+        final responseData = json.decode(response.body) as Map<String, dynamic>;
+        final straightLineMeters = const Distance().as(
+          LengthUnit.Kilometer, originCoord, destCoord,
+        ) * 1000;
+        final routeMetrics = RouteMetrics.fromOsrm(
+          responseData,
+          straightLineMeters: straightLineMeters,
+        );
         // Parse OFF the UI thread (see [_parseOsrmPolyline]).
         final polyline = await compute(_parseOsrmPolyline, response.body);
         if (polyline == null || polyline.length < 2) {
@@ -184,16 +193,10 @@ class _RouteScreenState extends State<RouteScreen> {
         }
         setState(() {
           _cachedPolyline = polyline;
-          const distance = Distance();
-          _distanceKm = 0;
-          for (var i = 0; i < polyline.length - 1; i++) {
-            _distanceKm += distance.as(
-              LengthUnit.Kilometer,
-              polyline[i],
-              polyline[i + 1],
-            );
-          }
+          _distanceKm = routeMetrics.distanceMeters / 1000;
+          _durationSeconds = routeMetrics.durationSeconds;
           _isApproximate = false;
+          _isApproximateDuration = false;
         });
         return;
       }
@@ -211,12 +214,13 @@ class _RouteScreenState extends State<RouteScreen> {
     if (!mounted || (requestId != null && requestId != _routeRequestId)) return;
     setState(() {
       _cachedPolyline = _getDetailedFallbackRoutePoints();
-      _distanceKm = approximateDrivingDistanceKm(
-            widget.fromCity,
-            widget.toCity,
-          ) ??
-          0;
+      final estimate = RouteMetrics.estimate(
+        const Distance().as(LengthUnit.Kilometer, from, to) * 1000,
+      );
+      _distanceKm = estimate.distanceMeters / 1000;
+      _durationSeconds = estimate.durationSeconds;
       _isApproximate = true;
+      _isApproximateDuration = true;
     });
   }
 
@@ -315,23 +319,11 @@ class _RouteScreenState extends State<RouteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (kDebugMode) debugPrint('passenger map build'); // TEMP DEBUG
     // Unknown city в†’ friendly fallback instead of a broken map.
     if (_origin == null || _destination == null) {
       return Scaffold(
         backgroundColor: AppColors.splashBackground,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          leading: _backButton(context),
-          title: Text(
-            '${widget.fromCity} → ${widget.toCity}',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -364,59 +356,7 @@ class _RouteScreenState extends State<RouteScreen> {
       extendBody: true,
       body: Stack(
         children: [
-          // Lazy map rendering: show loading indicator until ready
-          if (!_isMapReady)
-            Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AppColors.primaryBlue.withValues(alpha: 0.7),
-                ),
-              ),
-            )
-          else
-            // Interactive OpenStreetMap with OSRM-sourced or fallback polyline
-            _buildMap(_getDetailedRoutePoints()),
-          // Floating top bar with back navigation and the route title.
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.screenPadding),
-              child: Row(
-                children: [
-                  _backButton(context),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        '${widget.fromCity} → ${widget.toCity}',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _buildMap(_getDetailedRoutePoints()),
           // Bottom route summary card.
           Positioned(
             left: AppConstants.screenPadding,
@@ -429,44 +369,25 @@ class _RouteScreenState extends State<RouteScreen> {
     );
   }
 
-  Widget _backButton(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: 0.15),
-      child: InkWell(
-        onTap: () => Navigator.of(context).maybePop(),
-        borderRadius: BorderRadius.circular(16),
-        child: const SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(
-            AppIcons.arrow_back_rounded,
-            size: 22,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Interactive OpenStreetMap with origin/destination markers and a route
-  /// polyline. Wrapped in FutureBuilder with 300ms delay to allow screen
-  /// animation to complete before heavy map rendering. Tiles are fetched
-  /// asynchronously from the OSM tile server by [TileLayer].
+  /// Interactive OpenStreetMap with origin/destination markers and route line.
   Widget _buildMap(List<LatLng> points) {
-    return FutureBuilder<void>(
-      future: Future.delayed(const Duration(milliseconds: 300)),
+    return FutureBuilder<FileCacheStore>(
+      future: _tileCacheStore,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox.expand(
-            child: ColoredBox(color: AppColors.splashBackground),
-          );
+        final cacheStore = snapshot.data;
+        if (cacheStore == null) {
+          return const ColoredBox(color: Color(0xFFE8ECF1));
+        }
+        if (!_didFitInitialCamera) {
+          _didFitInitialCamera = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _fitMapBounds();
+          });
         }
         return FlutterMap(
           mapController: _mapController,
           options: MapOptions(
+            backgroundColor: const Color(0xFFE8ECF1),
             initialCenter: const LatLng(38.5598, 68.7870),
             initialZoom: 8.0,
             minZoom: 6.0,
@@ -479,7 +400,17 @@ class _RouteScreenState extends State<RouteScreen> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.intertaxi.app',
-              tileProvider: NetworkTileProvider(),
+              tileProvider: CachedTileProvider(
+                store: cacheStore,
+                maxStale: const Duration(days: 30),
+              ),
+              keepBuffer: 4,
+              panBuffer: 2,
+              tileDisplay: const TileDisplay.fadeIn(
+                duration: Duration(milliseconds: 150),
+              ),
+              maxNativeZoom: 19,
+              errorTileCallback: (tile, error, stackTrace) {},
             ),
             PolylineLayer<Object>(
               polylines: [
@@ -535,12 +466,11 @@ class _RouteScreenState extends State<RouteScreen> {
   }
 
   /// Premium summary card: distance, duration, and arrival time in modern
-  /// micro-card layout with glassmorphism styling and top drag handle.
+  /// micro-card layout with glassmorphism styling.
   Widget _buildRouteSummary() {
-    final durationMin = (_distanceKm / 50 * 60).round();
-    final estimatedArrival = DateTime.now().add(Duration(minutes: durationMin));
+    final estimatedArrival = calculateArrival(DateTime.now(), _durationSeconds);
     final arrivalTime =
-        '${_isApproximateDuration ? '≈' : ''}${estimatedArrival.hour.toString().padLeft(2, '0')}:${estimatedArrival.minute.toString().padLeft(2, '0')}';
+        '${_isApproximateDuration ? 'Тақрибан ' : ''}${formatLocalTime(estimatedArrival)}${estimatedArrival.day != DateTime.now().day ? ' (+1 рӯз)' : ''}';
 
     return Container(
       decoration: BoxDecoration(
@@ -562,20 +492,8 @@ class _RouteScreenState extends State<RouteScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Premium drag handle indicator
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -583,39 +501,27 @@ class _RouteScreenState extends State<RouteScreen> {
                 Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: AppColors.primaryBlue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
                         AppIcons.route_rounded,
-                        size: 24,
+                        size: 20,
                         color: AppColors.primaryBlue,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppLocalizations.translate(
-                              'Масири интихобшуда',
-                            ),
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
                             '${widget.fromCity} → ${widget.toCity}',
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                               letterSpacing: -0.3,
@@ -634,8 +540,8 @@ class _RouteScreenState extends State<RouteScreen> {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
+                          horizontal: 8,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primaryBlue.withValues(alpha: 0.06),
@@ -652,7 +558,7 @@ class _RouteScreenState extends State<RouteScreen> {
                             Text(
                               AppLocalizations.translate('Масофа'),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
@@ -661,10 +567,10 @@ class _RouteScreenState extends State<RouteScreen> {
                             const SizedBox(height: 4),
                             Text(
                               AppLocalizations.translate(
-                              '${_isApproximate ? '≈' : ''}${_distanceKm.toStringAsFixed(1)} км',
+                              '${_isApproximate ? 'Тақрибан ' : ''}${formatRouteDistance(_distanceKm * 1000)}',
                               ),
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.primaryBlue,
                                 letterSpacing: -0.4,
@@ -674,13 +580,13 @@ class _RouteScreenState extends State<RouteScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     // Travel time card
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
+                          horizontal: 8,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.orange.withValues(alpha: 0.06),
@@ -697,7 +603,7 @@ class _RouteScreenState extends State<RouteScreen> {
                                 'Вақти сафар',
                               ),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
@@ -706,10 +612,10 @@ class _RouteScreenState extends State<RouteScreen> {
                             const SizedBox(height: 4),
                             Text(
                               AppLocalizations.translate(
-                              '${_isApproximateDuration ? '≈' : ''}$durationMin дақ.',
+                              '${_isApproximateDuration ? 'Тақрибан ' : ''}${formatRouteDuration(_durationSeconds)}',
                               ),
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFFF5A623),
                                 letterSpacing: -0.4,
@@ -719,13 +625,13 @@ class _RouteScreenState extends State<RouteScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     // Arrival time card
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 9,
+                          horizontal: 8,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.green.withValues(alpha: 0.06),
@@ -740,7 +646,7 @@ class _RouteScreenState extends State<RouteScreen> {
                             Text(
                               AppLocalizations.translate('Расидан'),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
@@ -750,7 +656,7 @@ class _RouteScreenState extends State<RouteScreen> {
                             Text(
                               arrivalTime,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFF27AE60),
                                 letterSpacing: -0.4,

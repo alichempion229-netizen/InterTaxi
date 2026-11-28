@@ -7,7 +7,8 @@ requests keep using the existing Firebase ID token as a Bearer token.
 ## Driver verification API
 
 - `POST /api/driver/verifications` (multipart fields: `document_type`,
-  `idempotency_key`, `document_image`, `selfie_image`)
+  `idempotency_key`, `driver_name`, `driver_phone`, `document_image`,
+  `selfie_image`)
 - `GET /api/driver/verification`
 - `GET /api/driver/notifications`
 - `POST /api/admin/login` (admin username and password; returns an expiring
@@ -18,7 +19,9 @@ requests keep using the existing Firebase ID token as a Bearer token.
 - `POST /api/admin/verifications/<id>/approve`
 - `POST /api/admin/verifications/<id>/reject` with `{"reason":"..."}`
 
-Driver identity comes only from the verified Firebase token. Duplicate
+Driver identity comes only from the verified Firebase token. The submitted
+name and phone are reviewer context from the driver's saved profile; they do
+not determine account ownership. Duplicate
 idempotency keys return the original record. A driver may have one pending
 request, may submit again after rejection, and is blocked from driver ride
 operations until the latest verification is approved. API errors use

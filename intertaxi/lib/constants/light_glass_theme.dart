@@ -71,12 +71,12 @@ ThemeData buildLightGlassTheme() {
   final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    fontFamily: 'Inter',
+    fontFamily: 'NotoSans',
     scaffoldBackgroundColor: LightGlassColors.bgLight1,
   );
 
   final textTheme = base.textTheme.apply(
-    fontFamily: 'Inter',
+    fontFamily: 'NotoSans',
     bodyColor: LightGlassColors.textPrimary,
     displayColor: LightGlassColors.textPrimary,
   );
@@ -238,8 +238,7 @@ ThemeData buildLightGlassTheme() {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      showDragHandle: true,
-      dragHandleColor: LightGlassColors.textMuted,
+      showDragHandle: false,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

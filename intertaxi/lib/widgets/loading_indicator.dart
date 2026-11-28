@@ -3,7 +3,7 @@ import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
 
 /// InterTaxi Premium Loading Indicator (glassmorphism)
-/// РњРёРЅРёРјР°Р»РёСЃС‚УЈ: С‚СЂРµРєРё СЃР°С„РµРґРё С€Р°С„С„РѕС„ + Р°РєСЃРµРЅС‚Рё РєР°Р±СѓРґРё СЂР°РІС€Р°РЅ
+/// Минималистӣ: треки сафеди шаффоф + аксенти кабуди равшан
 class InterTaxiLoadingIndicator extends StatefulWidget {
   final double size;
   final double strokeWidth;

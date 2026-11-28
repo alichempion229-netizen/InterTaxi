@@ -5,7 +5,7 @@ import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
 
 /// InterTaxi Custom Button (glassmorphism)
-/// РўСѓРіРјР°Рё Р°СЃРѕСЃУЈ: РіСЂР°РґРё РµРЅС‚ [#38BDF8, #3B82F6] + РєР°РЅРѕСЂРё СЃР°С„РµРґ + СЃРѕСЏРё РєР°Р±СѓРґ
+/// Тугмаи асосӣ: гради ент [#38BDF8, #3B82F6] + канори сафед + сояи кабуд
 class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;

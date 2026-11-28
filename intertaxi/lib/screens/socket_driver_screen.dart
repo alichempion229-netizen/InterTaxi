@@ -7,6 +7,7 @@ import '../constants/glass_theme.dart';
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/glass_widgets.dart';
+import '../widgets/somoni_letter.dart';
 
 class SocketDriverScreen extends StatefulWidget {
   final String driverName;
@@ -308,8 +309,12 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                 child: _field(
                   _priceCtrl,
                   'Price (Somoni)',
-                  AppIcons.attach_money,
+                  null,
                   GlassColors.accentLight,
+                  leading: const SomoniLetter(
+                    size: 20,
+                    color: GlassColors.accentLight,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -371,8 +376,9 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
   Widget _field(
     TextEditingController c,
     String label,
-    IconData icon,
+    IconData? icon,
     Color color,
+    {Widget? leading}
   ) {
     return TextField(
       controller: c,
@@ -382,7 +388,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
         hintText: label,
         dense: true,
         radius: 12,
-        prefixIcon: Icon(icon, color: color, size: 20),
+        prefixIcon: leading ?? Icon(icon!, color: color, size: 20),
       ),
     );
   }

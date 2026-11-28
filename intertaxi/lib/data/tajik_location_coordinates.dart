@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
 import '../widgets/city_selection_modal.dart';
+import '../utils/route_metrics.dart';
 
 /// Coordinates follow the exact order of [tajikCities], so every selectable
 /// location always has a coordinate under its canonical picker name.
@@ -44,7 +45,10 @@ double? approximateDrivingDistanceKm(String? from, String? to) {
 
 int? approximateDrivingDurationMinutes(String? from, String? to) {
   final distanceKm = approximateDrivingDistanceKm(from, to);
-  return distanceKm == null ? null : (distanceKm / 50 * 60).round();
+  return distanceKm == null
+      ? null
+      : (RouteMetrics.estimate(distanceKm * 1000 / 1.3).durationSeconds / 60)
+            .round();
 }
 
 const List<LatLng> _locationPoints = [

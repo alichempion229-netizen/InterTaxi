@@ -28,11 +28,14 @@ import '../services/api_service.dart';
 
 import '../services/socket_service.dart';
 import '../utils/app_route.dart';
+import '../utils/route_metrics.dart';
 
 import '../widgets/city_selection_modal.dart';
 import '../data/tajik_location_coordinates.dart';
 
 import '../widgets/driver_ride_card.dart';
+import '../widgets/announcement_entry_animation.dart';
+import '../widgets/chroma_key_image.dart';
 
 import 'all_ads_screen.dart';
 
@@ -248,6 +251,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// the first time the user opens it and stays alive afterwards, so its
   /// state is still preserved between tab switches.
   final Set<int> _mountedTabs = {0};
+  Widget? _mapTabWidget;
+  String? _mapTabRouteKey;
 
   bool _isLoading = true;
 
@@ -326,6 +331,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   StreamSubscription<Map<String, dynamic>>? _bookingDecisionSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripCompletedSubscription;
   StreamSubscription<Map<String, dynamic>>? _newTripSubscription;
+  StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
   final List<Map<String, dynamic>> _bookingMessages = [];
   int _unreadBookingMessages = 0;
 
@@ -356,6 +362,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     _newTripSubscription = SocketService.instance.onNewTrip.listen((_) {
       _silentRefreshResults();
     });
+    _tripUpdatedSubscription = SocketService.instance.onTripUpdated.listen((_) {
+      _silentRefreshResults();
+    });
 
     // Keep an open results list in sync with the server: when any driver
     // deletes an announcement it disappears here without the user having to
@@ -369,7 +378,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     // loaded when the user opens the map tab, so a slow routing service cannot
     // block the passenger home screen or trigger an Android ANR.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _mountedTabs.add(2);
+        });
+      }
     });
   }
 
@@ -427,11 +441,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Оставьте отзыв'),
+          title: const Text('\u041D\u0430\u0437\u0430\u0440\u0438 \u0445\u0443\u0434\u0440\u043E \u0433\u0443\u0437\u043E\u0440\u0435\u0434'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Оцените поездку и водителя'),
+              const Text('\u0421\u0430\u0444\u0430\u0440 \u0432\u0430 \u0440\u043E\u043D\u0430\u043D\u0434\u0430\u0440\u043E \u0431\u0430\u04B3\u043E \u0434\u0438\u04B3\u0435\u0434'),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -450,7 +464,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 controller: textController,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  labelText: 'Отзыв',
+                  labelText: '\u041D\u0430\u0437\u0430\u0440\u0438 \u0448\u0443\u043C\u043E',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -459,7 +473,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Позже'),
+              child: const Text('\u0411\u0430\u044A\u0434\u0442\u0430\u0440'),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -475,12 +489,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 } else {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     SnackBar(
-                      content: Text(result['error']?.toString() ?? 'Хато'),
+                      content: Text(result['error']?.toString() ?? '\u0425\u0430\u0442\u043E'),
                     ),
                   );
                 }
               },
-              child: const Text('Фиристодан'),
+              child: const Text('\u0424\u0438\u0440\u0438\u0441\u0442\u043E\u0434\u0430\u043D'),
             ),
           ],
         ),
@@ -489,7 +503,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     textController.dispose();
     if (submitted == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ташаккур барои фикри шумо')),
+        const SnackBar(
+          content: Text('\u0422\u0430\u0448\u0430\u043A\u043A\u0443\u0440 \u0431\u0430\u0440\u043E\u0438 \u0444\u0438\u043A\u0440\u0430\u0442\u043E\u043D'),
+        ),
       );
     }
   }
@@ -503,6 +519,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     _bookingDecisionSubscription?.cancel();
     _tripCompletedSubscription?.cancel();
     _newTripSubscription?.cancel();
+    _tripUpdatedSubscription?.cancel();
 
     _flutterTts.stop();
 
@@ -549,6 +566,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   bool _searchError = false;
 
   List<DriverRide> _searchResults = [];
+
+  int _searchRequestId = 0;
+
+  static const Duration _minimumSearchSkeletonDuration = Duration(
+    milliseconds: 350,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -628,7 +651,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Positioned.fill(
             child: AnimatedTabBody(
                     index: _currentIndex,
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 280),
 
                 children: [
                   _buildHomeTab(),
@@ -671,32 +694,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         children: [
           if (_unreadBookingMessages > 0) _buildUnreadBookingBanner(),
           const SizedBox(height: 8),
-
-          // Greeting — clean, no profile icon (profile lives in its own tab)
-          Text(
-            'Салом, ${widget.passengerName}!',
-
-            style: const TextStyle(
-              fontSize: 26,
-
-              fontWeight: FontWeight.w800,
-
-              letterSpacing: -0.5,
-
-              color: Colors.black87,
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
-          Text(
-            'Ба куҷо меравем?',
-
-            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-          ),
-
-          const SizedBox(height: 20),
-
           // Premium compact search card — inspired by the profile header:
 
           // gradient with decorative circles, frosted location strip and a
@@ -802,18 +799,20 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             ),
                             Padding(
                               padding: const EdgeInsets.only(left: 9),
-                              child: Column(
-                                children: List.generate(
-                                  4,
-                                  (index) => Container(
+                              child: SizedBox(
+                                height: 22,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
                                     width: 2,
-                                    height: 4,
-                                    margin: const EdgeInsets.symmetric(
-                                      vertical: 2,
-                                    ),
+                                    height: 18,
                                     decoration: BoxDecoration(
-                                      color: Colors.white38,
-                                      borderRadius: BorderRadius.circular(1),
+                                      borderRadius: BorderRadius.circular(2),
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [Colors.white38, Colors.white],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -829,52 +828,131 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 18),
                       // Compact search button — same blue panel, no car icon,
                       // no "Ҷустуҷӯи мошин" label above it.
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: _isSearching ? null : _handleSearch,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF0052CC),
-                            disabledBackgroundColor: Colors.white.withValues(
-                              alpha: 0.7,
-                            ),
-                            disabledForegroundColor: const Color(
-                              0xFF0052CC,
-                            ).withValues(alpha: 0.5),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: _isSearching
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Color(0xFF0052CC),
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(AppIcons.search_rounded, size: 20),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Ҷустуҷӯи мошин',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                      ),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final buttonWidth = constraints.maxWidth - 54;
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOutCubic,
+                                width: _isSearching ? 46 : buttonWidth,
+                                height: 46,
+                                child: SizedBox.expand(
+                                  child: ElevatedButton(
+                                  onPressed:
+                                      _isSearching ? null : _handleSearch,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: const Color(0xFF0052CC),
+                                    disabledBackgroundColor: Colors.white
+                                        .withValues(alpha: 0.7),
+                                    disabledForegroundColor: const Color(
+                                      0xFF0052CC,
+                                    ).withValues(alpha: 0.5),
+                                    elevation: 0,
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: Size.zero,
+                                    fixedSize: null,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(23),
                                     ),
-                                  ],
+                                  ),
+                                  child: ClipRect(
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          const Duration(milliseconds: 150),
+                                      transitionBuilder: (child, animation) =>
+                                          FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      ),
+                                      child: _isSearching
+                                          ? const SizedBox(
+                                              key: ValueKey(
+                                                'search-button-spinner',
+                                              ),
+                                              width: 26,
+                                              height: 26,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 3,
+                                                color: Color(0xFF0066FF),
+                                                backgroundColor: Color(
+                                                  0x330066FF,
+                                                ),
+                                              ),
+                                            )
+                                          : FittedBox(
+                                              key: const ValueKey(
+                                                'search-button-label',
+                                              ),
+                                              fit: BoxFit.scaleDown,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  const Icon(
+                                                    AppIcons.search_rounded,
+                                                    size: 20,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  const Text(
+                                                    'Ҷустуҷүи сафар',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                  ),
                                 ),
-                        ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 46,
+                                height: 46,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                child: IconButton(
+                                  tooltip: 'Swap cities',
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 46,
+                                    height: 46,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () => setState(() {
+                                    final from = _fromCity;
+                                    _fromCity = _toCity;
+                                    _toCity = from;
+                                  }),
+                                  icon: const Icon(
+                                    AppIcons.swap_vert_rounded,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -1346,10 +1424,16 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       if (parsed != null &&
           parsed.distanceMeters > 0 &&
           parsed.durationSeconds > 0) {
+        final straightLineMeters = const Distance().as(
+          LengthUnit.Kilometer, start, end,
+        ) * 1000;
+        final roadDistanceMeters = math.max(
+          parsed.distanceMeters, straightLineMeters,
+        ).toDouble();
         _routeGeometryCache[key] = _OsrmRoute(
           points: parsed.points,
 
-          distanceMeters: parsed.distanceMeters,
+          distanceMeters: roadDistanceMeters,
 
           durationSeconds: parsed.durationSeconds,
         );
@@ -1357,7 +1441,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         setState(() {
           _activeGeometry = parsed.points;
 
-          _activeDistance = parsed.distanceMeters;
+          _activeDistance = roadDistanceMeters;
 
           _activeDuration = parsed.durationSeconds;
 
@@ -1378,7 +1462,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
             destination: locationCoordinatesFor(_toCity)!,
 
-            totalRouteMeters: parsed.distanceMeters,
+            totalRouteMeters: roadDistanceMeters,
 
             totalRouteSeconds: parsed.durationSeconds,
 
@@ -1399,10 +1483,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   }
 
   void _useApproximateRoute(String key, LatLng start, LatLng end) {
-    final distanceKm = approximateDrivingDistanceKm(_fromCity, _toCity);
-    if (distanceKm == null) return;
-    final distanceMeters = distanceKm * 1000;
-    final durationSeconds = distanceMeters / 50000 * 3600;
+    final metrics = RouteMetrics.estimate(
+      const Distance().as(LengthUnit.Kilometer, start, end) * 1000,
+    );
+    final distanceMeters = metrics.distanceMeters;
+    final durationSeconds = metrics.durationSeconds;
     final route = _OsrmRoute(
       points: [start, end],
       distanceMeters: distanceMeters,
@@ -1430,7 +1515,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     final toCity = _toCity ?? 'Кӯлоб';
 
-    return RouteScreen(fromCity: fromCity, toCity: toCity);
+    final routeKey = '$fromCity->$toCity';
+    if (_mapTabWidget == null || _mapTabRouteKey != routeKey) {
+      _mapTabRouteKey = routeKey;
+      _mapTabWidget = RouteScreen(fromCity: fromCity, toCity: toCity);
+    }
+    return _mapTabWidget!;
   }
 
   /// Route markers drawn on the map: green = origin, red = destination.
@@ -1677,53 +1767,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   /// Formats OSRM meters as a short distance label (e.g. "185 км").
 
-  String _formatDistance(double meters) {
-    if (meters <= 0) return '—';
+  String _formatDistance(double meters) => formatRouteDistance(meters);
 
-    if (meters >= 1000) {
-      final km = meters / 1000;
-
-      return '${km.toStringAsFixed(km < 10 ? 1 : 0)} км';
-    }
-
-    return '${meters.round()} м';
-  }
-
-  /// Formats OSRM seconds as a duration label (e.g. "2 соат 30 дақ").
-
-  String _formatDuration(double seconds) {
-    if (seconds <= 0) return '—';
-
-    final totalMinutes = (seconds / 60).round();
-
-    final hours = totalMinutes ~/ 60;
-
-    final minutes = totalMinutes % 60;
-
-    if (hours > 0 && minutes > 0) return '$hours соат $minutes дақ';
-
-    if (hours > 0) return '$hours соат';
-
-    return '$minutes дақ';
-  }
-
-  /// Estimated arrival time from now (e.g. "~11:35").
+  String _formatDuration(double seconds) => formatRouteDuration(seconds);
 
   String _formatArrival(double seconds) {
-    if (seconds <= 0) return '—';
-
-    final arrival = DateTime.now().add(Duration(seconds: seconds.round()));
-
-    final hour = arrival.hour.toString().padLeft(2, '0');
-
-    final minute = arrival.minute.toString().padLeft(2, '0');
-
-    return '${_isApproximateRoute ? '≈' : '~'}$hour:$minute';
+    if (seconds <= 0) return '-';
+    final now = DateTime.now();
+    final arrival = calculateArrival(now, seconds);
+    final nextDay = arrival.day != now.day || arrival.month != now.month;
+    final prefix = _isApproximateRoute ? '\u0422\u0430\u049b\u0440\u0438\u0431\u0430\u043d ' : '';
+    return '$prefix${formatLocalTime(arrival)}${nextDay ? ' (+1 day)' : ''}';
   }
 
-  /// Premium floating stats card: distance, trip time and arrival, each in
-
-  /// an icon chip with blue accents, arranged horizontally.
 
   Widget _buildRouteStatsCard() {
     return Container(
@@ -1767,11 +1823,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           } else {
             distanceLabel = 'Масофа';
             distanceValue = hasOsrmTotals
-                ? '${_isApproximateRoute ? '≈' : ''}${_formatDistance(_activeDistance)}'
+                ? '${_isApproximateRoute ? 'в‰€' : ''}${_formatDistance(_activeDistance)}'
                 : '—';
             durationLabel = 'Вақти сафар';
             durationValue = hasOsrmTotals
-                ? '${_isApproximateRoute ? '≈' : ''}${_formatDuration(_activeDuration)}'
+                ? '${_isApproximateRoute ? 'в‰€' : ''}${_formatDuration(_activeDuration)}'
                 : '—';
             arrivalValue = hasOsrmTotals
                 ? _formatArrival(_activeDuration)
@@ -1835,7 +1891,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             child: Icon(icon, size: 18, color: const Color(0xFF1E56EC)),
           ),
 
-          const SizedBox(height: 6),
+          const SizedBox(height: 18),
 
           Text(
             label,
@@ -1899,15 +1955,39 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             const SizedBox(width: 12),
 
             Expanded(
-              child: Text(
-                hasValue ? selectedValue : label,
-
-                style: TextStyle(
-                  fontSize: 15,
-
-                  fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
-
-                  color: hasValue ? Colors.white : Colors.white70,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.12, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: SizedBox(
+                  key: ValueKey(hasValue ? selectedValue : label),
+                  width: double.infinity,
+                  child: Text(
+                    hasValue ? selectedValue : label,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
+                      color: hasValue ? Colors.white : Colors.white70,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1949,6 +2029,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     if (selectedCity == null || !mounted) return;
 
+    _searchRequestId++;
+
     setState(() {
       if (isFrom) {
         _fromCity = selectedCity;
@@ -1965,6 +2047,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       // Reset previous results when the route changes.
 
       _hasSearched = false;
+
+      _isSearching = false;
 
       _searchError = false;
 
@@ -2016,6 +2100,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       return;
     }
 
+    final requestId = ++_searchRequestId;
+    final from = _fromCity!;
+    final to = _toCity!;
+    final searchStartedAt = DateTime.now();
+
     setState(() {
       _hasSearched = true;
 
@@ -2027,10 +2116,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     });
 
     try {
-      final from = _fromCity!;
-
-      final to = _toCity!;
-
       final rides = <DriverRide>[];
 
       final seenIds = <String>{};
@@ -2077,15 +2162,22 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         return a.departureTime.compareTo(b.departureTime);
       });
 
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
 
       setState(() => _searchResults = rides);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
 
       setState(() => _searchError = true);
     } finally {
-      if (mounted) setState(() => _isSearching = false);
+      if (mounted && requestId == _searchRequestId) {
+        final elapsed = DateTime.now().difference(searchStartedAt);
+        final remaining = _minimumSearchSkeletonDuration - elapsed;
+        if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+        if (mounted && requestId == _searchRequestId) {
+          setState(() => _isSearching = false);
+        }
+      }
     }
   }
 
@@ -2097,6 +2189,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final from = _fromCity;
     final to = _toCity;
     if (!_hasSearched || from == null || to == null || _isSearching) return;
+    final requestId = _searchRequestId;
     try {
       final rides = <DriverRide>[];
       final seenIds = <String>{};
@@ -2131,7 +2224,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         return a.departureTime.compareTo(b.departureTime);
       });
 
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() => _searchResults = rides);
     } catch (_) {
       // Ignore transient network errors — keep the previous results.
@@ -2152,7 +2245,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         Row(
           children: [
             const Text(
-              'Ёфтшуда:',
+              'Натиҷа:',
 
               style: TextStyle(
                 fontSize: 18,
@@ -2165,35 +2258,35 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
             const Spacer(),
 
-            Text(
-              _isSearching
-                  ? 'ҷустуҷӯ...'
-                  : _searchResults.isEmpty
-                  ? 'Ягон мошин нест'
-                  : '${_searchResults.length} мошин',
-
-              style: TextStyle(
-                fontSize: 14,
-
-                fontWeight: FontWeight.w600,
-
-                color: _searchResults.isEmpty
-                    ? Colors.grey[600]
-                    : const Color(0xFF1E56EC),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: child,
               ),
+              child: _isSearching ? const SizedBox.shrink() : Text(
+                      _searchResults.isEmpty
+                          ? 'Ягон мошин нест'
+                          : '${_searchResults.length} мошин',
+                      key: const ValueKey('search-results-count'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _searchResults.isEmpty
+                            ? Colors.grey[600]
+                            : const Color(0xFF1E56EC),
+                      ),
+                    ),
             ),
           ],
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
 
         if (_isSearching)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-
-            child: Center(
-              child: CircularProgressIndicator(color: Color(0xFF0066FF)),
-            ),
+          DriverRideCardSkeletonList(
+            itemCount: 2,
+            animate: _currentIndex == 0,
           )
         else if (_searchError)
           Container(
@@ -2280,23 +2373,24 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             itemBuilder: (context, index) {
               final ride = _searchResults[index];
 
-              return DriverRideCard(
-                ride: ride,
-
-                searchFrom: _fromCity!,
-
-                searchTo: _toCity!,
-
-                onTap: () {
-                  AppRoute.push<void>(
-                    context,
-                    TripDetailScreen(
-                      trip: ride.toMap(),
-                      passengerName: widget.passengerName,
-                      passengerPhone: widget.passengerPhone,
-                    ),
-                  );
-                },
+              return AnnouncementEntryAnimation(
+                key: ValueKey('search-${ride.id}'),
+                index: index,
+                child: DriverRideCard(
+                  ride: ride,
+                  searchFrom: _fromCity!,
+                  searchTo: _toCity!,
+                  onTap: () {
+                    AppRoute.push<void>(
+                      context,
+                      TripDetailScreen(
+                        trip: ride.toMap(),
+                        passengerName: widget.passengerName,
+                        passengerPhone: widget.passengerPhone,
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -2304,159 +2398,34 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     );
   }
 
-  /// Premium empty-state card shown when no cars matched the route:
-
-  /// soft background, icon badge with cross, bold header, and a
-
-  /// try-again action button.
-
   Widget _buildEmptyStateCard() {
+    final imageWidth = math
+        .min(280.0, MediaQuery.sizeOf(context).width - 80)
+        .clamp(120.0, 280.0)
+        .toDouble();
     return Container(
       width: double.infinity,
-
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
-
         borderRadius: BorderRadius.circular(20),
-
         border: Border.all(color: Colors.grey[200]!),
       ),
-
       child: Column(
         children: [
-          // Icon badge: car with a small "not found" cross badge.
-          Container(
-            width: 64,
-
-            height: 64,
-
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E56EC).withValues(alpha: 0.08),
-
-              shape: BoxShape.circle,
-            ),
-
-            child: Stack(
-              clipBehavior: Clip.none,
-
-              alignment: Alignment.center,
-
-              children: [
-                const Icon(
-                  AppIcons.directions_car_rounded,
-
-                  size: 30,
-
-                  color: Color(0xFF1E56EC),
-                ),
-
-                Positioned(
-                  right: -2,
-
-                  top: -2,
-
-                  child: Container(
-                    width: 16,
-
-                    height: 16,
-
-                    decoration: BoxDecoration(
-                      color: Colors.red[400],
-
-                      shape: BoxShape.circle,
-
-                      border: Border.all(
-                        color: const Color(0xFFF8FAFC),
-
-                        width: 2,
-                      ),
-                    ),
-
-                    child: const Icon(
-                      AppIcons.close_rounded,
-
-                      size: 8,
-
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          ChromaKeyImage(
+            assetPath: 'assets/not result.png',
+            width: imageWidth,
+            height: imageWidth * 2 / 3,
           ),
-
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 8),
           const Text(
-            'Ҳоло дар ин масир ронандае нест',
-
+            '\u04B2\u043E\u043B\u043E \u0434\u0430\u0440 \u0438\u043D \u043C\u0430\u0441\u0438\u0440 \u0440\u043E\u043D\u0430\u043D\u0434\u0430 \u043D\u0435\u0441\u0442!',
             textAlign: TextAlign.center,
-
             style: TextStyle(
-              fontSize: 16,
-
-              fontWeight: FontWeight.bold,
-
-              color: Colors.black87,
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
-          Text(
-            'Барои ин масир ҳоло эълони ронандагон вуҷуд надорад. Масири дигарро санҷед.',
-
-            textAlign: TextAlign.center,
-
-            style: TextStyle(
-              fontSize: 13,
-
-              color: Colors.grey[600],
-
-              height: 1.5,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Try-again action
-          ElevatedButton.icon(
-            onPressed: _isSearching ? null : _handleSearch,
-
-            icon: _isSearching
-                ? const SizedBox(
-                    width: 16,
-
-                    height: 16,
-
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(AppIcons.refresh_rounded, size: 18),
-
-            label: Text(
-              _isSearching ? 'Ҷустуҷӯ...' : 'Такрор кардан',
-
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1E56EC),
-
-              foregroundColor: Colors.white,
-
-              elevation: 0,
-
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF26364A),
             ),
           ),
         ],

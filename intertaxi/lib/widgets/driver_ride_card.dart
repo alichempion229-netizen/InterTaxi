@@ -264,13 +264,34 @@ class _DriverRideCardState extends State<DriverRideCard> {
     );
   }
   Widget _buildDriverRow() {
+    final carPhoto = widget.ride.carPhotoThumbs.firstWhere(
+      (photo) => photo.isNotEmpty,
+      orElse: () => widget.ride.carPhotos.firstWhere(
+        (photo) => photo.isNotEmpty,
+        orElse: () => '',
+      ),
+    );
     return Row(
       children: [
         Container(
           width: 36,
           height: 36,
           decoration: const BoxDecoration(color: LightGlassColors.lightBlue, shape: BoxShape.circle),
-          child: widget.ride.driverAvatarUrl.isEmpty
+          child: carPhoto.isNotEmpty
+              ? ClipOval(
+                  child: Image.network(
+                    ApiService.resolvePhotoUrl(carPhoto),
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Icon(
+                      AppIcons.directions_car_rounded,
+                      size: 20,
+                      color: LightGlassColors.primaryBlue,
+                    ),
+                  ),
+                )
+              : widget.ride.driverAvatarUrl.isEmpty
               ? const Icon(AppIcons.person_rounded, size: 20, color: LightGlassColors.primaryBlue)
               : ClipOval(
                   child: Image.network(
@@ -401,6 +422,397 @@ class _DriverRideCardState extends State<DriverRideCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class DriverRideCardSkeletonList extends StatefulWidget {
+  final int itemCount;
+  final bool animate;
+
+  const DriverRideCardSkeletonList({
+    super.key,
+    this.itemCount = 2,
+    this.animate = true,
+  });
+
+  @override
+  State<DriverRideCardSkeletonList> createState() =>
+      _DriverRideCardSkeletonListState();
+}
+
+class _DriverRideCardSkeletonListState
+    extends State<DriverRideCardSkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+  bool? _reducedMotion;
+  bool _isAnimating = false;
+
+  void _syncAnimation() {
+    final shouldAnimate = widget.animate && _reducedMotion != true;
+    if (_isAnimating == shouldAnimate) return;
+    _isAnimating = shouldAnimate;
+    if (shouldAnimate) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reducedMotion = MediaQuery.disableAnimationsOf(context);
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant DriverRideCardSkeletonList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAnimation();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _buildSkeletons(double? progress) => Column(
+    children: List.generate(
+      widget.itemCount,
+      (index) => Padding(
+        padding: EdgeInsets.only(
+          bottom: index == widget.itemCount - 1 ? 0 : 12,
+        ),
+        child: DriverRideCardSkeleton(progress: progress),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Натиҷаҳои ҷустуҷӯ бор шуда истодаанд',
+      liveRegion: true,
+      child: !_isAnimating
+          ? _buildSkeletons(null)
+          : AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => _buildSkeletons(_controller.value),
+            ),
+    );
+  }
+}
+
+class DriverRideCardSkeleton extends StatelessWidget {
+  final double? progress;
+
+  const DriverRideCardSkeleton({super.key, required this.progress});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: LightGlassColors.glassBorderSubtle),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SkeletonRoute(progress: progress),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: _SkeletonInfo(progress: progress)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _SkeletonInfo(progress: progress)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _SkeletonBlock(
+                        progress: progress,
+                        width: 36,
+                        height: 36,
+                        radius: 18,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _SkeletonBlock(
+                              progress: progress,
+                              width: 92,
+                              height: 12,
+                              radius: 5,
+                            ),
+                            const SizedBox(height: 4),
+                            _SkeletonBlock(
+                              progress: progress,
+                              width: 124,
+                              height: 10,
+                              radius: 5,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 96,
+              child: Column(
+                children: [
+                  _SkeletonDuration(progress: progress),
+                  const Spacer(),
+                  _SkeletonBlock(
+                    progress: progress,
+                    width: 60,
+                    height: 60,
+                    radius: 30,
+                  ),
+                  const SizedBox(height: 6),
+                  _SkeletonBlock(
+                    progress: progress,
+                    width: 58,
+                    height: 8,
+                    radius: 5,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _SkeletonRoute extends StatelessWidget {
+  final double? progress;
+
+  const _SkeletonRoute({required this.progress});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 58,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 5.5,
+          top: 13,
+          bottom: 13,
+          child: Container(width: 1, color: LightGlassColors.divider),
+        ),
+        _row(top: 0, width: 92),
+        _row(top: 32, width: 72),
+        Positioned(
+          left: 18,
+          right: 0,
+          top: 21,
+          height: 16,
+          child: Row(
+            children: [
+              const Expanded(
+                child: Divider(height: 1, color: LightGlassColors.divider),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: _SkeletonBlock(
+                  progress: progress,
+                  width: 16,
+                  height: 16,
+                  radius: 8,
+                ),
+              ),
+              const Expanded(
+                child: Divider(height: 1, color: LightGlassColors.divider),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _row({required double top, required double width}) => Positioned(
+    left: 0,
+    right: 0,
+    top: top,
+    height: 26,
+    child: Row(
+      children: [
+        _SkeletonBlock(
+          progress: progress,
+          width: 12,
+          height: 12,
+          radius: 6,
+        ),
+        const SizedBox(width: 7),
+        _SkeletonBlock(
+          progress: progress,
+          width: width,
+          height: 15,
+          radius: 5,
+        ),
+      ],
+    ),
+  );
+}
+
+class _SkeletonInfo extends StatelessWidget {
+  final double? progress;
+
+  const _SkeletonInfo({required this.progress});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 50,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: LightGlassColors.surfaceTint,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _SkeletonBlock(
+          progress: progress,
+          width: 52,
+          height: 8,
+          radius: 4,
+        ),
+        const SizedBox(height: 3),
+        Row(
+          children: [
+            _SkeletonBlock(
+              progress: progress,
+              width: 16,
+              height: 16,
+              radius: 8,
+            ),
+            const SizedBox(width: 4),
+            _SkeletonBlock(
+              progress: progress,
+              width: 48,
+              height: 11,
+              radius: 5,
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _SkeletonDuration extends StatelessWidget {
+  final double? progress;
+
+  const _SkeletonDuration({required this.progress});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 76,
+    height: 76,
+    decoration: BoxDecoration(
+      color: LightGlassColors.lightBlue,
+      shape: BoxShape.circle,
+      border: Border.all(color: LightGlassColors.glassBorderSubtle, width: 2),
+    ),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _SkeletonBlock(
+          progress: progress,
+          width: 16,
+          height: 16,
+          radius: 8,
+        ),
+        const SizedBox(height: 4),
+        _SkeletonBlock(
+          progress: progress,
+          width: 48,
+          height: 7,
+          radius: 4,
+        ),
+        const SizedBox(height: 4),
+        _SkeletonBlock(
+          progress: progress,
+          width: 36,
+          height: 9,
+          radius: 4,
+        ),
+      ],
+    ),
+  );
+}
+
+class _SkeletonBlock extends StatelessWidget {
+  final double? progress;
+  final double width;
+  final double height;
+  final double radius;
+
+  const _SkeletonBlock({
+    required this.progress,
+    required this.width,
+    required this.height,
+    required this.radius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8EDF3),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    if (progress == null) return base;
+    final shift = -1.2 + progress! * 2.4;
+    return ShaderMask(
+      blendMode: BlendMode.srcATop,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment(shift, 0),
+        end: Alignment(shift + 1.2, 0),
+        colors: const [
+          Color(0xFFE8EDF3),
+          Color(0xFFF8FAFC),
+          Color(0xFFE8EDF3),
+        ],
+        stops: const [0.2, 0.5, 0.8],
+      ).createShader(bounds),
+      child: base,
     );
   }
 }

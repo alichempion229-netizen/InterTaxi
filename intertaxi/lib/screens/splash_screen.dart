@@ -136,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // InterTaxi Logo РґР°СЂ РїР°РЅРµР»Рё С€РёС€Р°РіУЈ
+                        // InterTaxi Logo дар панели шишагӣ
                         GlassCard(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 34,

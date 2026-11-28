@@ -1,6 +1,6 @@
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'blue_white_glass.dart'; // РРјРїРѕСЂС‚Рё С„Р°Р№Р»Рё Р°РІРІР°Р»Р°
+import 'blue_white_glass.dart'; // Импорти файли аввала
 
 class BlueWhiteScreen extends StatelessWidget {
   const BlueWhiteScreen({super.key});
@@ -10,7 +10,7 @@ class BlueWhiteScreen extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // 1. РџР°СЃРјР°РЅР·Р°СЂРё РєР°Р±СѓРґ (Gradient Background)
+          // 1. Пасманзари кабуд (Gradient Background)
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -25,7 +25,7 @@ class BlueWhiteScreen extends StatelessWidget {
             ),
           ),
 
-          // 2. Р’РёТ·РµС‚ТіРѕРё С€РёС€Р°РіУЈ РґР°СЂ Р±РѕР»РѕРё РїР°СЃРјР°РЅР·Р°СЂ
+          // 2. Виҷетҳои шишагӣ дар болои пасманзар
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -45,7 +45,7 @@ class BlueWhiteScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
 
-                  // РќР°РјСѓРЅР°Рё РёСЃС‚РёС„РѕРґР°Рё РєР°СЂС‚РѕС‡РєР°Рё С€РёС€Р°РіУЈ
+                  // Намунаи истифодаи карточкаи шишагӣ
                   FastBlueWhiteGlassCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

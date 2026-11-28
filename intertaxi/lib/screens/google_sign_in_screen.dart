@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class GoogleSignInScreen extends StatefulWidget {
-  final Future<void> Function(BuildContext context) onSignedIn;
+  final Future<void> Function() onSignedIn;
 
   const GoogleSignInScreen({super.key, required this.onSignedIn});
 
@@ -13,22 +13,27 @@ class GoogleSignInScreen extends StatefulWidget {
 }
 
 class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
+  static final Future<void> _googleSignInInitialization =
+      GoogleSignIn.instance.initialize();
+
   bool _isSigningIn = false;
 
   Future<void> _signIn() async {
     if (_isSigningIn) return;
     setState(() => _isSigningIn = true);
     try {
-      final googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) return;
-      final googleAuth = await googleUser.authentication;
+      await _googleSignInInitialization;
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final googleAuth = googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
       await FirebaseAuth.instance.signInWithCredential(credential);
-      if (!mounted) return;
-      await widget.onSignedIn(context);
+      await widget.onSignedIn();
+    } on GoogleSignInException catch (error) {
+      if (error.code != GoogleSignInExceptionCode.canceled) {
+        _showError('Google sign-in failed: $error');
+      }
     } on FirebaseAuthException catch (error) {
       _showError(error.message ?? 'Воридшавӣ бо Google муваффақ нашуд.');
     } catch (error) {

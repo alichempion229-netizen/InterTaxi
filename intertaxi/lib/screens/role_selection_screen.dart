@@ -232,32 +232,13 @@ class _RoleCard extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: selected ? null : const Color(0xFFEAF1FF),
-                        gradient: selected
-                            ? const LinearGradient(
-                                colors: [
-                                  Color(0xFF3B82F6),
-                                  Color(0xFF2563EB),
-                                ],
-                              )
-                            : null,
+                        color: const Color(0xFFEAF1FF),
                         borderRadius: BorderRadius.circular(14),
-                        boxShadow: selected
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFF2563EB)
-                                      .withOpacity(.22),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : const [],
+                        boxShadow: const [],
                       ),
                       child: Icon(
                         icon,
-                        color: selected
-                            ? Colors.white
-                            : const Color(0xFF2563EB),
+                        color: const Color(0xFF2563EB),
                       ),
                     ),
                     const SizedBox(width: 12),
