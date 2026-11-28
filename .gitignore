@@ -1,0 +1,5 @@
+
+.flutter_task_appdata/
+.flutter_verify_appdata/
+__pycache__/
+*.pyc
