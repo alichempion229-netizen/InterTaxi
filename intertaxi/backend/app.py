@@ -24,15 +24,24 @@ import tempfile
 import unicodedata
 import uuid
 import warnings
+import hashlib
+import hmac
+import logging
+import secrets
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
-from flask import Flask, has_request_context, jsonify, request, send_from_directory
+from flask import (
+    Flask, g, has_request_context, jsonify, request, send_file,
+    send_from_directory,
+)
 from flask_socketio import SocketIO, emit, join_room
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData, Table, func, inspect, text
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException, InternalServerError
+from storage import create_verification_storage
 
 # ---------------------------------------------------------------------------
 # App & extensions
@@ -44,16 +53,47 @@ DB_URI = os.environ.get(
 ).replace("postgres://", "postgresql://", 1)
 
 app = Flask(__name__)
+basedir = os.path.abspath(os.path.dirname(__file__))
+ADMIN_PANEL_ROOT = os.path.join(basedir, "admin_panel")
+ADMIN_AUTH_DISABLED = os.environ.get("ADMIN_AUTH_DISABLED") == "1"
+if ADMIN_AUTH_DISABLED and (
+    "RENDER" in os.environ
+    or os.environ.get("FLASK_ENV", "").strip().lower() == "production"
+    or os.environ.get("APP_ENV", "").strip().lower() == "production"
+):
+    raise RuntimeError(
+        "ADMIN_AUTH_DISABLED=1 is for local development only and cannot be "
+        "used when RENDER or production environment settings are present."
+    )
 app.config["SQLALCHEMY_DATABASE_URI"] = DB_URI
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 UPLOAD_ROOT = os.environ.get("UPLOAD_ROOT", os.path.join(app.root_path, "uploads"))
 MAX_TRIP_PHOTO_BYTES = 8 * 1024 * 1024
+MAX_VERIFICATION_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_VERIFICATION_IMAGE_PIXELS = 40_000_000
+VERIFICATION_STORAGE_ROOT = os.path.realpath(os.environ.get(
+    "VERIFICATION_STORAGE_ROOT", os.path.join(basedir, "private_verifications")
+))
+ADMIN_SESSION_HOURS = 8
+
+if os.path.commonpath((os.path.realpath(UPLOAD_ROOT), VERIFICATION_STORAGE_ROOT)) in {
+    os.path.realpath(UPLOAD_ROOT), VERIFICATION_STORAGE_ROOT,
+}:
+    raise RuntimeError("Verification storage must be outside the public upload directory.")
 
 db = SQLAlchemy(app)
 
 socketio = SocketIO(app, cors_allowed_origins="*")
 EARNINGS_TIMEZONE = timezone(timedelta(hours=5), "Asia/Dushanbe")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger(__name__)
+
+
+def _verification_storage():
+    storage_env = dict(os.environ)
+    storage_env["VERIFICATION_STORAGE_ROOT"] = VERIFICATION_STORAGE_ROOT
+    return create_verification_storage(storage_env)
 
 
 @app.errorhandler(HTTPException)
@@ -283,8 +323,161 @@ class Review(db.Model):
         }
 
 
+# Driver verification and admin-panel data live in the deployed database so
+# review state remains available across restarts and worker instances.
+class DriverVerification(db.Model):
+    __tablename__ = "driver_verifications"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "driver_id", "idempotency_key", name="uq_verification_driver_idempotency"
+        ),
+        db.Index(
+            "uq_driver_one_pending_verification", "driver_id", unique=True,
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+    )
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    driver_name = db.Column(db.String(128), nullable=False, default="")
+    driver_phone = db.Column(db.String(32), nullable=False, default="")
+    document_type = db.Column(db.String(24), nullable=False)
+    document_image_key = db.Column(db.String(255), nullable=False)
+    selfie_image_key = db.Column(db.String(255), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending", index=True)
+    reject_reason = db.Column(db.String(500), nullable=True)
+    reviewed_by = db.Column(db.String(128), nullable=True)
+    reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    idempotency_key = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), index=True,
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    def to_driver_dict(self):
+        return {
+            "id": self.id,
+            "document_type": self.document_type,
+            "status": self.status,
+            "reject_reason": self.reject_reason,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+    def to_admin_dict(self):
+        return {
+            **self.to_driver_dict(),
+            "driver_id": self.driver_id,
+            "driver_name": self.driver_name,
+            "driver_phone": self.driver_phone,
+            "reviewed_by": self.reviewed_by,
+            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
+        }
+
+
+class DriverNotification(db.Model):
+    __tablename__ = "notifications"
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    verification_id = db.Column(db.String(36), nullable=True, index=True)
+    message = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), index=True,
+    )
+    read_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "verification_id": self.verification_id,
+            "message": self.message,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "read_at": self.read_at.isoformat() if self.read_at else None,
+        }
+
+
+class VerificationSubmissionAttempt(db.Model):
+    __tablename__ = "verification_submission_attempts"
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), index=True,
+    )
+
+
+class VerificationAuditLog(db.Model):
+    __tablename__ = "audit_logs"
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    verification_id = db.Column(db.String(36), nullable=False, index=True)
+    actor_admin_id = db.Column(db.String(36), nullable=False, index=True)
+    action = db.Column(db.String(16), nullable=False)
+    reason = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), index=True,
+    )
+
+
+class AdminAccount(db.Model):
+    __tablename__ = "admin_accounts"
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    username = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(512), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class AdminSession(db.Model):
+    __tablename__ = "admin_sessions"
+    token_hash = db.Column(db.String(64), primary_key=True)
+    admin_id = db.Column(db.String(36), nullable=False, index=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class AdminLoginAttempt(db.Model):
+    __tablename__ = "admin_login_attempts"
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    fingerprint = db.Column(db.String(64), nullable=False, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(timezone.utc), index=True,
+    )
+
+
 with app.app_context():
     db.create_all()
+    # Existing deployments may predate the driver identity fields that appear
+    # in the admin review queue. Add them without replacing any B tables.
+    verification_columns = {
+        column["name"]
+        for column in inspect(db.engine).get_columns("driver_verifications")
+    }
+    for column_name, definition in {
+        "driver_name": "VARCHAR(128) DEFAULT '' NOT NULL",
+        "driver_phone": "VARCHAR(32) DEFAULT '' NOT NULL",
+    }.items():
+        if column_name not in verification_columns:
+            db.session.execute(
+                text(
+                    f"ALTER TABLE driver_verifications ADD COLUMN "
+                    f"{column_name} {definition}"
+                )
+            )
+    db.session.commit()
     if db.engine.dialect.name == "sqlite":
         existing_columns = {
             row[1] for row in db.session.execute(text("PRAGMA table_info(trips)"))
@@ -525,6 +718,431 @@ def send_push(user_id, title, body, data=None):
     except Exception:
         app.logger.exception("Could not send push notification to %s", user_id)
         return False
+
+
+def _api_error(code, message, status):
+    return {"error": {"code": code, "message": message}}, status
+
+
+def _verification_status_for(driver_id):
+    return DriverVerification.query.filter_by(driver_id=driver_id).order_by(
+        DriverVerification.created_at.desc(), DriverVerification.id.desc()
+    ).first()
+
+
+def _password_hash(password, salt=None):
+    salt_bytes = salt or secrets.token_bytes(16)
+    result = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt_bytes, n=2**14, r=8, p=1, dklen=64
+    )
+    return f"scrypt$16384$8$1${salt_bytes.hex()}${result.hex()}"
+
+
+def _password_matches(password, encoded):
+    try:
+        algorithm, n, r, p, salt_hex, expected_hex = encoded.split("$")
+        if algorithm != "scrypt":
+            return False
+        actual = hashlib.scrypt(
+            password.encode("utf-8"), salt=bytes.fromhex(salt_hex),
+            n=int(n), r=int(r), p=int(p), dklen=64,
+        )
+        return hmac.compare_digest(actual.hex(), expected_hex)
+    except (ValueError, TypeError):
+        return False
+
+
+def _is_loopback_admin_request():
+    return request.remote_addr in {"127.0.0.1", "::1"}
+
+
+def _dev_admin_account():
+    account = AdminAccount.query.order_by(
+        AdminAccount.created_at.asc(), AdminAccount.id.asc()
+    ).first()
+    if account is None:
+        account = AdminAccount(
+            username="dev-admin", password_hash=_password_hash(secrets.token_urlsafe(48))
+        )
+        db.session.add(account)
+        db.session.commit()
+    return account
+
+
+def _admin_from_request():
+    if ADMIN_AUTH_DISABLED and _is_loopback_admin_request():
+        return _dev_admin_account()
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+    session = db.session.get(AdminSession, token_hash)
+    if session is None:
+        return None
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        db.session.delete(session)
+        db.session.commit()
+        return None
+    return db.session.get(AdminAccount, session.admin_id)
+
+
+def require_admin(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        admin = _admin_from_request()
+        if admin is None:
+            return _api_error(
+                "ADMIN_AUTH_REQUIRED", "Administrator authentication required.", 401
+            )
+        g.admin_account = admin
+        return function(*args, **kwargs)
+
+    return wrapped
+
+
+def _save_private_verification_image(upload):
+    raw = upload.stream.read(MAX_VERIFICATION_IMAGE_BYTES + 1)
+    if not raw:
+        raise ValueError("Image is empty.")
+    if len(raw) > MAX_VERIFICATION_IMAGE_BYTES:
+        raise OverflowError("Each image must be 8 MB or smaller.")
+    if raw.startswith(b"\xff\xd8\xff"):
+        expected_format = "JPEG"
+    elif raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        expected_format = "PNG"
+    elif len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        expected_format = "WEBP"
+    else:
+        raise ValueError("Image must be a real JPEG, PNG, or WebP file.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(raw)) as probe:
+                if probe.format != expected_format:
+                    raise ValueError("Image bytes do not match the image format.")
+                if (
+                    probe.width > 12000
+                    or probe.height > 12000
+                    or probe.width * probe.height > MAX_VERIFICATION_IMAGE_PIXELS
+                ):
+                    raise ValueError("Image dimensions are too large.")
+                probe.verify()
+            with Image.open(io.BytesIO(raw)) as source:
+                source.load()
+                output = io.BytesIO()
+                ImageOps.exif_transpose(source).convert("RGB").save(
+                    output, format="JPEG", quality=90, optimize=True
+                )
+    except (
+        Image.DecompressionBombError, Image.DecompressionBombWarning,
+        OSError, UnidentifiedImageError,
+    ) as error:
+        raise ValueError("Image is corrupt or unsupported.") from error
+    key = f"{uuid.uuid4().hex}.jpg"
+    _verification_storage().put(key, output.getvalue())
+    return key
+
+
+def _delete_verification_image(key):
+    try:
+        _verification_storage().delete(key)
+    except Exception:
+        logger.warning("Could not clean up a verification image object.")
+
+
+@app.route("/")
+def home():
+    return {"status": "online", "message": "InterTaxi Backend is running!"}, 200
+
+
+@app.route("/admin")
+@app.route("/admin/")
+def admin_panel_index():
+    return send_from_directory(ADMIN_PANEL_ROOT, "index.html")
+
+
+@app.route("/admin/<path:filename>")
+def admin_panel_asset(filename):
+    return send_from_directory(ADMIN_PANEL_ROOT, filename)
+
+
+@app.route("/api/admin/auth-mode", methods=["GET"])
+def admin_auth_mode():
+    return {"auth_disabled": bool(ADMIN_AUTH_DISABLED and _is_loopback_admin_request())}, 200
+
+
+@app.route("/api/driver/verifications", methods=["POST"])
+def submit_driver_verification():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error("AUTH_REQUIRED", "A valid driver token is required.", 401)
+    storage_backend = os.environ.get("VERIFICATION_STORAGE_BACKEND", "local").strip().lower()
+    if storage_backend != "s3" and (
+        os.environ.get("APP_ENV", "").lower() == "production" or os.environ.get("RENDER")
+    ):
+        return _api_error("STORAGE_NOT_CONFIGURED", "Production verification storage is not configured.", 503)
+    try:
+        _verification_storage()
+    except Exception:
+        return _api_error("STORAGE_NOT_CONFIGURED", "Verification object storage is not configured.", 503)
+    idempotency_key = request.form.get("idempotency_key", "").strip()
+    document_type = request.form.get("document_type", "").strip().lower()
+    driver_name = request.form.get("driver_name", "").strip()
+    driver_phone = request.form.get("driver_phone", "").strip()
+    if len(driver_name) > 128 or len(driver_phone) > 32:
+        return _api_error("INVALID_DRIVER_PROFILE", "Driver name or phone is too long.", 400)
+    if not idempotency_key or len(idempotency_key) > 64:
+        return _api_error("INVALID_IDEMPOTENCY_KEY", "A valid idempotency key is required.", 400)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=10)
+    VerificationSubmissionAttempt.query.filter(
+        VerificationSubmissionAttempt.created_at
+        < datetime.now(timezone.utc) - timedelta(hours=24)
+    ).delete(synchronize_session=False)
+    recent_count = VerificationSubmissionAttempt.query.filter(
+        VerificationSubmissionAttempt.driver_id == driver_id,
+        VerificationSubmissionAttempt.created_at >= cutoff,
+    ).count()
+    if recent_count >= 5:
+        db.session.commit()
+        return _api_error("RATE_LIMITED", "Too many submissions. Try again later.", 429)
+    db.session.add(VerificationSubmissionAttempt(driver_id=driver_id))
+    db.session.commit()
+    existing = DriverVerification.query.filter_by(
+        driver_id=driver_id, idempotency_key=idempotency_key
+    ).first()
+    if existing is not None:
+        return {"verification": existing.to_driver_dict(), "duplicate": True}, 200
+    if document_type not in {"passport", "driving_license"}:
+        return _api_error("INVALID_DOCUMENT_TYPE", "Document type must be passport or driving_license.", 400)
+    latest = _verification_status_for(driver_id)
+    if latest is not None and latest.status == "approved":
+        return _api_error("ALREADY_APPROVED", "This driver is already approved.", 409)
+    if latest is not None and latest.status == "pending":
+        return _api_error("VERIFICATION_PENDING", "A verification is already pending.", 409)
+    document = request.files.get("document_image")
+    selfie = request.files.get("selfie_image")
+    if document is None or selfie is None:
+        return _api_error("IMAGES_REQUIRED", "Document and selfie images are required.", 400)
+    stored_keys = []
+    try:
+        document_key = _save_private_verification_image(document)
+        stored_keys.append(document_key)
+        selfie_key = _save_private_verification_image(selfie)
+        stored_keys.append(selfie_key)
+        verification = DriverVerification(
+            driver_id=driver_id, driver_name=driver_name, driver_phone=driver_phone,
+            document_type=document_type, document_image_key=document_key,
+            selfie_image_key=selfie_key, status="pending", idempotency_key=idempotency_key,
+        )
+        db.session.add(verification)
+        db.session.commit()
+    except OverflowError as error:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        return _api_error("IMAGE_TOO_LARGE", str(error), 413)
+    except ValueError as error:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        return _api_error("INVALID_IMAGE", str(error), 400)
+    except IntegrityError:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        existing = DriverVerification.query.filter_by(
+            driver_id=driver_id, idempotency_key=idempotency_key
+        ).first()
+        if existing is not None:
+            return {"verification": existing.to_driver_dict(), "duplicate": True}, 200
+        return _api_error("SUBMISSION_FAILED", "Could not submit verification.", 500)
+    except Exception:
+        db.session.rollback()
+        for key in stored_keys:
+            _delete_verification_image(key)
+        logger.exception("Driver verification submission failed.")
+        return _api_error("SUBMISSION_FAILED", "Could not submit verification.", 500)
+    return {"verification": verification.to_driver_dict(), "duplicate": False}, 201
+
+
+@app.route("/api/driver/verification", methods=["GET"])
+def get_my_driver_verification():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error("AUTH_REQUIRED", "A valid driver token is required.", 401)
+    verification = _verification_status_for(driver_id)
+    return {"verification": verification.to_driver_dict() if verification else None}, 200
+
+
+@app.route("/api/driver/notifications", methods=["GET"])
+def get_my_driver_notifications():
+    driver_id, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return _api_error("AUTH_REQUIRED", "A valid driver token is required.", 401)
+    notifications = DriverNotification.query.filter_by(driver_id=driver_id).order_by(
+        DriverNotification.created_at.desc()
+    ).limit(100).all()
+    return {"notifications": [item.to_dict() for item in notifications]}, 200
+
+
+@app.route("/api/admin/login", methods=["POST"])
+def admin_login():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", ""))
+    if len(username) > 120 or len(password) > 1024:
+        return _api_error("INVALID_CREDENTIALS", "Invalid username or password.", 401)
+    now = datetime.now(timezone.utc)
+    fingerprint = hashlib.sha256(
+        f"{request.remote_addr or ''}\0{username.casefold()}".encode("utf-8")
+    ).hexdigest()
+    AdminLoginAttempt.query.filter(
+        AdminLoginAttempt.created_at < now - timedelta(days=2)
+    ).delete(synchronize_session=False)
+    attempts = AdminLoginAttempt.query.filter(
+        AdminLoginAttempt.fingerprint == fingerprint,
+        AdminLoginAttempt.created_at >= now - timedelta(minutes=15),
+    ).count()
+    if attempts >= 10:
+        db.session.commit()
+        return _api_error("RATE_LIMITED", "Too many login attempts. Try again in 15 minutes.", 429)
+    account = AdminAccount.query.filter_by(username=username).first()
+    if account is None or not _password_matches(password, account.password_hash):
+        db.session.add(AdminLoginAttempt(fingerprint=fingerprint, created_at=now))
+        db.session.commit()
+        return _api_error("INVALID_CREDENTIALS", "Invalid username or password.", 401)
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=ADMIN_SESSION_HOURS)
+    db.session.add(AdminSession(
+        token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        admin_id=account.id, expires_at=expires_at,
+    ))
+    db.session.commit()
+    return {"access_token": token, "token_type": "Bearer", "expires_at": expires_at.isoformat()}, 200
+
+
+@app.route("/api/admin/verifications", methods=["GET"])
+@require_admin
+def list_admin_verifications():
+    status = request.args.get("status", "").strip().lower()
+    search = request.args.get("search", "").strip()
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+        per_page = min(100, max(1, int(request.args.get("per_page", "25"))))
+    except ValueError:
+        return _api_error("INVALID_PAGINATION", "Page and per_page must be integers.", 400)
+    query = DriverVerification.query
+    if status:
+        if status not in {"pending", "approved", "rejected"}:
+            return _api_error("INVALID_STATUS", "Unknown verification status.", 400)
+        query = query.filter_by(status=status)
+    if search:
+        query = query.filter(DriverVerification.driver_id.ilike(f"%{search[:128]}%"))
+    total = query.count()
+    items = query.order_by(DriverVerification.created_at.desc()).offset(
+        (page - 1) * per_page
+    ).limit(per_page).all()
+    return {
+        "items": [{
+            **item.to_admin_dict(),
+            "document_image_url": f"/api/admin/verifications/{item.id}/images/document",
+            "selfie_image_url": f"/api/admin/verifications/{item.id}/images/selfie",
+        } for item in items],
+        "page": page, "per_page": per_page, "total": total,
+        "pages": (total + per_page - 1) // per_page,
+        "counts": {value: DriverVerification.query.filter_by(status=value).count()
+                   for value in ("pending", "approved", "rejected")},
+    }, 200
+
+
+@app.route("/api/admin/verifications/<verification_id>", methods=["GET"])
+@require_admin
+def get_admin_verification(verification_id):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error("NOT_FOUND", "Verification not found.", 404)
+    return {"verification": {
+        **verification.to_admin_dict(),
+        "document_image_url": f"/api/admin/verifications/{verification.id}/images/document",
+        "selfie_image_url": f"/api/admin/verifications/{verification.id}/images/selfie",
+    }}, 200
+
+
+@app.route("/api/admin/verifications/<verification_id>/images/<kind>", methods=["GET"])
+@require_admin
+def get_admin_verification_image(verification_id, kind):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error("NOT_FOUND", "Verification not found.", 404)
+    key = {"document": verification.document_image_key, "selfie": verification.selfie_image_key}.get(kind)
+    if not key or os.path.basename(key) != key:
+        return _api_error("NOT_FOUND", "Image not found.", 404)
+    try:
+        image = _verification_storage().get(key)
+    except FileNotFoundError:
+        return _api_error("NOT_FOUND", "Image not found.", 404)
+    except Exception:
+        logger.warning("Could not read a private verification image.")
+        return _api_error("STORAGE_UNAVAILABLE", "Image storage is unavailable.", 503)
+    response = send_file(io.BytesIO(image), mimetype="image/jpeg", conditional=False, max_age=0)
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _review_verification(verification_id, decision, reason=""):
+    verification = db.session.get(DriverVerification, verification_id)
+    if verification is None:
+        return _api_error("NOT_FOUND", "Verification not found.", 404)
+    if verification.status != "pending":
+        return _api_error("ALREADY_REVIEWED", "Verification has already been reviewed.", 409)
+    if decision == "rejected" and not 3 <= len(reason) <= 500:
+        return _api_error("INVALID_REASON", "Rejection reason must contain 3 to 500 characters.", 400)
+    now = datetime.now(timezone.utc)
+    verification.status = decision
+    verification.reject_reason = reason if decision == "rejected" else None
+    verification.reviewed_by = g.admin_account.id
+    verification.reviewed_at = now
+    verification.updated_at = now
+    db.session.add(VerificationAuditLog(
+        verification_id=verification.id, actor_admin_id=g.admin_account.id,
+        action=decision, reason=verification.reject_reason,
+    ))
+    db.session.add(DriverNotification(
+        driver_id=verification.driver_id, verification_id=verification.id,
+        message="Verification approved." if decision == "approved" else reason,
+    ))
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.warning("Verification review transaction failed.")
+        return _api_error("REVIEW_FAILED", "Could not save verification review.", 500)
+    notification_title = "Verification approved" if decision == "approved" else "Verification rejected"
+    send_push(
+        verification.driver_id,
+        notification_title,
+        "Your driver verification was approved." if decision == "approved" else reason,
+        data={"type": "driver_verification", "status": decision},
+    )
+    return {"verification": verification.to_admin_dict()}, 200
+
+
+@app.route("/api/admin/verifications/<verification_id>/approve", methods=["POST"])
+@require_admin
+def approve_admin_verification(verification_id):
+    return _review_verification(verification_id, "approved")
+
+
+@app.route("/api/admin/verifications/<verification_id>/reject", methods=["POST"])
+@require_admin
+def reject_admin_verification(verification_id):
+    return _review_verification(
+        verification_id, "rejected", str((request.get_json(silent=True) or {}).get("reason", "")).strip()
+    )
 
 
 def _filter_trips_by_route(trips, from_loc: str, to_loc: str):
