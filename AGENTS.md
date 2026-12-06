@@ -3,3 +3,38 @@
 - Backend URLs use `ApiService.resolveBaseUrl()`. A saved `backend_url` setting takes priority over the compile-time `API_BASE_URL` value.
 - The default compile-time URL is `https://intertaxi-zarc.onrender.com`, including release builds. For a phone on the laptop's network, run `flutter run --dart-define=API_BASE_URL=http://192.168.43.59:5000` and replace the IP if needed.
 - Android cleartext HTTP is enabled only by the debug manifest; keep it out of the main/release manifest.
+
+
+# AGENTS.md: Rules (read first in every new chat)
+
+## Before every task
+- Read this file, then read the files related to the task. Never guess how the code works.
+- Follow the existing code style, theme, colors, text styles, and reusable widgets.
+- If something is unclear, ask ONE short question.
+
+## Golden rule: do only what I ask
+- Do exactly the requested change and nothing else.
+- When adding or changing one thing, do NOT break, remove, or rewrite anything that already works.
+- Do not refactor, rename, reformat, or move code unless I ask.
+- Do not change design, colors, spacing, fonts, logic, or state unless I ask.
+- Do not touch other screens for a one-screen task.
+- Do not add packages or delete files/code without asking me first.
+
+## Design consistency
+- New UI must look like the existing screens: same spacing, cards, buttons, icons.
+- Do not hard-code colors or styles if a theme or shared one exists.
+
+## Language
+- All visible UI text stays in Tajik (Cyrillic). Never translate or change existing Tajik text.
+- New UI texts must be in Tajik too, stored the same way as the existing ones.
+- Code, comments, and variable names are in English.
+
+## Performance
+- Use const widgets where possible.
+- Do not start network requests or heavy work during page transition animations.
+- Every Scaffold must have a solid background color (never transparent), to avoid black flashes during transitions.
+
+## After every task
+- Run `flutter analyze` and fix any new errors you caused.
+- Reply briefly: changed files, one line per file, and what I should test manually.
+- Keep answers short. One task at a time.
