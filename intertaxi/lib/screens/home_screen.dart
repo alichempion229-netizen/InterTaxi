@@ -63,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Defer all initial data loading to prevent startup ANR.
     // Use Future.delayed to let the screen paint before heavy I/O.
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) _loadUserHeader();
     });
   }

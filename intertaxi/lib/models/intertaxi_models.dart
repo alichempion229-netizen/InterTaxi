@@ -20,6 +20,9 @@ class Order {
   final String carModel;
   final String carColor;
   final String carPlate;
+  final int? completedAmount;
+  final int? completedSeats;
+  final String? completedAt;
 
   Order({
     required this.id,
@@ -38,6 +41,9 @@ class Order {
     this.carModel = '',
     this.carColor = '',
     this.carPlate = '',
+    this.completedAmount,
+    this.completedSeats,
+    this.completedAt,
   });
 
   Order copyWith({int? seats}) => Order(
@@ -57,6 +63,9 @@ class Order {
     carModel: carModel,
     carColor: carColor,
     carPlate: carPlate,
+    completedAmount: completedAmount,
+    completedSeats: completedSeats,
+    completedAt: completedAt,
   );
 
   Map<String, dynamic> toJson() => {
@@ -76,6 +85,9 @@ class Order {
     'carModel': carModel,
     'carColor': carColor,
     'carPlate': carPlate,
+    'completedAmount': completedAmount,
+    'completedSeats': completedSeats,
+    'completedAt': completedAt,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -95,6 +107,9 @@ class Order {
     carModel: json['carModel'] as String? ?? '',
     carColor: json['carColor'] as String? ?? '',
     carPlate: json['carPlate'] as String? ?? '',
+    completedAmount: int.tryParse(json['completedAmount']?.toString() ?? ''),
+    completedSeats: int.tryParse(json['completedSeats']?.toString() ?? ''),
+    completedAt: json['completedAt'] as String?,
   );
 }
 
@@ -138,9 +153,11 @@ Future<void> saveDriverTripHistory(Map<String, dynamic> trip) async {
   final id = trip['id']?.toString();
   if (id == null || id.isEmpty) return;
   history.removeWhere((item) => item['id']?.toString() == id);
-  final completedAt = DateTime.now().toIso8601String();
+  final completedAt =
+      trip['completedAt']?.toString() ?? DateTime.now().toIso8601String();
   history.add({
     ...trip,
+    'completedAt': completedAt,
     'createdAt': completedAt,
     'departureTime': completedAt,
   });

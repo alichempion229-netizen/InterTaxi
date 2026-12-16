@@ -60,7 +60,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Defer the storage read until after the first frame so the screen
     // renders instantly instead of waiting on the plugin channel round-trip.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadProfile();
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadProfile();
+      });
     });
   }
 
@@ -796,7 +798,11 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
   @override
   void initState() {
     super.initState();
-    _loadTrips();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadTrips();
+      });
+    });
   }
 
   Future<void> _loadTrips() async {
@@ -1101,7 +1107,11 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
   @override
   void initState() {
     super.initState();
-    _loadFavorites();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadFavorites();
+      });
+    });
   }
 
   Future<void> _loadFavorites() async {
@@ -1322,7 +1332,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _loadSettings();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadSettings();
+      });
+    });
   }
 
   Future<void> _loadSettings() async {

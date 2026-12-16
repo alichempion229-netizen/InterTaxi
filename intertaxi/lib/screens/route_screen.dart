@@ -1,20 +1,43 @@
-import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show compute, kDebugMode;
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_map_cache/flutter_map_cache.dart';
-import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 import '../data/tajik_location_coordinates.dart';
-import '../services/map_tile_cache.dart';
 import '../utils/route_metrics.dart';
+import '../utils/route_strings.dart';
+
+const _routeCacheDuration = Duration(minutes: 20);
+final Map<String, _CachedRoute> _routeCache = {};
+final Map<String, Future<_RouteResult>> _pendingRoutes = {};
+
+class _CachedRoute {
+  const _CachedRoute(this.result, this.cachedAt);
+
+  final _RouteResult result;
+  final DateTime cachedAt;
+}
+
+class _RouteResult {
+  const _RouteResult({
+    required this.points,
+    required this.distanceMeters,
+    required this.durationSeconds,
+    required this.approximate,
+  });
+
+  final List<LatLng> points;
+  final double distanceMeters;
+  final double durationSeconds;
+  final bool approximate;
+}
 
 /// Parses the first OSRM route geometry from a raw JSON body. Runs in a
 /// background isolate via [compute] — the `full` polyline can be hundreds of
@@ -67,9 +90,13 @@ class _RouteScreenState extends State<RouteScreen> {
   bool _isApproximate = true;
   bool _isApproximateDuration = true;
   late MapController _mapController;
-  final Future<FileCacheStore> _tileCacheStore = MapTileCache.store;
   List<LatLng>? _cachedPolyline;
   bool _didFitInitialCamera = false;
+  bool _mapReady = false;
+  bool _isLoadingRoute = true;
+  bool _routeFailed = false;
+  bool _tilesFailed = false;
+  int _tileRetryCount = 0;
 
   /// Incremented on every route change so stale OSRM responses that arrive
   /// after the user already picked another route are discarded.
@@ -79,11 +106,10 @@ class _RouteScreenState extends State<RouteScreen> {
   void initState() {
     super.initState();
     _mapController = MapController();
+    _resolvePoints();
     // Defer route calculations to avoid blocking UI thread during mount
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final requestId = _routeRequestId;
-      _resolvePoints();
-      await _fetchRoutePolyline(requestId);
+      await _fetchRoutePolyline(_routeRequestId);
     });
   }
 
@@ -106,30 +132,34 @@ class _RouteScreenState extends State<RouteScreen> {
   void _refreshRoute() {
     final requestId = ++_routeRequestId;
     setState(() {
-      _cachedPolyline = null;
+      _cachedPolyline = const [];
       _distanceKm = 0;
       _durationSeconds = 0;
       _isApproximate = true;
       _isApproximateDuration = true;
+      _isLoadingRoute = true;
+      _routeFailed = false;
+      _tilesFailed = false;
     });
     _resolvePoints();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || requestId != _routeRequestId) return;
-      _fitMapBounds();
+      if (_mapReady) _fitMapBounds(animate: false);
       await _fetchRoutePolyline(requestId);
     });
   }
 
   /// Fits the map camera to contain both origin and destination points.
-  void _fitMapBounds() {
-    if (_origin != null && _destination != null) {
-      final bounds = LatLngBounds.fromPoints([_origin!, _destination!]);
-      _mapController.fitCamera(
-        CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(50.0)),
-      );
-    }
+  Future<void> _fitMapBounds({bool animate = true}) async {
+    if (!_mapReady || _origin == null || _destination == null) return;
+    _mapController.fitCamera(
+      CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints([_origin!, _destination!]),
+        padding: const EdgeInsets.fromLTRB(70, 150, 70, 260),
+        maxZoom: 15,
+      ),
+    );
   }
-
   /// Resolves the two endpoints and the straight-line distance once.
   /// A single haversine computation on two points is trivial — safe on the
   /// UI thread; everything heavier (tile loading) is async internally.
@@ -148,80 +178,98 @@ class _RouteScreenState extends State<RouteScreen> {
 
   /// Fetches real road polyline from OSRM routing API.
   /// Falls back to detailed highway waypoints on network failure.
-  Future<void> _fetchRoutePolyline([int? requestId]) async {
+  Future<void> _fetchRoutePolyline(int requestId) async {
+    final originCoord = locationCoordinatesFor(widget.fromCity);
+    final destCoord = locationCoordinatesFor(widget.toCity);
+    if (originCoord == null || destCoord == null) return;
+    final key = '${originCoord.longitude},${originCoord.latitude};'
+        '${destCoord.longitude},${destCoord.latitude}';
     try {
-      final from = widget.fromCity;
-      final to = widget.toCity;
-      final originCoord = locationCoordinatesFor(from);
-      final destCoord = locationCoordinatesFor(to);
-
-      if (originCoord == null || destCoord == null) {
-        _cachedPolyline = const [];
-        return;
+      final cached = _routeCache[key];
+      final result = cached != null &&
+              DateTime.now().difference(cached.cachedAt) < _routeCacheDuration
+          ? cached.result
+          : await (_pendingRoutes[key] ??= _loadRoute(key, originCoord, destCoord));
+      if (cached == null) {
+        _routeCache[key] = _CachedRoute(result, DateTime.now());
       }
-
-      // OSRM API call with lon,lat format
-      final url =
-          'https://router.project-osrm.org/route/v1/driving/${originCoord.longitude},${originCoord.latitude};${destCoord.longitude},${destCoord.latitude}?overview=full&geometries=geojson';
-
-      final response = await http
-          .get(Uri.parse(url))
-          .timeout(
-            const Duration(seconds: 10),
-            onTimeout: () => throw TimeoutException('OSRM API timeout'),
-          );
-
-      if (response.statusCode == 200) {
-        final responseData = json.decode(response.body) as Map<String, dynamic>;
-        final straightLineMeters = const Distance().as(
-          LengthUnit.Kilometer, originCoord, destCoord,
-        ) * 1000;
-        final routeMetrics = RouteMetrics.fromOsrm(
-          responseData,
-          straightLineMeters: straightLineMeters,
-        );
-        // Parse OFF the UI thread (see [_parseOsrmPolyline]).
-        final polyline = await compute(_parseOsrmPolyline, response.body);
-        if (polyline == null || polyline.length < 2) {
-          throw Exception('OSRM returned no route geometry');
-        }
-
-        // Discard the response if the route changed while it was in
-        // flight (or the widget was disposed).
-        if (!mounted || (requestId != null && requestId != _routeRequestId)) {
-          return;
-        }
-        setState(() {
-          _cachedPolyline = polyline;
-          _distanceKm = routeMetrics.distanceMeters / 1000;
-          _durationSeconds = routeMetrics.durationSeconds;
-          _isApproximate = false;
-          _isApproximateDuration = false;
-        });
-        return;
-      }
+      if (!mounted || requestId != _routeRequestId) return;
+      setState(() {
+        _cachedPolyline = result.points;
+        _distanceKm = result.distanceMeters / 1000;
+        _durationSeconds = result.durationSeconds;
+        _isApproximate = result.approximate;
+        _isApproximateDuration = result.approximate;
+        _isLoadingRoute = false;
+      });
+      await _fitMapBounds();
     } catch (e) {
       debugPrint('OSRM API error: $e');
+      if (!mounted || requestId != _routeRequestId) return;
+      setState(() {
+        _routeFailed = true;
+        _isLoadingRoute = false;
+        _cachedPolyline = _getDetailedFallbackRoutePoints();
+      });
+      await _fitMapBounds();
+    } finally {
+      _pendingRoutes.remove(key);
     }
+  }
 
-    // Fall back to a straight-line estimate when OSRM cannot route the pair.
-    final from = locationCoordinatesFor(widget.fromCity);
-    final to = locationCoordinatesFor(widget.toCity);
-    if (from == null || to == null) {
-      _cachedPolyline = const [];
-      return;
+  static Future<_RouteResult> _loadRoute(
+    String key,
+    LatLng originCoord,
+    LatLng destCoord,
+  ) async {
+    final url = 'https://router.project-osrm.org/route/v1/driving/$key'
+        '?overview=full&geometries=geojson';
+    final response = await http.get(Uri.parse(url)).timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => throw TimeoutException('OSRM API timeout'),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('OSRM returned HTTP ${response.statusCode}');
     }
-    if (!mounted || (requestId != null && requestId != _routeRequestId)) return;
-    setState(() {
-      _cachedPolyline = _getDetailedFallbackRoutePoints();
-      final estimate = RouteMetrics.estimate(
-        const Distance().as(LengthUnit.Kilometer, from, to) * 1000,
-      );
-      _distanceKm = estimate.distanceMeters / 1000;
-      _durationSeconds = estimate.durationSeconds;
-      _isApproximate = true;
-      _isApproximateDuration = true;
-    });
+    final responseData = json.decode(response.body) as Map<String, dynamic>;
+    final straightLineMeters = const Distance().as(
+      LengthUnit.Kilometer, originCoord, destCoord,
+    ) * 1000;
+    final metrics = RouteMetrics.fromOsrm(
+      responseData,
+      straightLineMeters: straightLineMeters,
+    );
+    final points = await compute(_parseOsrmPolyline, response.body);
+    if (points == null || points.length < 2) {
+      throw Exception('OSRM returned no route geometry');
+    }
+    return _RouteResult(
+      points: _simplifyRoute(points, 0.00008),
+      distanceMeters: metrics.distanceMeters,
+      durationSeconds: metrics.durationSeconds,
+      approximate: false,
+    );
+  }
+
+  static List<LatLng> _simplifyRoute(List<LatLng> points, double tolerance) {
+    if (points.length <= 2) return points;
+    final result = <LatLng>[points.first];
+    for (var i = 1; i < points.length - 1; i++) {
+      final previous = result.last;
+      final current = points[i];
+      final next = points[i + 1];
+      final cross = ((current.longitude - previous.longitude) *
+                  (next.latitude - previous.latitude) -
+              (current.latitude - previous.latitude) *
+                  (next.longitude - previous.longitude))
+          .abs();
+      if (cross > tolerance ||
+          const Distance().as(LengthUnit.Meter, previous, current) > 35) {
+        result.add(current);
+      }
+    }
+    result.add(points.last);
+    return result;
   }
 
   /// Detailed 60+ point fallback for Dushanbe-Kulob A385 highway route.
@@ -232,8 +280,10 @@ class _RouteScreenState extends State<RouteScreen> {
     final normalizedFrom = normalizeLocationName(from);
     final normalizedTo = normalizeLocationName(to);
 
-    if ((normalizedFrom == 'душанбе' && normalizedTo == 'кулоб') ||
-        (normalizedFrom == 'кулоб' && normalizedTo == 'душанбе')) {
+    if ((normalizedFrom == normalizeLocationName(RouteStrings.dushanbe) &&
+            normalizedTo == normalizeLocationName(RouteStrings.kulob)) ||
+        (normalizedFrom == normalizeLocationName(RouteStrings.kulob) &&
+            normalizedTo == normalizeLocationName(RouteStrings.dushanbe))) {
       // High-density A385 highway waypoints: Dushanbe в†’ Vahdat в†’ Nurek Dam в†’ Danghara в†’ Kulob
       final route = [
         const LatLng(38.5598, 68.7870), // Dushanbe city center
@@ -312,7 +362,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   /// Returns detailed route points (cached from OSRM or fallback).
   List<LatLng> _getDetailedRoutePoints() {
-    return _cachedPolyline ?? _getDetailedFallbackRoutePoints();
+    return _cachedPolyline ?? const [];
   }
 
   // ==================== BUILD ====================
@@ -349,10 +399,9 @@ class _RouteScreenState extends State<RouteScreen> {
     }
 
     return Scaffold(
-      // This screen is hosted inside the passenger tab scaffold. Keep the
-      // scaffold transparent so the map remains visible behind the floating
-      // tab navigation and Android's bottom inset.
-      backgroundColor: Colors.transparent,
+      // Keep the map's fallback surface solid while tiles are loading or the
+      // route page is moving during navigation.
+      backgroundColor: const Color(0xFFF4F8FF),
       extendBody: true,
       body: Stack(
         children: [
@@ -371,77 +420,120 @@ class _RouteScreenState extends State<RouteScreen> {
 
   /// Interactive OpenStreetMap with origin/destination markers and route line.
   Widget _buildMap(List<LatLng> points) {
-    return FutureBuilder<FileCacheStore>(
-      future: _tileCacheStore,
-      builder: (context, snapshot) {
-        final cacheStore = snapshot.data;
-        if (cacheStore == null) {
-          return const ColoredBox(color: Color(0xFFE8ECF1));
-        }
-        if (!_didFitInitialCamera) {
-          _didFitInitialCamera = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _fitMapBounds();
-          });
-        }
-        return FlutterMap(
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            backgroundColor: const Color(0xFFE8ECF1),
-            initialCenter: const LatLng(38.5598, 68.7870),
-            initialZoom: 8.0,
-            minZoom: 6.0,
-            maxZoom: 13.0,
+            backgroundColor: const Color(0xFFF4F8FF),
+            initialCenter: _origin!,
+            initialZoom: 7.5,
+            minZoom: 4,
+            maxZoom: 19,
+            onMapReady: () {
+              _mapReady = true;
+              _didFitInitialCamera = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _fitMapBounds(animate: false);
+              });
+            },
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
           ),
           children: [
             TileLayer(
+              key: ValueKey(_tileRetryCount),
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.intertaxi.app',
-              tileProvider: CachedTileProvider(
-                store: cacheStore,
-                maxStale: const Duration(days: 30),
-              ),
+              retinaMode: false,
               keepBuffer: 4,
               panBuffer: 2,
               tileDisplay: const TileDisplay.fadeIn(
-                duration: Duration(milliseconds: 150),
+                duration: Duration(milliseconds: 100),
               ),
               maxNativeZoom: 19,
-              errorTileCallback: (tile, error, stackTrace) {},
+              errorTileCallback: (tile, error, stackTrace) {
+                debugPrint('OSM tile ${tile.coordinates} failed: $error');
+                if (mounted) {
+                  setState(() => _tilesFailed = true);
+                  Future<void>.delayed(const Duration(seconds: 3), () {
+                    if (mounted) setState(() => _tileRetryCount++);
+                  });
+                }
+              },
             ),
             PolylineLayer<Object>(
               polylines: [
                 Polyline<Object>(
                   points: points,
-                  strokeWidth: 5.0,
+                  strokeWidth: 5,
                   color: const Color(0xFF1E88E5),
                 ),
               ],
             ),
             MarkerLayer(
               markers: [
-                _pinMarker(
-                  _origin!,
-                  AppColors.success,
-                  AppIcons.trip_origin_rounded,
-                ),
-                _pinMarker(
-                  _destination!,
-                  AppColors.error,
-                  AppIcons.location_on_rounded,
-                ),
+                _pinMarker(_origin!, AppColors.success, AppIcons.trip_origin_rounded),
+                _pinMarker(_destination!, AppColors.error, AppIcons.location_on_rounded),
               ],
             ),
           ],
-        );
-      },
+        ),
+        if (_isLoadingRoute)
+          const Positioned(
+            top: 18,
+            right: 18,
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+            ),
+          ),
+        if (_routeFailed)
+          Positioned(
+            top: 16,
+            left: 16,
+            right: 16,
+            child: Card(
+              color: Colors.white.withValues(alpha: 0.95),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  '\u041f\u0430\u0439\u0432\u0430\u0441\u0442\u0438 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442 \u043d\u0435\u0441\u0442. \u041c\u0430\u0441\u0438\u0440 \u0442\u0430\u049b\u0440\u0438\u0431\u04e3 \u043d\u0438\u0448\u043e\u043d \u0434\u043e\u0434\u0430 \u043c\u0435\u0448\u0430\u0432\u0430\u0434.',
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
+        const Positioned(
+          left: 8,
+          bottom: 8,
+          child: SafeArea(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xEFFFFFFF),
+                borderRadius: BorderRadius.all(Radius.circular(4)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF333333)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
-
-  /// Circular pin marker centered on the given coordinate.
   Marker _pinMarker(LatLng point, Color color, IconData icon) {
     return Marker(
       point: point,
@@ -464,7 +556,6 @@ class _RouteScreenState extends State<RouteScreen> {
       ),
     );
   }
-
   /// Premium summary card: distance, duration, and arrival time in modern
   /// micro-card layout with glassmorphism styling.
   Widget _buildRouteSummary() {
@@ -475,7 +566,7 @@ class _RouteScreenState extends State<RouteScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -493,36 +584,30 @@ class _RouteScreenState extends State<RouteScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header
                 Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        AppIcons.route_rounded,
-                        size: 20,
-                        color: AppColors.primaryBlue,
-                      ),
+                    const Icon(
+                      AppIcons.route_rounded,
+                      size: 16,
+                      color: AppColors.primaryBlue,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             '${widget.fromCity} → ${widget.toCity}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                               letterSpacing: -0.3,
                             ),
@@ -532,20 +617,21 @@ class _RouteScreenState extends State<RouteScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 // Stats micro-cards
                 Row(
                   children: [
                     // Distance card
                     Expanded(
+                      flex: 9,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
-                          vertical: 7,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primaryBlue.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: AppColors.primaryBlue.withValues(
                               alpha: 0.12,
@@ -558,23 +644,27 @@ class _RouteScreenState extends State<RouteScreen> {
                             Text(
                               AppLocalizations.translate('Масофа'),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
                               AppLocalizations.translate(
                               '${_isApproximate ? 'Тақрибан ' : ''}${formatRouteDistance(_distanceKm * 1000)}',
                               ),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.primaryBlue,
                                 letterSpacing: -0.4,
                               ),
+                            ),
                             ),
                           ],
                         ),
@@ -583,14 +673,15 @@ class _RouteScreenState extends State<RouteScreen> {
                     const SizedBox(width: 8),
                     // Travel time card
                     Expanded(
+                      flex: 13,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
-                          vertical: 7,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.orange.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: Colors.orange.withValues(alpha: 0.12),
                           ),
@@ -603,23 +694,27 @@ class _RouteScreenState extends State<RouteScreen> {
                                 'Вақти сафар',
                               ),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
                               AppLocalizations.translate(
                               '${_isApproximateDuration ? 'Тақрибан ' : ''}${formatRouteDuration(_durationSeconds)}',
                               ),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 color: Color(0xFFF5A623),
                                 letterSpacing: -0.4,
                               ),
+                            ),
                             ),
                           ],
                         ),
@@ -628,14 +723,15 @@ class _RouteScreenState extends State<RouteScreen> {
                     const SizedBox(width: 8),
                     // Arrival time card
                     Expanded(
+                      flex: 9,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
-                          vertical: 7,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.green.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: Colors.green.withValues(alpha: 0.12),
                           ),
@@ -646,21 +742,25 @@ class _RouteScreenState extends State<RouteScreen> {
                             Text(
                               AppLocalizations.translate('Расидан'),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                                 letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
                               arrivalTime,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 color: Color(0xFF27AE60),
                                 letterSpacing: -0.4,
                               ),
+                            ),
                             ),
                           ],
                         ),

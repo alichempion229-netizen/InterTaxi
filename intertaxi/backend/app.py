@@ -1585,6 +1585,34 @@ def get_bookings():
     return jsonify({"bookings": [booking.to_dict() for booking in bookings]})
 
 
+@app.route("/api/bookings", methods=["DELETE"])
+def delete_bookings():
+    """Deletes only bookings owned by the authenticated passenger or driver."""
+    user_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    driver_id = request.args.get("driver_id", "").strip()
+    passenger_phone = request.args.get("passenger_phone", "").strip()
+    if bool(driver_id) == bool(passenger_phone):
+        return jsonify({"ok": False, "error": "Select one booking owner"}), 400
+    if driver_id:
+        bookings = (
+            Booking.query.join(Trip, Booking.trip_id == Trip.id)
+            .filter(Trip.owner_uid == user_uid, Trip.driver_id == driver_id)
+            .all()
+        )
+    if passenger_phone:
+        bookings = Booking.query.filter_by(
+            passenger_uid=user_uid,
+            passenger_phone=passenger_phone,
+        ).all()
+    deleted_count = len(bookings)
+    for booking in bookings:
+        db.session.delete(booking)
+    db.session.commit()
+    return jsonify({"ok": True, "deleted": deleted_count})
+
+
 def _create_booking(payload, passenger_uid=None):
     """Books one seat, stores the booking, and notifies connected clients."""
     trip_key = str(payload.get("trip_id", "") or "").strip()

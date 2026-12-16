@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:flutter/foundation.dart' show compute;
@@ -333,7 +334,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   StreamSubscription<Map<String, dynamic>>? _newTripSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
   final List<Map<String, dynamic>> _bookingMessages = [];
+  final Set<String> _clearedBookingMessageIds = <String>{};
   int _unreadBookingMessages = 0;
+  int _bookingMessagesLoadGeneration = 0;
 
   @override
   void initState() {
@@ -343,8 +346,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     _toCity = 'Кӯлоб';
 
-    _connectPassengerSocket();
-    _loadPassengerBookingMessages();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
+        _connectPassengerSocket();
+        _loadPassengerBookingMessages();
+      });
+    });
     _bookingDecisionSubscription = SocketService.instance.onBookingDecision
         .listen((message) {
           if (message['passenger_phone']?.toString() != widget.passengerPhone ||
@@ -395,10 +403,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   }
 
   Future<void> _loadPassengerBookingMessages() async {
+    final loadGeneration = _bookingMessagesLoadGeneration;
     final messages = await ApiService.fetchPassengerBookings(
       widget.passengerPhone,
     );
-    if (!mounted) return;
+    if (!mounted || loadGeneration != _bookingMessagesLoadGeneration) return;
     setState(() {
       for (final message in messages.reversed) {
         _addBookingMessage(message);
@@ -408,6 +417,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   void _addBookingMessage(Map<String, dynamic> message, {bool unread = false}) {
     final id = message['id']?.toString();
+    if (id != null && _clearedBookingMessageIds.contains(id)) return;
     final index = _bookingMessages.indexWhere(
       (item) => item['id']?.toString() == id,
     );
@@ -579,7 +589,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     if (_isLoading && _currentIndex != 2) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFFF4F8FF),
         extendBody: true,
 
         body: Stack(
@@ -639,7 +649,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     // Full UI once loading completes
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F8FF),
       extendBody: true,
 
       body: Stack(
@@ -2577,9 +2587,31 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
       child: Row(
         children: [
-          const Text(
-            'Паёмҳо',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.primaryBlue.withValues(alpha: 0.06),
+                  AppColors.primaryBlue.withValues(alpha: 0.14),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                width: 1,
+              ),
+            ),
+            child: const Text(
+              '\u041f\u0430\u0451\u043c\u04b3\u043e',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
           const Spacer(),
           IconButton(
@@ -2596,14 +2628,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   }
 
   Future<void> _clearPassengerMessages() async {
-    final deleted = await ApiService.deleteAllBookings(
-      passengerPhone: widget.passengerPhone,
+    _bookingMessagesLoadGeneration++;
+    _clearedBookingMessageIds.addAll(
+      _bookingMessages
+          .map((message) => message['id']?.toString())
+          .whereType<String>(),
     );
-    if (!mounted || !deleted) return;
     setState(() {
       _bookingMessages.clear();
       _unreadBookingMessages = 0;
     });
+    await ApiService.deleteAllBookings(
+      passengerPhone: widget.passengerPhone,
+    );
   }
 
   // ==================== PROFILE TAB ====================

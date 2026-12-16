@@ -52,7 +52,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F8FF),
       extendBody: true,
       body: Stack(
         fit: StackFit.expand,

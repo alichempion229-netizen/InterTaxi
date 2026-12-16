@@ -32,9 +32,9 @@ class AppLocalizations {
   static String translate(String text) => _repairMojibake(text);
 
   static String _repairMojibake(String text) {
-    final suspiciousPairs = RegExp(r'[\u0420\u0421\u0422][\u0400-\u04FF]')
-        .allMatches(text)
-        .length;
+    final suspiciousPairs = RegExp(
+      r'[\u0420\u0421\u0422][\u0400-\u04FF]',
+    ).allMatches(text).length;
     if (suspiciousPairs < 2) return text;
 
     final bytes = <int>[];
@@ -56,6 +56,7 @@ class AppLocalizations {
   }
 
   String text(String value) => _repairMojibake(value);
+
 }
 
 class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

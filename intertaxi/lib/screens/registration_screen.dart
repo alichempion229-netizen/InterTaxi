@@ -152,6 +152,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FF),
       body: Stack(
         children: [
           // Заминаи gradient-и кабуди тира

@@ -48,7 +48,11 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
   void initState() {
     super.initState();
     _setupListeners();
-    _connect();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _connect();
+      });
+    });
   }
 
   void _setupListeners() {

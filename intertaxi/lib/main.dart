@@ -1,4 +1,5 @@
 import 'package:intertaxi/app_icons.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
@@ -21,8 +22,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'constants/light_glass_theme.dart';
+import 'constants/app_colors.dart';
 import 'screens/passenger_home_screen.dart';
 import 'screens/driver_earnings_screen.dart';
 import 'screens/driver_verification_screen.dart';
@@ -32,7 +35,12 @@ import 'screens/google_sign_in_screen.dart';
 import 'screens/role_selection_screen.dart' as role_selection;
 import 'models/car_brand.dart';
 import 'models/intertaxi_models.dart'
-    show Order, deleteAllDriverTripHistory, deleteDriverTripHistory, saveDriverTripHistory;
+    show
+        Order,
+        deleteAllDriverTripHistory,
+        deleteDriverTripHistory,
+        loadOrders,
+        saveDriverTripHistory;
 import 'services/api_service.dart';
 import 'services/driver_car_info.dart';
 import 'services/socket_service.dart';
@@ -51,10 +59,13 @@ const String _appSessionVersion = 'intertaxi_session_v2';
 late final Future<bool> _firebaseInitialization;
 final GlobalKey<NavigatorState> _appNavigatorKey = GlobalKey<NavigatorState>();
 bool _driverVerificationGateOpen = false;
+bool _startupNavigationCommitted = false;
 
 Future<File> _persistAvatarFile(File source) async {
   final directory = await getApplicationSupportDirectory();
-  final destination = File('${directory.path}${Platform.pathSeparator}user_avatar');
+  final destination = File(
+    '${directory.path}${Platform.pathSeparator}user_avatar',
+  );
   return source.copy(destination.path);
 }
 
@@ -389,8 +400,46 @@ Future<void> _initializePushNotifications() async {
 
 */
 
-class InterTaxiApp extends StatelessWidget {
+class InterTaxiApp extends StatefulWidget {
   const InterTaxiApp({super.key});
+
+  @override
+  State<InterTaxiApp> createState() => _InterTaxiAppState();
+}
+
+class _InterTaxiAppState extends State<InterTaxiApp> {
+  bool _imagesPrecached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_imagesPrecached) return;
+    _imagesPrecached = true;
+    for (final asset in const [
+      'assets/background.png',
+      'assets/background all.png',
+      'assets/backgroundannounce.png',
+      'assets/postannounce.png',
+      'assets/passenger2.png',
+      'assets/driver1.png',
+      'assets/icon.png',
+      'assets/iconcar1.png',
+      'assets/informationcar.png',
+      'assets/images/background_announce.png',
+      'assets/images/google_g.png',
+      'assets/images/skyline.png',
+      'assets/tojik_plate.png',
+      'assets/tojik.jpg',
+      'assets/not result.png',
+      'assets/not announce.png',
+      'assets/notannounceyet.png',
+      'assets/position1.png',
+      'assets/position2.png',
+      'assets/position3.png',
+    ]) {
+      precacheImage(AssetImage(asset), context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +448,19 @@ class InterTaxiApp extends StatelessWidget {
       title: 'InterTaxi',
       debugShowCheckedModeBanner: false,
       color: const Color(0xFFF4F8FF),
-      theme: buildLightGlassTheme(),
+      theme: buildLightGlassTheme().copyWith(
+        scaffoldBackgroundColor: LightGlassColors.bgLight1,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
+      ),
+      builder: (context, child) => ColoredBox(
+        color: LightGlassColors.bgLight1,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const SplashScreen(),
     );
   }
@@ -445,12 +506,39 @@ Future<void> _openVerificationFromNotification() async {
 
 void _openDriverHome(String name, String phone) {
   _driverVerificationGateOpen = false;
-  _appNavigatorKey.currentState?.pushAndRemoveUntil<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => DriverHomeScreen(driverName: name, driverPhone: phone),
-    ),
-    (_) => false,
+  final navigator = _appNavigatorKey.currentState;
+  if (navigator == null) return;
+  AppRoute.replaceAll<void>(
+    navigator.context,
+    DriverHomeScreen(driverName: name, driverPhone: phone),
   );
+}
+
+Future<void> _resetInAppState() async {
+  SocketService.instance.disconnect();
+  try {
+    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.signOut();
+    await GoogleSignIn.instance.disconnect();
+  } catch (error) {
+    debugPrint('Could not clear the Google sign-in session: $error');
+  }
+  await FirebaseAuth.instance.signOut();
+  final prefs = await SharedPreferences.getInstance();
+  final avatarPath = prefs.getString('user_avatar_path');
+  final avatarBase64 = prefs.getString('user_avatar_base64');
+  final avatarOwnerUid = prefs.getString('user_avatar_owner_uid');
+  await prefs.clear();
+  if (avatarPath != null) {
+    await prefs.setString('user_avatar_path', avatarPath);
+  }
+  if (avatarBase64 != null) {
+    await prefs.setString('user_avatar_base64', avatarBase64);
+  }
+  if (avatarOwnerUid != null) {
+    await prefs.setString('user_avatar_owner_uid', avatarOwnerUid);
+  }
+  ApiService.resetInMemoryState();
 }
 
 class SplashScreen extends StatefulWidget {
@@ -461,61 +549,42 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late final AnimationController _introController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1050),
-  );
-  late final AnimationController _loadingController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  );
-  final Completer<void> _twoLoadingCyclesComplete = Completer<void>();
-  int _loadingCycleCount = 0;
-  double _previousLoadingValue = 0;
-  bool _connectionIssue = false;
-  late final Animation<double> _loadingProgress = CurvedAnimation(
-    parent: _loadingController,
-    curve: Curves.easeInOutSine,
-  );
-  late final Animation<double> _logoOpacity = CurvedAnimation(
-    parent: _introController,
-    curve: const Interval(0, 0.68, curve: Curves.easeOutCubic),
-  );
-  late final Animation<double> _logoScale = Tween<double>(
-    begin: 0.92,
-    end: 1,
-  ).animate(CurvedAnimation(
-    parent: _introController,
-    curve: const Interval(0, 0.82, curve: Curves.easeOutCubic),
-  ));
-  late final Animation<Offset> _logoSlide = Tween<Offset>(
-    begin: const Offset(0, 0.04),
-    end: Offset.zero,
-  ).animate(CurvedAnimation(
-    parent: _introController,
-    curve: const Interval(0, 0.82, curve: Curves.easeOutCubic),
-  ));
-  late final Animation<double> _titleOpacity = CurvedAnimation(
-    parent: _introController,
-    curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
-  );
-  late final Animation<Offset> _titleSlide = Tween<Offset>(
-    begin: const Offset(0, 0.16),
-    end: Offset.zero,
-  ).animate(CurvedAnimation(
-    parent: _introController,
-    curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
-  ));
+    with SingleTickerProviderStateMixin {
+  late final DateTime _startupTime;
+  late final AnimationController _splashController;
+  late final Animation<double> _loaderRotation;
+  bool _entranceStarted = false;
+  bool _didNavigate = false;
 
   @override
   void initState() {
     super.initState();
-    _introController.forward();
-    _loadingController.addListener(_onLoadingProgressChanged);
-    _loadingController.repeat();
-    _checkStartupConnection();
+    _startupTime = DateTime.now();
+    _splashController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2850),
+    );
+    _loaderRotation = CurvedAnimation(
+      parent: _splashController,
+      curve: const Interval(1650 / 2850, 1, curve: Curves.linear),
+    );
+    _startEntranceAnimation();
     unawaited(_navigateToHome().catchError(_recoverStartupFailure));
+  }
+
+  void _startEntranceAnimation() {
+    if (_entranceStarted) return;
+    _entranceStarted = true;
+    _splashController.forward().whenComplete(() {
+      if (!mounted) return;
+      _splashController.repeat(min: 1650 / 2850, max: 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    _splashController.dispose();
+    super.dispose();
   }
 
   void _recoverStartupFailure(Object error, StackTrace stackTrace) {
@@ -525,43 +594,14 @@ class _SplashScreenState extends State<SplashScreen>
 
     // Registration is an existing, functional recovery route. It keeps the
     // user inside the app if auth restoration or route replacement fails.
-    AppRoute.replaceAll<void>(context, const RegistrationScreen());
+    _replaceStartupRoute(const RegistrationScreen());
   }
 
-  Future<void> _checkStartupConnection() async {
-    final stopwatch = Stopwatch()..start();
-    try {
-      await http
-          .get(Uri.parse('https://connectivitycheck.gstatic.com/generate_204'))
-          .timeout(const Duration(seconds: 4));
-      stopwatch.stop();
-      if (stopwatch.elapsed > const Duration(milliseconds: 1800) && mounted) {
-        setState(() => _connectionIssue = true);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _connectionIssue = true);
-    }
-  }
-
-  void _onLoadingProgressChanged() {
-    final value = _loadingController.value;
-    if (value < _previousLoadingValue) {
-      _loadingCycleCount++;
-      if (_loadingCycleCount >= 2 && !_twoLoadingCyclesComplete.isCompleted) {
-        _twoLoadingCyclesComplete.complete();
-      }
-    }
-    _previousLoadingValue = value;
-  }
-
-  Future<void> _waitForLoadingCycles() async {
-    try {
-      await _twoLoadingCyclesComplete.future.timeout(
-        const Duration(seconds: 8),
-      );
-    } on TimeoutException {
-      debugPrint('Splash animation timed out; continuing startup.');
-    }
+  Future<void> _waitForSplashDelay() async {
+    const minimumSplashDuration = Duration(milliseconds: 5200);
+    final elapsed = DateTime.now().difference(_startupTime);
+    final remaining = minimumSplashDuration - elapsed;
+    if (remaining > Duration.zero) await Future<void>.delayed(remaining);
   }
 
   Future<void> _navigateToHome() async {
@@ -569,13 +609,10 @@ class _SplashScreenState extends State<SplashScreen>
     try {
       final firebaseReady = await _firebaseInitialization;
       if (firebaseReady) {
+        await FirebaseAuth.instance.authStateChanges().first.timeout(
+          const Duration(seconds: 8),
+        );
         firebaseUser = FirebaseAuth.instance.currentUser;
-        if (firebaseUser == null) {
-          firebaseUser = await FirebaseAuth.instance
-              .authStateChanges()
-              .first
-              .timeout(const Duration(seconds: 8));
-        }
       }
     } catch (error) {
       debugPrint('Could not restore Firebase session: $error');
@@ -584,10 +621,9 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted) return;
 
     if (firebaseUser == null) {
-      await _waitForLoadingCycles();
+      await _waitForSplashDelay();
       if (!mounted) return;
-      AppRoute.replace<void, void>(
-        context,
+      _replaceStartupRoute(
         GoogleSignInScreen(
           onSignedIn: _navigateAuthenticatedUserAfterGoogleSignIn,
         ),
@@ -595,10 +631,12 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
 
-    await _navigateAuthenticatedUser(context, waitForLoadingCycles: true);
+    await _navigateAuthenticatedUser(context, waitForSplashDelay: true);
   }
 
   Future<void> _navigateAuthenticatedUserAfterGoogleSignIn() async {
+    _didNavigate = false;
+    _startupNavigationCommitted = false;
     final navigatorContext = _appNavigatorKey.currentState?.overlay?.context;
     if (navigatorContext == null || !navigatorContext.mounted) {
       throw StateError('App navigator is unavailable after Google sign-in.');
@@ -608,7 +646,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _navigateAuthenticatedUser(
     BuildContext context, {
-    bool waitForLoadingCycles = false,
+    bool waitForSplashDelay = false,
   }) async {
     late final SharedPreferences prefs;
     try {
@@ -617,14 +655,14 @@ class _SplashScreenState extends State<SplashScreen>
       );
     } catch (error) {
       debugPrint('Could not restore local user profile: $error');
-      if (waitForLoadingCycles) await _waitForLoadingCycles();
+      if (waitForSplashDelay) await _waitForSplashDelay();
       if (!context.mounted) return;
       AppRoute.replaceAll<void>(context, const RegistrationScreen());
       return;
     }
     if (!context.mounted) return;
-    if (waitForLoadingCycles) {
-      await _waitForLoadingCycles();
+    if (waitForSplashDelay) {
+      await _waitForSplashDelay();
       if (!context.mounted) return;
     }
     final name = prefs.getString('user_name');
@@ -634,28 +672,91 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (name != null && name.isNotEmpty && phone != null && phone.isNotEmpty) {
       if (role == AppUserRole.driver) {
-        AppRoute.replaceAll<void>(
-          context,
-          DriverVerificationScreen(
-            onboarding: true,
-            onApproved: () => _openDriverHome(name, phone),
-          ),
-        );
+        DriverVerificationStatus? cachedStatus;
+        try {
+          cachedStatus = (await ApiService.cachedDriverVerification())?.status;
+        } catch (error) {
+          debugPrint('Could not read cached driver verification: $error');
+        }
+        if (!context.mounted) return;
+        if (cachedStatus == null ||
+            cachedStatus == DriverVerificationStatus.unknown) {
+          try {
+            cachedStatus = (await ApiService.fetchDriverVerification())?.status;
+          } catch (error) {
+            debugPrint(
+              'Could not refresh driver verification during startup: $error',
+            );
+          }
+        } else {
+          // Cached status gets the first frame; refresh it without delaying startup.
+          unawaited(
+            ApiService.fetchDriverVerification().catchError((Object error) {
+              debugPrint('Background verification refresh failed: $error');
+              return null;
+            }),
+          );
+        }
+        if (!context.mounted) return;
+        if (cachedStatus == DriverVerificationStatus.approved) {
+          final cachedOrders = (await loadOrders()).reversed.toList();
+          final cachedActiveTripId = prefs.getString('active_trip_id');
+          if (!context.mounted) return;
+          _replaceStartupRoute(
+            DriverHomeScreen(
+              driverName: name,
+              driverPhone: phone,
+              initialOrders: cachedOrders,
+              initialActiveTripId: cachedActiveTripId,
+            ),
+            context: context,
+          );
+        } else {
+          DriverVerification? initialVerification;
+          if (cachedStatus != null &&
+              cachedStatus != DriverVerificationStatus.unknown) {
+            initialVerification = DriverVerification(status: cachedStatus);
+          }
+          _replaceStartupRoute(
+            DriverVerificationScreen(
+              onboarding: true,
+              initialVerification: initialVerification,
+              onApproved: () => _openDriverHome(name, phone),
+            ),
+            context: context,
+          );
+        }
         return;
       } else if (role == AppUserRole.passenger) {
         if (storedRole != 'passenger') {
           unawaited(_saveCanonicalPassengerRole(prefs));
         }
-        AppRoute.replaceAll<void>(
-          context,
+        _replaceStartupRoute(
           PassengerHomeScreen(passengerName: name, passengerPhone: phone),
+          context: context,
         );
         return;
       }
     }
 
     // Google authentication comes first; local profile setup follows it.
-    AppRoute.replaceAll<void>(context, const RegistrationScreen());
+    _replaceStartupRoute(const RegistrationScreen(), context: context);
+  }
+
+  void _replaceStartupRoute(Widget page, {BuildContext? context}) {
+    final routeContext = context ?? this.context;
+    if (!mounted && context == null) return;
+    if (_didNavigate || _startupNavigationCommitted || !routeContext.mounted)
+      return;
+    _didNavigate = true;
+    _startupNavigationCommitted = true;
+    if (page is DriverHomeScreen) {
+      AppRoute.replace<void, void>(routeContext, page);
+    } else {
+      Navigator.of(routeContext).pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => page),
+      );
+    }
   }
 
   Future<void> _saveCanonicalPassengerRole(SharedPreferences prefs) async {
@@ -667,204 +768,184 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   @override
-  void dispose() {
-    _loadingController.removeListener(_onLoadingProgressChanged);
-    if (!_twoLoadingCyclesComplete.isCompleted) {
-      _twoLoadingCyclesComplete.complete();
-    }
-    _introController.dispose();
-    _loadingController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final logoProgress = CurvedAnimation(
+      parent: _splashController,
+      curve: const Interval(0, 700 / 2850, curve: Curves.easeOutCubic),
+    );
+    final titleProgress = CurvedAnimation(
+      parent: _splashController,
+      curve: const Interval(700 / 2850, 1300 / 2850, curve: Curves.easeOutCubic),
+    );
+    final subtitleProgress = CurvedAnimation(
+      parent: _splashController,
+      curve: const Interval(950 / 2850, 1450 / 2850, curve: Curves.easeOutCubic),
+    );
+    final loaderOpacity = CurvedAnimation(
+      parent: _splashController,
+      curve: const Interval(1450 / 2850, 1650 / 2850, curve: Curves.easeOut),
+    );
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
-      body: SizedBox.expand(
-        child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFF8FBFF), Color(0xFFEAF3FF), Color(0xFFF7FAFF)],
-          ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) => Stack(
-              children: [
-                Positioned(
-                  top: constraints.maxHeight * 0.18,
-                  left: constraints.maxWidth * 0.18,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: constraints.maxWidth * 0.64,
-                      height: constraints.maxWidth * 0.64,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF2684FF).withValues(alpha: 0.13),
-                            blurRadius: 100,
-                            spreadRadius: 8,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: constraints.maxHeight * 0.24,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: FadeTransition(
-                      opacity: _logoOpacity,
-                      child: SlideTransition(
-                        position: _logoSlide,
-                        child: ScaleTransition(
-                          scale: _logoScale,
-                          child: Container(
-                            padding: const EdgeInsets.all(15),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.88),
-                              border: Border.all(color: Colors.white, width: 1.5),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x332878F5), blurRadius: 42, spreadRadius: 1, offset: Offset(0, 14)),
-                                BoxShadow(color: Color(0xAAFFFFFF), blurRadius: 12, offset: Offset(-5, -5)),
-                              ],
-                            ),
-                            child: Image.asset(
-                              'assets/icon.png',
-                              width: 122,
-                              height: 122,
+      backgroundColor: const Color(0xFFF2F7FE),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, _) => Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FadeTransition(
+                          opacity: logoProgress,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.88, end: 1)
+                                .animate(logoProgress),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(36),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x290A4CE6),
+                                    blurRadius: 24,
+                                    offset: Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(36),
+                                child: Image.asset(
+                                  'assets/icon.png',
+                                  width: 128,
+                                  height: 128,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: constraints.maxHeight * 0.24 + 180,
-                  left: 24,
-                  right: 24,
-                  child: FadeTransition(
-                    opacity: _titleOpacity,
-                    child: SlideTransition(
-                      position: _titleSlide,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RichText(
-                            textAlign: TextAlign.center,
-                            text: const TextSpan(
-                              style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1.1),
-                              children: [
-                                TextSpan(text: 'Inter', style: TextStyle(color: Color(0xFF1671E8))),
-                                TextSpan(text: 'Taxi', style: TextStyle(color: Color(0xFF172033))),
-                              ],
+                        const SizedBox(height: 24),
+                        FadeTransition(
+                          opacity: titleProgress,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.35),
+                              end: Offset.zero,
+                            ).animate(titleProgress),
+                            child: RichText(
+                              textAlign: TextAlign.center,
+                              text: const TextSpan(
+                                style: TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.8,
+                                  height: 1.1,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: 'Inter',
+                                    style: TextStyle(color: Color(0xFF111318)),
+                                  ),
+                                  TextSpan(
+                                    text: 'Taxi',
+                                    style: TextStyle(color: Color(0xFF0A4CE6)),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 32,
-                  right: 32,
-                  bottom: 66,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 650),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child: _connectionIssue
-                        ? const Text(
-                            'Лутфан, ба интернет пайваст шавед',
-                            key: ValueKey('connection-issue'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1769C2),
+                        ),
+                        const SizedBox(height: 12),
+                        FadeTransition(
+                          opacity: subtitleProgress,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.67),
+                              end: Offset.zero,
+                            ).animate(subtitleProgress),
+                            child: const Text(
+                              'Сафари осон ва боэътимод',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF5A606E),
+                                letterSpacing: 0.1,
+                              ),
                             ),
-                          )
-                        : const SizedBox.shrink(key: ValueKey('no-message')),
-                  ),
-                ),
-                Positioned(
-                  left: 40,
-                  right: 40,
-                  bottom: 42,
-                  child: AnimatedBuilder(
-                    animation: _loadingController,
-                    builder: (context, child) => CustomPaint(
-                      painter: _StartupProgressPainter(
-                        progress: _loadingProgress.value,
-                      ),
-                      child: const SizedBox(height: 4),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-        ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 56),
+                child: FadeTransition(
+                  opacity: loaderOpacity,
+                  child: AnimatedBuilder(
+                    animation: _splashController,
+                    builder: (context, _) => RotationTransition(
+                      turns: _loaderRotation,
+                      child: CustomPaint(
+                        size: const Size(36, 36),
+                        painter: const _CircularLoadingPainter(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StartupProgressPainter extends CustomPainter {
-  const _StartupProgressPainter({required this.progress});
-
-  final double progress;
-
+class _CircularLoadingPainter extends CustomPainter {
+  const _CircularLoadingPainter();
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    final radius = Radius.circular(size.height / 2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds, radius),
-      Paint()..color = const Color(0xFFDCE8F8),
+    const strokeWidth = 3.0;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.shortestSide - strokeWidth) / 2;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFDCE8FA)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth,
     );
-
-    final segmentWidth = size.width * 0.38;
-    final segmentLeft = (size.width + segmentWidth) * progress - segmentWidth;
-    final segment = Rect.fromLTWH(
-      segmentLeft,
-      0,
-      segmentWidth,
-      size.height,
-    ).intersect(bounds);
-    if (segment.isEmpty) return;
-
-    canvas.save();
-    canvas.clipRRect(RRect.fromRectAndRadius(bounds, radius));
-    final gradient = const LinearGradient(
-      colors: [
-        Color(0x0069AFFF),
-        Color(0xFF69AFFF),
-        Color(0xFF1769E0),
-        Color(0xFF69AFFF),
-        Color(0x0069AFFF),
-      ],
-      stops: [0, 0.2, 0.5, 0.8, 1],
-    ).createShader(Rect.fromLTWH(segmentLeft, 0, segmentWidth, size.height));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(segment, radius),
-      Paint()..shader = gradient,
+    canvas.drawArc(
+      bounds,
+      -pi / 2,
+      pi * 0.85,
+      false,
+      Paint()
+        ..shader = const SweepGradient(
+          colors: [Color(0xFF1A6FE8), Color(0x001A6FE8)],
+        ).createShader(bounds)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_StartupProgressPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _CircularLoadingPainter oldDelegate) => false;
 }
 
 class RegistrationScreen extends StatefulWidget {
@@ -909,6 +990,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _genderFocus = FocusNode();
     _birthYearFocus = FocusNode();
     _phoneFocus = FocusNode();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadSavedAvatar();
+      });
+    });
     for (final focus in [
       _firstNameFocus,
       _lastNameFocus,
@@ -924,10 +1010,34 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _firstNameController.text = parts.first;
       if (parts.length > 1) _lastNameController.text = parts.skip(1).join(' ');
     }
-    if (user?.photoURL != null) _googlePhotoUrl = user!.photoURL;
   }
 
-  String? _googlePhotoUrl;
+  Future<void> _loadSavedAvatar() async {
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final ownerUid = prefs.getString('user_avatar_owner_uid');
+    if (ownerUid != null && ownerUid != userId) {
+      await prefs.remove('user_avatar_path');
+      await prefs.remove('user_avatar_base64');
+      await prefs.remove('user_avatar_owner_uid');
+      return;
+    }
+    final encoded = prefs.getString('user_avatar_base64');
+    if (encoded == null || encoded.isEmpty) return;
+    try {
+      final bytes = base64Decode(encoded);
+      if (!mounted || _avatarBytes != null) return;
+      setState(() => _avatarBytes = bytes);
+      if (ownerUid == null) {
+        await prefs.setString('user_avatar_owner_uid', userId);
+      }
+    } catch (_) {
+      await prefs.remove('user_avatar_path');
+      await prefs.remove('user_avatar_base64');
+      await prefs.remove('user_avatar_owner_uid');
+    }
+  }
 
   void _onRegistrationFocusChanged() {
     if (!mounted) return;
@@ -1021,6 +1131,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         final savedAvatar = await _persistAvatarFile(File(image.path));
         await prefs.setString('user_avatar_path', savedAvatar.path);
         await prefs.setString('user_avatar_base64', base64Encode(bytes));
+        final userId = FirebaseAuth.instance.currentUser?.uid;
+        if (userId != null) {
+          await prefs.setString('user_avatar_owner_uid', userId);
+        }
         setState(() {
           _avatarBytes = bytes;
         });
@@ -1051,13 +1165,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   void _handleSubmit() {
     setState(() => _hasSubmitted = true);
     if (_selectedGender == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Ҷинсро интихоб кунед',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Ҷинсро интихоб кунед')));
       return;
     }
     if (_formKey.currentState!.validate()) {
@@ -1124,7 +1234,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -1168,7 +1277,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? _validateLastName(_lastNameController.text)
                     : null;
                 final genderError = _hasSubmitted && _selectedGender == null
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : null;
                 final birthError = _hasSubmitted
                     ? _validateBirthYear(_birthYearController.text)
@@ -1257,9 +1366,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       focusNode: _genderFocus,
                       child: Row(
                         children: [
-                          _GenderChoice(label: 'Мард', icon: Icons.male_rounded, selected: _selectedGender == 'Мард', onTap: () => setState(() => _selectedGender = 'Мард')),
+                          _GenderChoice(
+                            label: 'Мард',
+                            icon: Icons.male_rounded,
+                            selected: _selectedGender == 'Мард',
+                            onTap: () =>
+                                setState(() => _selectedGender = 'Мард'),
+                          ),
                           const SizedBox(width: 10),
-                          _GenderChoice(label: 'Зан', icon: Icons.female_rounded, selected: _selectedGender == 'Зан', onTap: () => setState(() => _selectedGender = 'Зан')),
+                          _GenderChoice(
+                            label: 'Зан',
+                            icon: Icons.female_rounded,
+                            selected: _selectedGender == 'Зан',
+                            onTap: () =>
+                                setState(() => _selectedGender = 'Зан'),
+                          ),
                         ],
                       ),
                     ),
@@ -1282,7 +1403,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       style: _registrationValueStyle(scale),
                       decoration: _registrationInputDecoration(
                         scale,
-                  hintText: 'Санаи таваллуд',
+                        hintText: 'Санаи таваллуд',
                       ),
                       textInputAction: TextInputAction.next,
                     ),
@@ -1301,7 +1422,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       style: _registrationValueStyle(scale),
                       decoration: _registrationInputDecoration(
                         scale,
-                  hintText: 'Рақами телефон',
+                        hintText: 'Рақами телефон',
                       ),
                       textInputAction: TextInputAction.done,
                     ),
@@ -1312,7 +1433,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   diameter: diameter,
                   scale: scale,
                   avatarBytes: _avatarBytes,
-                  photoUrl: _googlePhotoUrl,
                   onTap: _pickImage,
                 );
 
@@ -1646,11 +1766,22 @@ class _GenderChoice extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: const Color(0xFF1769E0)),
               const SizedBox(width: 7),
-              Text(label, style: TextStyle(fontWeight: FontWeight.w700,
-                color: selected ? const Color(0xFF1458BD) : const Color(0xFF46536A))),
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? const Color(0xFF1458BD)
+                      : const Color(0xFF46536A),
+                ),
+              ),
               if (selected) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF1769E0)),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: Color(0xFF1769E0),
+                ),
               ],
             ],
           ),
@@ -1665,23 +1796,19 @@ class _RegistrationAvatar extends StatelessWidget {
     required this.diameter,
     required this.scale,
     required this.avatarBytes,
-    required this.photoUrl,
     required this.onTap,
   });
 
   final double diameter;
   final double scale;
   final Uint8List? avatarBytes;
-  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final ImageProvider? image = avatarBytes != null
-        ? MemoryImage(avatarBytes!)
-        : photoUrl != null
-        ? NetworkImage(photoUrl!)
-        : null;
+    final ImageProvider? image = avatarBytes == null
+        ? null
+        : MemoryImage(avatarBytes!);
     final badgeSize = diameter * 0.285;
     return GestureDetector(
       onTap: onTap,
@@ -1905,7 +2032,7 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Мусофир'),
+        title: _sectionTitlePill(const Text('Мусофир')),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2155,7 +2282,8 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
               onChanged: (value) => setState(() => _query = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                hintText:
+                    '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
                 prefixIcon: const Icon(AppIcons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -2377,7 +2505,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Маркаи мошин'),
+        title: _sectionTitlePill(const Text('Маркаи мошин')),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2389,7 +2517,8 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
             child: TextField(
               onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
-                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                hintText:
+                    '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: const Color(0xFFF4F6F9),
@@ -2553,7 +2682,7 @@ class CarColorSelectionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Ранги мошин'),
+        title: _sectionTitlePill(const Text('Ранги мошин')),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2738,14 +2867,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         '/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}',
         {'overview': 'false'},
       );
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await http.get(uri).timeout(const Duration(seconds: 2));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final metrics = RouteMetrics.fromOsrm(
           data,
-          straightLineMeters: const Distance().as(
-            LengthUnit.Kilometer, from, to,
-          ) * 1000,
+          straightLineMeters:
+              const Distance().as(LengthUnit.Kilometer, from, to) * 1000,
         );
         _routeDurationApproximate = false;
         return (metrics.durationSeconds / 60).round();
@@ -2830,19 +2958,22 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         );
       }
 
-      final serverTrip = serverResponse['trip'] as Map<String, dynamic>? ?? {};
-      final tripId = serverTrip['id']?.toString() ?? '';
-      if (tripId.isNotEmpty) {
-        await _uploadCreatedTripPhotos(carInfo.photoPaths, tripId);
+      final responseTrip = serverResponse['trip'];
+      final serverTrip = responseTrip is Map
+          ? Map<String, dynamic>.from(responseTrip)
+          : serverResponse;
+      final tripId =
+          (serverTrip['id'] ?? serverTrip['trip_id'])?.toString() ?? '';
+      if (tripId.isEmpty) {
+        throw Exception('The server did not return the published trip ID.');
       }
+      unawaited(_uploadCreatedTripPhotos(carInfo.photoPaths, tripId));
 
       // Save the announcement so it appears on the driver home screen AND in
       // the passenger route search (real data — no mock). Car info comes from
       // the driver registration data stored earlier.
       final order = Order(
-        id:
-            serverTrip['id']?.toString() ??
-            now.millisecondsSinceEpoch.toString(),
+        id: tripId,
         fromLocation: _selectedFromLocation!,
         toLocation: _selectedToLocation!,
         price: _priceController.text.trim(),
@@ -2863,6 +2994,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       // Plain async I/O (SharedPreferences) — never blocks the UI thread.
       // Keeps the announcement on THIS device (driver home screen list).
       await saveOrder(order);
+      final routeStart = locationCoordinatesFor(_selectedFromLocation);
+      final routeEnd = locationCoordinatesFor(_selectedToLocation);
+      if (routeStart != null && routeEnd != null) {
+        unawaited(MapTileCache.prefetchRoute([routeStart, routeEnd]));
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -2885,16 +3021,19 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     String tripId,
   ) async {
     if (paths.any((path) => path.isEmpty)) {
-      if (kDebugMode) debugPrint('[DriverHome] photo upload skipped: no photo paths');
+      if (kDebugMode)
+        debugPrint('[DriverHome] photo upload skipped: no photo paths');
       return;
     }
     final files = paths.map(File.new).toList();
     final exists = await Future.wait(files.map((file) => file.exists()));
     if (!exists.every((value) => value)) {
-      if (kDebugMode) debugPrint('[DriverHome] photo upload skipped: files missing');
+      if (kDebugMode)
+        debugPrint('[DriverHome] photo upload skipped: files missing');
       return;
     }
-    if (kDebugMode) debugPrint('[DriverHome] photo upload started: ${files.length} files');
+    if (kDebugMode)
+      debugPrint('[DriverHome] photo upload started: ${files.length} files');
     final result = await ApiService.uploadTripPhotos(
       tripId,
       files[0],
@@ -2903,28 +3042,44 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     );
     if (result == null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('\u0411\u043e\u0440\u043a\u0443\u043d\u0438\u0438 \u0430\u043a\u0441\u04b3\u043e \u043c\u0443\u0432\u0430\u0444\u0444\u0430\u049b \u043d\u0430\u0448\u0443\u0434')),
+        const SnackBar(
+          content: Text(
+            '\u0411\u043e\u0440\u043a\u0443\u043d\u0438\u0438 \u0430\u043a\u0441\u04b3\u043e \u043c\u0443\u0432\u0430\u0444\u0444\u0430\u049b \u043d\u0430\u0448\u0443\u0434',
+          ),
+        ),
       );
     }
   }
 
   Future<bool> _promptForMissingCarColor() async {
     const colors = [
-      '\u0421\u0430\u0444\u0435\u0434', '\u0421\u0438\u0451\u04b3', '\u041d\u0443\u049b\u0440\u0430\u0433\u04e3', '\u041c\u0435\u0442\u0430\u043b\u043b\u0438\u043a',
-      '\u041a\u0430\u0431\u0443\u0434', '\u0417\u0430\u0440\u0434', '\u0421\u0430\u0431\u0437', '\u0421\u0443\u0440\u0445',
+      '\u0421\u0430\u0444\u0435\u0434',
+      '\u0421\u0438\u0451\u04b3',
+      '\u041d\u0443\u049b\u0440\u0430\u0433\u04e3',
+      '\u041c\u0435\u0442\u0430\u043b\u043b\u0438\u043a',
+      '\u041a\u0430\u0431\u0443\u0434',
+      '\u0417\u0430\u0440\u0434',
+      '\u0421\u0430\u0431\u0437',
+      '\u0421\u0443\u0440\u0445',
     ];
     final chooseColor = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        content: const Text('\u0420\u0430\u043d\u0433\u0438 \u043c\u043e\u0448\u0438\u043d \u04b3\u0430\u043d\u04ef\u0437 \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043d\u0430\u0448\u0443\u0434\u0430\u0430\u0441\u0442'),
+        content: const Text(
+          '\u0420\u0430\u043d\u0433\u0438 \u043c\u043e\u0448\u0438\u043d \u04b3\u0430\u043d\u04ef\u0437 \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043d\u0430\u0448\u0443\u0434\u0430\u0430\u0441\u0442',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('\u0418\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0430\u0440\u0434\u0430\u043d'),
+            child: const Text(
+              '\u0418\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0430\u0440\u0434\u0430\u043d',
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('\u0411\u0435 \u0440\u0430\u043d\u0433 \u0438\u0434\u043e\u043c\u0430 \u0434\u043e\u0434\u0430\u043d'),
+            child: const Text(
+              '\u0411\u0435 \u0440\u0430\u043d\u0433 \u0438\u0434\u043e\u043c\u0430 \u0434\u043e\u0434\u0430\u043d',
+            ),
           ),
         ],
       ),
@@ -2942,147 +3097,141 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
 
   @override
   Widget build(BuildContext context) {
-    final textScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1);
+    final textScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.1);
     final dateLabel = _departureTime == null
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e...'
         : '${_departureTime!.hour.toString().padLeft(2, '0')}:${_departureTime!.minute.toString().padLeft(2, '0')} ${_departureTime!.day.toString().padLeft(2, '0')}.${_departureTime!.month.toString().padLeft(2, '0')}.${_departureTime!.year}';
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF4F8FF),
         resizeToAvoidBottomInset: true,
-        body: SizedBox.expand(
-          child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFF3F6FF), Colors.white],
-            ),
-          ),
-          child: SafeArea(
-            child: Form(
-              key: _formKey,
-              child: SingleChildScrollView(
-                clipBehavior: Clip.none,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: _circleButton(
-                          Icons.chevron_left_rounded,
-                          onTap: () => Navigator.of(context).maybePop(),
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              const Text(
-                                '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0B1B4D),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset('assets/backgroundannounce.png', fit: BoxFit.cover),
+            SafeArea(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 56,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0B1B4D),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                width: 56,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: Color(0xFF0A5CFF),
-                                  borderRadius: BorderRadius.circular(2),
+                                const SizedBox(height: 6),
+                                Container(
+                                  width: 56,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: Color(0xFF0A5CFF),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
                                 ),
+                              ],
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _circleButton(
+                                Icons.chevron_left_rounded,
+                                onTap: () => Navigator.of(context).maybePop(),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 40),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _locationCard(
-                      title: '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
-                      value: _selectedFromLocation,
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF17B26A),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.near_me,
-                          size: 23,
-                          color: Colors.white,
+                            ),
+                          ],
                         ),
                       ),
-                      onTap: () async {
-                        final selected = await AppRoute.push<String>(
-                          context,
-                          LocationSelectionScreen(
-                            title: '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
-                            locations: _allLocations,
-                            selectedLocation: _selectedFromLocation,
-                          ),
-                        );
-                        if (selected != null) {
-                          setState(() => _selectedFromLocation = selected);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    _locationCard(
-                      title: '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
-                      value: _selectedToLocation,
-                      leading: const Icon(
-                        Icons.location_on,
-                        size: 40,
-                        color: Color(0xFFF04438),
+                      const SizedBox(height: 24),
+                      _locationCard(
+                        title:
+                            '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                        value: _selectedFromLocation,
+                        iconCircleColor: const Color(0xFFE8F5E9),
+                        leading: const Icon(
+                          Icons.send_rounded,
+                          size: 25,
+                          color: Color(0xFF2E7D32),
+                        ),
+                        onTap: () async {
+                          final selected = await AppRoute.push<String>(
+                            context,
+                            LocationSelectionScreen(
+                              title:
+                                  '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                              locations: _allLocations,
+                              selectedLocation: _selectedFromLocation,
+                            ),
+                          );
+                          if (selected != null) {
+                            setState(() => _selectedFromLocation = selected);
+                          }
+                        },
                       ),
-                      onTap: () async {
-                        final selected = await AppRoute.push<String>(
-                          context,
-                          LocationSelectionScreen(
-                            title: '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
-                            locations: _allLocations,
-                            selectedLocation: _selectedToLocation,
-                          ),
-                        );
-                        if (selected != null) {
-                          setState(() => _selectedToLocation = selected);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    _priceCard(),
-                    const SizedBox(height: 16),
-                    _dateCard(dateLabel),
-                    const SizedBox(height: 20),
-                    _seatsCard(),
-                    const SizedBox(height: 24),
-                    _submitButton(),
-                  ],
+                      const SizedBox(height: 14),
+                      _locationCard(
+                        title:
+                            '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                        value: _selectedToLocation,
+                        iconCircleColor: const Color(0xFFFFEBEE),
+                        leading: const Icon(
+                          Icons.location_on_rounded,
+                          size: 29,
+                          color: Color(0xFFC62828),
+                        ),
+                        onTap: () async {
+                          final selected = await AppRoute.push<String>(
+                            context,
+                            LocationSelectionScreen(
+                              title:
+                                  '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                              locations: _allLocations,
+                              selectedLocation: _selectedToLocation,
+                            ),
+                          );
+                          if (selected != null) {
+                            setState(() => _selectedToLocation = selected);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      _priceCard(),
+                      const SizedBox(height: 14),
+                      _dateCard(dateLabel),
+                      const SizedBox(height: 22),
+                      _seatsCard(),
+                      const SizedBox(height: 28),
+                      _submitButton(),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _circleButton(
-    IconData icon, {
-    required VoidCallback onTap,
-  }) => Material(
+  Widget _circleButton(IconData icon, {required VoidCallback onTap}) =>
+      Material(
         color: Colors.white,
         shape: const CircleBorder(),
         elevation: 3,
@@ -3091,13 +3240,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(
-              icon,
-              size: 28,
-              color: const Color(0xFF0B1B4D),
-            ),
+            width: 48,
+            height: 48,
+            child: Icon(icon, size: 30, color: const Color(0xFF0B1B4D)),
           ),
         ),
       );
@@ -3105,68 +3250,150 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   Widget _locationCard({
     required String title,
     required String? value,
+    required Color iconCircleColor,
     required Widget leading,
     required VoidCallback onTap,
   }) => Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(32),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(32),
-          onTap: onTap,
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(40),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(40),
+      onTap: onTap,
+      child: Container(
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(40),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0x33496BA8),
+              blurRadius: 18,
+              offset: const Offset(0, 7),
             ),
-            child: Row(
-              children: [
-                leading,
-                const SizedBox(width: 20),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value ?? title,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: value == null
-                            ? const Color(0xFF6B7BA8)
-                            : const Color(0xFF0B1B4D),
-                      ),
-                    ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: iconCircleColor,
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: leading),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value ?? title,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF0B1B4D),
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 28,
-                  color: Color(0xFF0B1B4D),
-                ),
-              ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 28,
+              color: Color(0xFF0B1B4D),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _priceCard() => Container(
+    height: 68,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(40),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0x33496BA8),
+          blurRadius: 18,
+          offset: const Offset(0, 7),
+        ),
+      ],
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 50,
+          height: 50,
+          decoration: const BoxDecoration(
+            color: Color(0xFFE6EEFC),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.account_balance_wallet_rounded,
+            size: 27,
+            color: Color(0xFF1F6FF2),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: TextFormField(
+            controller: _priceController,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Нархо ворид кунед';
+              }
+              return null;
+            },
+            keyboardType: TextInputType.number,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF0B1B4D),
+            ),
+            decoration: const InputDecoration(
+              hintText:
+                  '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+              hintStyle: TextStyle(
+                color: Color(0xFF0B1B4D),
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+              ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              fillColor: Colors.transparent,
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
             ),
           ),
         ),
-      );
+      ],
+    ),
+  );
 
-  Widget _priceCard() => Container(
+  Widget _dateCard(String label) => Material(
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(40),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(40),
+      onTap: _selectDepartureTime,
+      child: Container(
         height: 56,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(40),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
@@ -3178,313 +3405,233 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         child: Row(
           children: [
             const Icon(
-              Icons.account_balance_wallet,
-              size: 32,
-              color: Color(0xFF0B2A8A),
+              Icons.calendar_month,
+              size: 28,
+              color: Color(0xFF1D4ED8),
             ),
             const SizedBox(width: 20),
             Expanded(
-              child: TextFormField(
-                controller: _priceController,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Нархо ворид кунед';
-                  }
-                  return null;
-                },
-                keyboardType: TextInputType.number,
-                style: const TextStyle(
-                  fontSize: 15,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: _departureTime == null ? 17 : 15,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF0B1B4D),
-                ),
-                decoration: const InputDecoration(
-                  hintText: '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
-                  hintStyle: TextStyle(color: Color(0xFF6B7BA8)),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  fillColor: Colors.transparent,
-                  filled: false,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
+                  color: _departureTime == null
+                      ? const Color(0xFF6B7BA8)
+                      : const Color(0xFF0B1B4D),
                 ),
               ),
             ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 28,
+              color: Color(0xFF0B1B4D),
+            ),
           ],
         ),
-      );
-
-  Widget _dateCard(String label) => Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(32),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(32),
-          onTap: _selectDepartureTime,
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+      ),
+    ),
+  );
+  Widget _seatsCard() => Container(
+    clipBehavior: Clip.none,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: const Color(0xFFE6EDFB),
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF0A5CFF).withValues(alpha: 0.10),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.groups_rounded, size: 26, color: Color(0xFF1D4ED8)),
+                SizedBox(width: 10),
+                Text(
+                  '\u04b6\u043e\u0439\u04b3\u043e\u0438 \u0445\u043e\u043b\u04e3:',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0B1B4D),
+                  ),
                 ),
               ],
             ),
-            child: Row(
+            const SizedBox(height: 18),
+            Row(
               children: [
-                const Icon(
-                  Icons.calendar_month,
-                  size: 28,
-                  color: Color(0xFF1D4ED8),
+                _buildSeatButton(
+                  icon: Icons.remove,
+                  onTap: _seats > 1 ? () => setState(() => _seats--) : null,
                 ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: _departureTime == null ? 17 : 15,
-                      fontWeight: FontWeight.w500,
-                      color: _departureTime == null
-                          ? const Color(0xFF6B7BA8)
-                          : const Color(0xFF0B1B4D),
+                const SizedBox(width: 28),
+                SizedBox(
+                  width: 48,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: Text(
+                        '$_seats',
+                        key: ValueKey(_seats),
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0B1B4D),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 28,
-                  color: Color(0xFF0B1B4D),
+                const SizedBox(width: 28),
+                _buildSeatButton(
+                  icon: Icons.add,
+                  onTap: _seats < 8 ? () => setState(() => _seats++) : null,
+                  isAdd: true,
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      );
-  Widget _seatsCard() => Container(
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.all(20),
+      ],
+    ),
+  );
+
+  Widget _submitButton() => Material(
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(40),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(40),
+      onTap: _isLoading ? null : _handleCreateOrder,
+      child: Container(
+        height: 56,
         decoration: BoxDecoration(
-          color: const Color(0xFFE6EDFB),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(40),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A5CFF), Color(0xFF0B7BFF)],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0A5CFF).withValues(alpha: 0.10),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF0A5CFF).withValues(alpha: 0.35),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
         child: Stack(
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.groups_rounded,
-                      size: 26,
-                      color: Color(0xFF1D4ED8),
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      '\u0686\u043e\u0439\u04b3\u043e\u0438 \u0445\u043e\u043b\u04e3:',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0B1B4D),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    _buildSeatButton(
-                      icon: Icons.remove,
-                      onTap: _seats > 1
-                          ? () => setState(() => _seats--)
-                          : null,
-                    ),
-                    const SizedBox(width: 28),
-                    SizedBox(
-                      width: 48,
-                      child: Center(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          transitionBuilder: (child, animation) =>
-                              ScaleTransition(
-                                scale: animation,
-                                child: child,
-                              ),
-                          child: Text(
-                            '$_seats',
-                            key: ValueKey(_seats),
-                            style: const TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF0B1B4D),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    _buildSeatButton(
-                      icon: Icons.add,
-                      onTap: _seats < 8
-                          ? () => setState(() => _seats++)
-                          : null,
-                      isAdd: true,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
-  Widget _submitButton() => Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(32),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(32),
-          onTap: _isLoading ? null : _handleCreateOrder,
-          child: Container(
-          height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0A5CFF), Color(0xFF0B7BFF)],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.5),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0A5CFF).withValues(alpha: 0.35),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(32),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.center,
-                          colors: [
-                            Colors.white.withValues(alpha: 0.12),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(40),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.center,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.12),
+                        Colors.transparent,
+                      ],
                     ),
                   ),
                 ),
-                Center(
-                  child: _isLoading
-                      ? const SizedBox(
+              ),
+            ),
+            Center(
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/postannounce.png',
                           width: 28,
                           height: 28,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              'assets/postannounce.png',
-                              width: 28,
-                              height: 28,
-                              fit: BoxFit.contain,
-                            ),
-                            const SizedBox(width: 12),
-                            const Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                          fit: BoxFit.contain,
+                        ),
+                        const SizedBox(width: 12),
+                        const Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                ),
-              ],
+                      ],
+                    ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
   Widget _buildSeatButton({
     required IconData icon,
     required VoidCallback? onTap,
     bool isAdd = false,
   }) => Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isAdd ? null : Colors.white,
-          gradient: isAdd
-              ? const LinearGradient(
-                  colors: [Color(0xFF0A5CFF), Color(0xFF2F8CFF)],
-                )
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: isAdd
-                  ? const Color(0x660A5CFF)
-                  : const Color(0x22173B73),
-              blurRadius: isAdd ? 12 : 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
+    width: 48,
+    height: 48,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: isAdd ? null : Colors.white,
+      gradient: isAdd
+          ? const LinearGradient(colors: [Color(0xFF0A5CFF), Color(0xFF2F8CFF)])
+          : null,
+      boxShadow: [
+        BoxShadow(
+          color: isAdd ? const Color(0x660A5CFF) : const Color(0x22173B73),
+          blurRadius: isAdd ? 12 : 6,
+          offset: const Offset(0, 3),
         ),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Icon(
-              icon,
-              color: onTap == null
-                  ? Colors.grey[300]
-                  : (isAdd ? Colors.white : const Color(0xFF1D4ED8)),
-              size: 26,
-            ),
-          ),
+      ],
+    ),
+    child: Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Icon(
+          icon,
+          color: onTap == null
+              ? Colors.grey[300]
+              : (isAdd ? Colors.white : const Color(0xFF1D4ED8)),
+          size: 26,
         ),
-      );
+      ),
+    ),
+  );
 }
-
 
 class OrderDetailsScreen extends StatelessWidget {
   final String fromLocation;
@@ -3839,6 +3986,9 @@ class Order {
   final String carModel;
   final String carColor;
   final String carPlate;
+  final int? completedAmount;
+  final int? completedSeats;
+  final String? completedAt;
 
   Order({
     required this.id,
@@ -3857,6 +4007,9 @@ class Order {
     this.carModel = '',
     this.carColor = '',
     this.carPlate = '',
+    this.completedAmount,
+    this.completedSeats,
+    this.completedAt,
   });
 
   Order copyWith({int? seats}) => Order(
@@ -3876,6 +4029,9 @@ class Order {
     carModel: carModel,
     carColor: carColor,
     carPlate: carPlate,
+    completedAmount: completedAmount,
+    completedSeats: completedSeats,
+    completedAt: completedAt,
   );
 
   Map<String, dynamic> toJson() => {
@@ -3895,6 +4051,9 @@ class Order {
     'carModel': carModel,
     'carColor': carColor,
     'carPlate': carPlate,
+    'completedAmount': completedAmount,
+    'completedSeats': completedSeats,
+    'completedAt': completedAt,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -3914,6 +4073,9 @@ class Order {
     carModel: json['carModel'] as String? ?? '',
     carColor: json['carColor'] as String? ?? '',
     carPlate: json['carPlate'] as String? ?? '',
+    completedAmount: int.tryParse(json['completedAmount']?.toString() ?? ''),
+    completedSeats: int.tryParse(json['completedSeats']?.toString() ?? ''),
+    completedAt: json['completedAt'] as String?,
   );
 }
 
@@ -3954,7 +4116,7 @@ Future<List<Order>> loadOrders() async {
 /// Deletes a single order by id — from the SERVER (which also broadcasts
 /// `trip_deleted` to every passenger device, so the announcement disappears
 /// from the мусофир app too) AND from local storage.
-Future<void> deleteOrder(String id) async {
+Future<bool> deleteOrder(String id, {bool deleteFromServer = true}) async {
   final prefs = await SharedPreferences.getInstance();
   final orders = await loadOrders();
   Order? order;
@@ -3976,12 +4138,15 @@ Future<void> deleteOrder(String id) async {
     jsonEncode(orders.map((candidate) => candidate.toJson()).toList()),
   );
 
+  if (!deleteFromServer) return true;
+
   // New announcements use the server UUID. Older local records are resolved
   // against the server list by route, driver, and price.
   final serverId = _looksLikeUuid(id) ? id : await _resolveServerTripId(order);
   if (serverId != null && serverId.isNotEmpty) {
-    await ApiService.deleteTrip(serverId);
+    return ApiService.deleteTrip(serverId);
   }
+  return true;
 }
 
 Future<void> _clearPersistedActiveRoute(SharedPreferences prefs) async {
@@ -4049,11 +4214,15 @@ String firstName(String fullName) {
 class DriverHomeScreen extends StatefulWidget {
   final String driverName;
   final String driverPhone;
+  final List<Order> initialOrders;
+  final String? initialActiveTripId;
 
   const DriverHomeScreen({
     super.key,
     required this.driverName,
     required this.driverPhone,
+    this.initialOrders = const [],
+    this.initialActiveTripId,
   });
 
   @override
@@ -4063,6 +4232,8 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen>
     with WidgetsBindingObserver {
   static const _tripEndCountdownDuration = 5;
+  static const _completedTripRemovalDelay = Duration(seconds: 5);
+  static const _completedTripRemovalKeyPrefix = 'completed_trip_removal_';
   final ImagePicker _imagePicker = ImagePicker();
   Uint8List? _profileImage;
   int _currentIndex = 0;
@@ -4071,18 +4242,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   );
   bool _routeMapTabMounted = false;
   bool _isOnline = true;
-  bool _verificationChecked = false;
-  List<Order> _orders = [];
+  late List<Order> _orders;
   String? _activeTripId;
   final Set<String> _dismissingTripIds = <String>{};
+  final Set<String> _completedTripIds = <String>{};
   final Map<String, GlobalKey> _orderCardKeys = <String, GlobalKey>{};
   final List<Map<String, dynamic>> _passengerMessages = [];
+  final Set<String> _clearedDriverBookingIds = <String>{};
+  int _driverBookingLoadGeneration = 0;
+  bool _isClearingDriverMessages = false;
   StreamSubscription<Map<String, dynamic>>? _passengerBookedSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
   StreamSubscription<Map<String, dynamic>>? _reviewCreatedSubscription;
   double _driverRating = 0;
   Timer? _bookingRefreshTimer;
   Timer? _tripEndCountdownTimer;
+  Timer? _completedTripRemovalTimer;
   int? _tripEndCountdown;
   bool _isEndingTripFromHome = false;
   late Future<List<String?>> _carPhotoPathsFuture;
@@ -4091,7 +4266,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _checkDriverVerification();
+    _orders = widget.initialOrders;
+    _activeTripId = widget.initialActiveTripId;
+    _carPhotoPathsFuture = Future<List<String?>>.value(const []);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
+        setState(() => _carPhotoPathsFuture = _loadCarPhotoPaths());
+        _loadOrders();
+        _resumePendingCompletedTripRemoval();
+        _loadActiveTripId();
+        _connectDriverMessages();
+        _loadDriverAvatar();
+        setState(() => _routeMapTabMounted = true);
+      });
+    });
   }
 
   Future<void> _loadDriverAvatar() async {
@@ -4109,28 +4298,40 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     final carInfo = await loadDriverCarInfo();
     if (kDebugMode) {
       // TEMP DEBUG
-      debugPrint('[DriverProfile] photo keys=driver_car_photo_1, '
-          'driver_car_photo_2, driver_car_photo_3; paths=${carInfo.photoPaths}');
+      debugPrint(
+        '[DriverProfile] photo keys=driver_car_photo_1, '
+        'driver_car_photo_2, driver_car_photo_3; paths=${carInfo.photoPaths}',
+      );
     }
     return carInfo.photoPaths;
   }
 
   Color _profileCarColor(String name) {
     switch (name) {
-      case 'Сафед': return const Color(0xFFF5F5F5);
-      case 'Сиёҳ': return const Color(0xFF141414);
-      case 'Нуқрагӣ': return const Color(0xFFC0C4C8);
-      case 'Металлик': return const Color(0xFF5A5F66);
-      case 'Кабуд': return const Color(0xFF1E5AC8);
-      case 'Зард': return const Color(0xFFF5C814);
-      case 'Сабз': return const Color(0xFF1E9646);
-      case 'Сурх': return const Color(0xFFC81E1E);
-      default: return Colors.grey;
+      case 'Сафед':
+        return const Color(0xFFF5F5F5);
+      case 'Сиёҳ':
+        return const Color(0xFF141414);
+      case 'Нуқрагӣ':
+        return const Color(0xFFC0C4C8);
+      case 'Металлик':
+        return const Color(0xFF5A5F66);
+      case 'Кабуд':
+        return const Color(0xFF1E5AC8);
+      case 'Зард':
+        return const Color(0xFFF5C814);
+      case 'Сабз':
+        return const Color(0xFF1E9646);
+      case 'Сурх':
+        return const Color(0xFFC81E1E);
+      default:
+        return Colors.grey;
     }
   }
 
-  Widget _buildCarPhotosCard({VoidCallback? refreshPage}) =>
-      FutureBuilder<List<String?>>(
+  Widget _buildCarPhotosCard({
+    VoidCallback? refreshPage,
+  }) => FutureBuilder<List<String?>>(
     future: _carPhotoPathsFuture,
     builder: (context, snapshot) {
       final paths = snapshot.data ?? List<String?>.filled(3, null);
@@ -4150,130 +4351,170 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             ),
           ],
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Мошини ман', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF1D2735))),
-          const SizedBox(height: 4),
-          Text('Аксҳои мошин', style: TextStyle(fontSize: 13, color: Colors.grey[600])),
-          const SizedBox(height: 14),
-          Row(children: List<Widget>.generate(3, (index) {
-            final path = paths[index];
-            final exists = path != null && File(path).existsSync();
-            return Expanded(child: Padding(padding: EdgeInsets.only(right: index < 2 ? 8 : 0), child: Column(children: [
-              GestureDetector(
-                onTap: exists
-                    ? () => showDialog<void>(
-                          context: context,
-                          builder: (dialogContext) => Dialog(
-                            backgroundColor: Colors.black,
-                            insetPadding: EdgeInsets.zero,
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: InteractiveViewer(
-                                    child: Image.file(
-                                      File(path!),
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.broken_image,
-                                        color: Colors.white,
-                                      ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Мошини ман',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1D2735),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Аксҳои мошин',
+              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: List<Widget>.generate(3, (index) {
+                final path = paths[index];
+                final exists = path != null && File(path).existsSync();
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: index < 2 ? 8 : 0),
+                    child: Column(
+                      children: [
+                        GestureDetector(
+                          onTap: exists
+                              ? () => showDialog<void>(
+                                  context: context,
+                                  builder: (dialogContext) => Dialog(
+                                    backgroundColor: Colors.black,
+                                    insetPadding: EdgeInsets.zero,
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: InteractiveViewer(
+                                            child: Image.file(
+                                              File(path!),
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, _, _) =>
+                                                  const Icon(
+                                                    Icons.broken_image,
+                                                    color: Colors.white,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 24,
+                                          right: 12,
+                                          child: IconButton(
+                                            onPressed: () =>
+                                                Navigator.pop(dialogContext),
+                                            icon: const Icon(
+                                              Icons.close,
+                                              color: Colors.white,
+                                              size: 30,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                                Positioned(
-                                  top: 24,
-                                  right: 12,
-                                  child: IconButton(
-                                    onPressed: () =>
-                                        Navigator.pop(dialogContext),
-                                    icon: const Icon(
-                                      Icons.close,
-                                      color: Colors.white,
-                                      size: 30,
-                                    ),
-                                  ),
+                                )
+                              : null,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(
+                                color: const Color(0xFFE8EDF5),
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x0C173B73),
+                                  blurRadius: 10,
+                                  offset: Offset(0, 3),
                                 ),
                               ],
                             ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                height: 84,
+                                width: double.infinity,
+                                child: exists
+                                    ? Image.file(
+                                        File(path!),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            _carPhotoPlaceholder(),
+                                      )
+                                    : _carPhotoPlaceholder(),
+                              ),
+                            ),
                           ),
-                        )
-                    : null,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: const Color(0xFFE8EDF5)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x0C173B73),
-                        blurRadius: 10,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      height: 84,
-                      width: double.infinity,
-                      child: exists
-                          ? Image.file(
-                              File(path!),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _carPhotoPlaceholder(),
-                            )
-                          : _carPhotoPlaceholder(),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          labels[index],
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF65738B),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                labels[index],
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF65738B),
-                ),
-              ),
-            ])));
-          })),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                await AppRoute.push<void>(
-                  context,
-                  DriverPhotoCollectionScreen(
-                    driverName: widget.driverName,
-                    driverPhone: widget.driverPhone,
-                    returnAfterSave: true,
-                  ),
                 );
-                if (!mounted) return;
-                setState(() => _carPhotoPathsFuture = _loadCarPhotoPaths());
-                refreshPage?.call();
-              },
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Аксҳоро иваз кардан'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0066FF),
-                side: const BorderSide(color: Color(0xFFD5E2F5)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+              }),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  await AppRoute.push<void>(
+                    context,
+                    DriverPhotoCollectionScreen(
+                      driverName: widget.driverName,
+                      driverPhone: widget.driverPhone,
+                      returnAfterSave: true,
+                    ),
+                  );
+                  if (!mounted) return;
+                  setState(() => _carPhotoPathsFuture = _loadCarPhotoPaths());
+                  refreshPage?.call();
+                },
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Аксҳоро иваз кардан'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0066FF),
+                  side: const BorderSide(color: Color(0xFFD5E2F5)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
-          ),
-        ]),
+          ],
+        ),
       );
     },
   );
 
-  Widget _carPhotoPlaceholder() => Container(color: const Color(0xFFF0F4F8), alignment: Alignment.center, child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.image_outlined, color: Color(0xFF91A4C3)), Text('Ҳанӯз илова нашудааст', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.black54))]));
+  Widget _carPhotoPlaceholder() => Container(
+    color: const Color(0xFFF0F4F8),
+    alignment: Alignment.center,
+    child: const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.image_outlined, color: Color(0xFF91A4C3)),
+        Text(
+          'Ҳанӯз илова нашудааст',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 9, color: Colors.black54),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _loadActiveTripId() async {
     final prefs = await SharedPreferences.getInstance();
@@ -4335,7 +4576,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       _tripEndCountdownTimer = null;
       setState(() {
         _tripEndCountdown = null;
-        _isEndingTripFromHome = true;
       });
       unawaited(_finishTripOnBackend(tripId, completedOrder));
     });
@@ -4352,12 +4592,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     try {
       final prefs = await SharedPreferences.getInstance();
       await _clearPersistedActiveRoute(prefs);
-      final orders = await loadOrders();
-      orders.removeWhere((order) => order.id == tripId);
-      await prefs.setString(
-        'saved_orders',
-        jsonEncode(orders.map((order) => order.toJson()).toList()),
-      );
     } catch (error, stackTrace) {
       debugPrint(
         '[DriverHome] Could not clear local trip state: $error\n$stackTrace',
@@ -4365,16 +4599,92 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     }
   }
 
+  Future<void> _resumePendingCompletedTripRemoval() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final pendingKeys = prefs
+        .getKeys()
+        .where((key) => key.startsWith(_completedTripRemovalKeyPrefix))
+        .toList();
+    if (pendingKeys.isEmpty) return;
+    final key = pendingKeys.first;
+    final tripId = key.substring(_completedTripRemovalKeyPrefix.length);
+    final dueAt = prefs.getInt(key) ?? DateTime.now().millisecondsSinceEpoch;
+    final remaining = dueAt - DateTime.now().millisecondsSinceEpoch;
+    _scheduleCompletedTripRemoval(
+      tripId,
+      Duration(milliseconds: remaining > 0 ? remaining : 0),
+    );
+  }
+
+  void _scheduleCompletedTripRemoval(String tripId, Duration delay) {
+    _completedTripRemovalTimer?.cancel();
+    _completedTripRemovalTimer = Timer(delay, () {
+      unawaited(_removeCompletedTripAnnouncement(tripId));
+    });
+  }
+
+  Future<void> _removeCompletedTripAnnouncement(String tripId) async {
+    if (!mounted) return;
+    _completedTripRemovalTimer = null;
+    _completedTripIds.add(tripId);
+
+    final prefs = await SharedPreferences.getInstance();
+    var deleted = false;
+    try {
+      deleted = await _deleteOrderImmediately(tripId, deleteFromServer: false);
+    } catch (error) {
+      debugPrint(
+        '[DriverHome] Could not delete completed trip $tripId: $error',
+      );
+    }
+    if (!mounted) return;
+    if (!deleted) {
+      debugPrint(
+        '[DriverHome] Completed trip $tripId local removal failed; retrying',
+      );
+      await prefs.setInt(
+        '$_completedTripRemovalKeyPrefix$tripId',
+        DateTime.now().add(_completedTripRemovalDelay).millisecondsSinceEpoch,
+      );
+      if (mounted) {
+        _scheduleCompletedTripRemoval(tripId, _completedTripRemovalDelay);
+      }
+      return;
+    }
+    await prefs.remove('$_completedTripRemovalKeyPrefix$tripId');
+    await _resumePendingCompletedTripRemoval();
+  }
+
   Future<void> _finishTripOnBackend(
     String tripId,
     Order? completedOrder,
   ) async {
+    if (_isEndingTripFromHome) return;
+    _tripEndCountdownTimer?.cancel();
+    _tripEndCountdownTimer = null;
+    if (mounted) {
+      setState(() {
+        _tripEndCountdown = null;
+        _isEndingTripFromHome = true;
+      });
+    }
     String? requestError;
     var confirmed = false;
+    var completedTripId = tripId;
+    Map<String, dynamic> completion = const {};
     try {
-      var completion = await SocketService.instance.endTrip(tripId: tripId);
-      if (completion['ok'] != true) {
-        completion = await ApiService.completeTrip(tripId: tripId);
+      completion = await ApiService.completeTrip(tripId: tripId);
+      if (completion['status'] == 404 && completedOrder != null) {
+        final serverTripId = await ApiService.findActiveDriverTripId(
+          fromLocation: completedOrder.fromLocation,
+          toLocation: completedOrder.toLocation,
+          departureTime: completedOrder.departureTime,
+        );
+        if (serverTripId != null) {
+          completion = await ApiService.completeTrip(tripId: serverTripId);
+          completedTripId = serverTripId;
+        }
       }
       if (completion['ok'] != true) {
         requestError =
@@ -4393,25 +4703,59 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       if (mounted) {
         setState(() {
           _tripEndCountdown = null;
-          _isEndingTripFromHome = false;
-          if (confirmed && _activeTripId == tripId) {
-            _activeTripId = null;
-            _dismissingTripIds.add(tripId);
-          }
+          _isEndingTripFromHome = confirmed;
         });
       }
     }
 
     if (confirmed) {
-      if (completedOrder != null) {
-        await saveDriverTripHistory(completedOrder.toJson());
-      }
-      await _clearRouteAfterTripEnds(tripId);
-      if (mounted) {
-        setState(() {
-          _orders.removeWhere((order) => order.id == tripId);
-          _dismissingTripIds.remove(tripId);
+      try {
+        final completedSeats = int.tryParse(
+          completion['seats']?.toString() ?? '',
+        );
+        await saveDriverTripHistory({
+          ...(completedOrder?.toJson() ??
+              <String, dynamic>{
+                'id': completedTripId,
+                'fromLocation': completion['from_location']?.toString() ?? '',
+                'toLocation': completion['to_location']?.toString() ?? '',
+                'price': completion['price_per_seat']?.toString() ?? '',
+                'duration': '',
+                'durationMinutes': 0,
+                'seats': completedSeats ?? 0,
+                'notes': '',
+                'createdAt': completion['completed_at']?.toString() ?? '',
+                'departureTime': '',
+              }),
+          'id': completedTripId,
+          'completedAmount': int.tryParse(
+            completion['amount']?.toString() ?? '',
+          ),
+          'completedSeats': completedSeats,
+          'completedAt': completion['completed_at']?.toString(),
         });
+        final prefs = await SharedPreferences.getInstance();
+        final dueAt = DateTime.now()
+            .add(_completedTripRemovalDelay)
+            .millisecondsSinceEpoch;
+        await prefs.setInt('$_completedTripRemovalKeyPrefix$tripId', dueAt);
+        await _clearRouteAfterTripEnds(tripId);
+        if (mounted) {
+          setState(() {
+            if (_activeTripId == tripId) _activeTripId = null;
+            _isEndingTripFromHome = false;
+          });
+          await _removeCompletedTripAnnouncement(tripId);
+        }
+      } catch (error, stackTrace) {
+        requestError =
+            'Trip completed on the server, but local history could not be saved. Please retry.';
+        debugPrint(
+          '[DriverHome] Could not persist completed trip $completedTripId: $error\n$stackTrace',
+        );
+        if (mounted) {
+          setState(() => _isEndingTripFromHome = false);
+        }
       }
     }
 
@@ -4458,15 +4802,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Future<void> _refreshDriverBookings() async {
+    final loadGeneration = _driverBookingLoadGeneration;
     final bookings = await ApiService.fetchDriverBookings(widget.driverPhone);
+    if (!mounted || loadGeneration != _driverBookingLoadGeneration) return;
     _mergeDriverBookings(bookings);
   }
 
   void _mergeDriverBookings(List<Map<String, dynamic>> bookings) {
-    if (!mounted || bookings.isEmpty) return;
+    if (!mounted || _isClearingDriverMessages || bookings.isEmpty) return;
     setState(() {
       for (final message in bookings.reversed) {
         final messageId = message['id']?.toString();
+        if (messageId != null && _clearedDriverBookingIds.contains(messageId)) {
+          continue;
+        }
         if (messageId == null ||
             !_passengerMessages.any(
               (existing) => existing['id']?.toString() == messageId,
@@ -4492,14 +4841,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   Future<void> _loadOrders() async {
     final orders = await loadOrders();
     if (!mounted) return;
-    setState(() => _orders = orders.reversed.toList());
+    setState(
+      () => _orders = orders
+          .where((order) => !_completedTripIds.contains(order.id))
+          .toList()
+          .reversed
+          .toList(),
+    );
   }
 
-  void _deleteOrderImmediately(String orderId) {
+  Future<bool> _deleteOrderImmediately(
+    String orderId, {
+    bool deleteFromServer = true,
+  }) async {
     if (_activeTripId == orderId && _tripEndCountdown != null) {
       _cancelEndTripCountdown();
-    }
-    if (_activeTripId == orderId) {
     }
     setState(() {
       _orders.removeWhere((order) => order.id == orderId);
@@ -4509,7 +4865,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         _currentIndex = 0;
       }
     });
-    unawaited(deleteOrder(orderId));
+    return deleteOrder(orderId, deleteFromServer: deleteFromServer);
   }
 
   @override
@@ -4520,6 +4876,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     _reviewCreatedSubscription?.cancel();
     _bookingRefreshTimer?.cancel();
     _tripEndCountdownTimer?.cancel();
+    _completedTripRemovalTimer?.cancel();
     SocketService.instance.disconnect();
     super.dispose();
   }
@@ -4551,6 +4908,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         final savedAvatar = await _persistAvatarFile(File(image.path));
         await prefs.setString('user_avatar_path', savedAvatar.path);
         await prefs.setString('user_avatar_base64', base64Encode(bytes));
+        final userId = FirebaseAuth.instance.currentUser?.uid;
+        if (userId != null) {
+          await prefs.setString('user_avatar_owner_uid', userId);
+        }
         setState(() {
           _profileImage = bytes;
         });
@@ -4562,11 +4923,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   Future<void> _resetProfileAndRestart() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    for (final key in prefs.getKeys().toList()) {
+      final normalized = key.toLowerCase();
+      if (normalized.contains('onboarding') ||
+          normalized.startsWith('has_seen_') ||
+          normalized == 'app_language' ||
+          normalized == 'language') {
+        await prefs.remove(key);
+      }
+    }
 
     if (!mounted) return;
 
-    AppRoute.replaceAll<void>(context, const RegistrationScreen());
+    _startupNavigationCommitted = false;
+    AppRoute.replaceAll<void>(context, const SplashScreen());
   }
 
   void _openSettingsScreen() {
@@ -4575,37 +4945,35 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!_verificationChecked) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
     debugPrint(
       'DriverHomeScreen build: tab=$_currentIndex, '
       'animationsDisabled=${MediaQuery.of(context).disableAnimations}',
     );
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F8FF),
       extendBody: true,
       body: Stack(
         fit: StackFit.expand,
         children: [
+          const Positioned.fill(
+            child: ColoredBox(color: LightGlassColors.bgLight1),
+          ),
           Positioned.fill(
             child: Image.asset('assets/background.png', fit: BoxFit.cover),
           ),
           Positioned.fill(
             child: AnimatedTabBody(
-                    index: _currentIndex,
-                    duration: const Duration(milliseconds: 200),
-                    children: [
-                      _buildHomeTab(),
-                      _routeMapTabMounted
-                          ? _buildRouteTab()
-                          : const ColoredBox(color: Color(0xFFE8ECF1)),
-                      _buildMessagesTab(),
-                      _buildProfileTab(),
-                    ],
-                  ),
+              index: _currentIndex,
+              duration: const Duration(milliseconds: 200),
+              children: [
+                _buildHomeTab(),
+                _routeMapTabMounted
+                    ? _buildRouteTab()
+                    : const ColoredBox(color: Color(0xFFE8ECF1)),
+                _buildMessagesTab(),
+                _buildProfileTab(),
+              ],
+            ),
           ),
           Positioned(
             left: 0,
@@ -4656,18 +5024,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 borderRadius: BorderRadius.circular(30),
-              onTap: () async {
-                final wasCreated = await AppRoute.pushModal<bool>(
-                  context,
-                  CreateOrderScreen(
-                    driverName: widget.driverName,
-                    driverPhone: widget.driverPhone,
-                  ),
-                );
-                if (wasCreated == true && mounted) {
-                  _loadOrders();
-                }
-              },
+                onTap: () async {
+                  final wasCreated = await AppRoute.pushModal<bool>(
+                    context,
+                    CreateOrderScreen(
+                      driverName: widget.driverName,
+                      driverPhone: widget.driverPhone,
+                    ),
+                  );
+                  if (wasCreated == true && mounted) {
+                    _loadOrders();
+                  }
+                },
                 child: SizedBox(
                   width: double.infinity,
                   height: 102,
@@ -4743,7 +5111,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           ),
                           child: const Icon(
                             Icons.chevron_right_rounded,
-                  size: 28,
+                            size: 28,
                             color: Colors.white,
                           ),
                         ),
@@ -4806,8 +5174,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       children: [
                         Image.asset(
                           'assets/notannounceyet.png',
-                          width: 150,
-                          height: 150,
+                          width: 105,
+                          height: 105,
                           fit: BoxFit.contain,
                         ),
                         const SizedBox(height: 16),
@@ -4839,8 +5207,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   Widget _buildOrderCard(Order order) {
     final isDismissing = _dismissingTripIds.contains(order.id);
     final isEndTripPending =
-        _activeTripId == order.id && _tripEndCountdown != null;
+        _activeTripId == order.id &&
+        (_tripEndCountdown != null || _isEndingTripFromHome);
     final isCardInteractionDisabled = isDismissing || isEndTripPending;
+    final departureDate = DateTime.tryParse(order.departureTime)?.toLocal();
     return AnimatedSize(
       key: _orderCardKeys.putIfAbsent(order.id, () => GlobalKey()),
       duration: const Duration(milliseconds: 360),
@@ -4934,12 +5304,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ),
                     child: Column(
                       children: [
-                        const SomoniLetter(
-                          size: 18,
-                          color: Color(0xFF0066FF),
-                        ),
                         Text(
-                          '${order.price} сом',
+                          '${order.price} \u0441\u043e\u043c',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -4962,13 +5328,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _buildOrderInfoChip(
-                          icon: AppIcons.access_time_rounded,
-                          label: order.duration.isNotEmpty
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
-                              : '—',
-                          color: Colors.blue,
-                        ),
+                        if (departureDate != null)
+                          _buildOrderInfoChip(
+                            icon: AppIcons.access_time_rounded,
+                            label:
+                                '${departureDate.hour.toString().padLeft(2, '0')}:${departureDate.minute.toString().padLeft(2, '0')} '
+                                '${departureDate.day.toString().padLeft(2, '0')}.${departureDate.month.toString().padLeft(2, '0')}.${departureDate.year}',
+                            color: Colors.blue,
+                          ),
                         _buildOrderInfoChip(
                           icon: AppIcons.airline_seat_recline_normal_rounded,
                           label: '${order.seats} ҷой',
@@ -5011,7 +5378,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   child: isDismissing
                       ? const SizedBox.shrink(key: ValueKey('dismissing'))
                       : isEndTripPending
-                      ? _buildOrderEndCountdown(_tripEndCountdown!)
+                      ? _tripEndCountdown != null
+                            ? _buildOrderEndCountdown(_tripEndCountdown!)
+                            : _buildOrderEndPending()
                       : SizedBox(
                           key: ValueKey('trip-action-${order.id}'),
                           width: double.infinity,
@@ -5019,7 +5388,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           child: ElevatedButton.icon(
                             onPressed: () {
                               if (_activeTripId == order.id) {
-                                _startEndTripCountdown();
+                                unawaited(
+                                  _finishTripOnBackend(order.id, order),
+                                );
                               } else {
                                 _startTrip(order);
                               }
@@ -5032,8 +5403,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                             ),
                             label: Text(
                               _activeTripId == order.id
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
-                                  : 'Оғози сафар',
+                                  ? '\u0410\u043d\u04b7\u043e\u043c\u0438 \u0441\u0430\u0444\u0430\u0440'
+                                  : '\u041e\u0493\u043e\u0437\u0438 \u0441\u0430\u0444\u0430\u0440',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -5075,6 +5446,30 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
+  Widget _buildOrderEndPending() {
+    return const SizedBox(
+      key: ValueKey('end-trip-pending'),
+      width: double.infinity,
+      height: 44,
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text(
+              '\u0421\u0430\u0444\u0430\u0440 \u0430\u043d\u04b7\u043e\u043c \u0434\u043e\u0434\u0430 \u043c\u0435\u0448\u0430\u0432\u0430\u0434...',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _startTrip(Order order) async {
     final fromCity = order.fromLocation;
     final toCity = order.toLocation;
@@ -5105,6 +5500,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     await prefs.setBool('trip_started', true);
     await prefs.setInt('active_route_duration_minutes', durationMinutes);
     await prefs.setDouble('active_route_distance_km', distanceKm);
+    final fromPoint = locationCoordinatesFor(fromCity);
+    final toPoint = locationCoordinatesFor(toCity);
+    if (fromPoint != null && toPoint != null) {
+      unawaited(MapTileCache.prefetchRoute([fromPoint, toPoint]));
+    }
     // Start the camera introduction from the newly selected trip.
     await prefs.setBool('route_fit_pending', true);
     if (!mounted) return;
@@ -5159,7 +5559,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     if (_passengerMessages.isNotEmpty) {
       return Column(
         children: [
-          _buildMessageHeader(title: 'Паёмҳо', onClear: _clearDriverMessages),
+          _buildMessageHeader(
+            title: '\u041f\u0430\u0451\u043c\u04b3\u043e',
+            onClear: _clearDriverMessages,
+          ),
           Expanded(
             child: ListView.separated(
               padding: EdgeInsets.fromLTRB(
@@ -5174,7 +5577,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 final message = _passengerMessages[index];
                 final name = message['passenger_name']?.toString().trim();
                 final passengerName = name == null || name.isEmpty
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : name;
                 final requestedSeats =
                     int.tryParse(
@@ -5188,9 +5591,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final statusText = status == 'approved'
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : status == 'rejected'
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                     : 'Интизорӣ';
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -5232,15 +5635,27 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       children: [
                         CircleAvatar(
                           backgroundColor: statusColor.withValues(alpha: 0.1),
-                          child: (message['passenger_avatar_url']?.toString() ?? '').isEmpty
-                              ? Icon(AppIcons.person_rounded, color: statusColor)
+                          child:
+                              (message['passenger_avatar_url']?.toString() ??
+                                      '')
+                                  .isEmpty
+                              ? Icon(
+                                  AppIcons.person_rounded,
+                                  color: statusColor,
+                                )
                               : ClipOval(
                                   child: Image.network(
-                                    ApiService.resolvePhotoUrl(message['passenger_avatar_url'].toString()),
+                                    ApiService.resolvePhotoUrl(
+                                      message['passenger_avatar_url']
+                                          .toString(),
+                                    ),
                                     width: 40,
                                     height: 40,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Icon(AppIcons.person_rounded, color: statusColor),
+                                    errorBuilder: (_, _, _) => Icon(
+                                      AppIcons.person_rounded,
+                                      color: statusColor,
+                                    ),
                                   ),
                                 ),
                         ),
@@ -5318,9 +5733,31 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
       child: Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.primaryBlue.withValues(alpha: 0.06),
+                  AppColors.primaryBlue.withValues(alpha: 0.14),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
           const Spacer(),
           IconButton(
@@ -5337,11 +5774,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Future<void> _clearDriverMessages() async {
-    final deleted = await ApiService.deleteAllBookings(
+    _driverBookingLoadGeneration++;
+    _isClearingDriverMessages = true;
+    _clearedDriverBookingIds.addAll(
+      _passengerMessages
+          .map((message) => message['id']?.toString())
+          .whereType<String>(),
+    );
+    setState(() => _passengerMessages.clear());
+    await ApiService.deleteAllBookings(
       driverId: widget.driverPhone,
     );
-    if (!mounted || !deleted) return;
-    setState(() => _passengerMessages.clear());
+    if (!mounted) return;
+    _isClearingDriverMessages = false;
   }
 
   String _cleanDebugText(String value) {
@@ -5383,11 +5828,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     final plateNumber = carInfo.plate.isEmpty ? '—' : carInfo.plate;
     if (kDebugMode) {
       // TEMP DEBUG
-      debugPrint('[DriverProfile] car keys=driver_car_color, '
-          'driver_car_brand, driver_car_model, driver_plate_number; '
-          'color=${carInfo.color}; photo keys=driver_car_photo_1, '
-          'driver_car_photo_2, driver_car_photo_3; '
-          'paths=${carInfo.photoPaths}');
+      debugPrint(
+        '[DriverProfile] car keys=driver_car_color, '
+        'driver_car_brand, driver_car_model, driver_plate_number; '
+        'color=${carInfo.color}; photo keys=driver_car_photo_1, '
+        'driver_car_photo_2, driver_car_photo_3; '
+        'paths=${carInfo.photoPaths}',
+      );
     }
 
     firstName = _cleanDebugText(firstName);
@@ -5701,213 +6148,211 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               'plate_number': '—',
             };
         return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              18,
-              20,
-              76 + 14 + MediaQuery.of(context).padding.bottom + 12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF0052CC),
-                        Color(0xFF0066FF),
-                        Color(0xFF4D94FF),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x331565C0),
-                        blurRadius: 20,
-                        offset: Offset(0, 9),
-                      ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            76 + 14 + MediaQuery.of(context).padding.bottom + 12,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF0052CC),
+                      Color(0xFF0066FF),
+                      Color(0xFF4D94FF),
                     ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: -48,
-                        right: -36,
-                        child: Container(
-                          width: 150,
-                          height: 150,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x331565C0),
+                      blurRadius: 20,
+                      offset: Offset(0, 9),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: -48,
+                      right: -36,
+                      child: Container(
+                        width: 150,
+                        height: 150,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.08),
                         ),
                       ),
-                      Positioned(
-                        bottom: -60,
-                        right: 56,
-                        child: Container(
-                          width: 130,
-                          height: 130,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
+                    ),
+                    Positioned(
+                      bottom: -60,
+                      right: 56,
+                      child: Container(
+                        width: 130,
+                        height: 130,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.06),
                         ),
                       ),
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: _pickProfileImage,
-                            child: Stack(
-                              children: [
-                                Container(
-                                  width: 72,
-                                  height: 72,
+                    ),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _pickProfileImage,
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: _isOnline
+                                        ? const Color(0xFF22C55E)
+                                        : Colors.grey,
+                                    width: 3,
+                                  ),
+                                  image: _profileImage == null
+                                      ? null
+                                      : DecorationImage(
+                                          image: MemoryImage(_profileImage!),
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
+                                child: _profileImage == null
+                                    ? const Icon(
+                                        AppIcons.person_rounded,
+                                        size: 36,
+                                        color: const Color(0xFF0066FF),
+                                      )
+                                    : null,
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: _isOnline
-                                          ? const Color(0xFF22C55E)
-                                          : Colors.grey,
-                                      width: 3,
+                                      color: const Color(0xFF0066FF),
+                                      width: 2,
                                     ),
-                                    image: _profileImage == null
-                                        ? null
-                                        : DecorationImage(
-                                            image: MemoryImage(_profileImage!),
-                                            fit: BoxFit.cover,
-                                          ),
                                   ),
-                                  child: _profileImage == null
-                                      ? const Icon(
-                                          AppIcons.person_rounded,
-                                          size: 36,
-                                          color: const Color(0xFF0066FF),
-                                        )
-                                      : null,
+                                  child: const Icon(
+                                    AppIcons.photo_camera_rounded,
+                                    size: 16,
+                                    color: const Color(0xFF0066FF),
+                                  ),
                                 ),
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 42),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  data['full_name'] ?? 'Ронанда',
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Text(
+                                    'Ронанда',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                       color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFF0066FF),
-                                        width: 2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      AppIcons.phone_rounded,
+                                      size: 14,
+                                      color: Colors.white70,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        data['phone'] ?? '—',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.white70,
+                                        ),
                                       ),
                                     ),
-                                    child: const Icon(
-                                      AppIcons.photo_camera_rounded,
-                                      size: 16,
-                                      color: const Color(0xFF0066FF),
-                                    ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 42),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    data['full_name'] ?? 'Ронанда',
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.16,
-                                      ),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: const Text(
-                                      'Ронанда',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        AppIcons.phone_rounded,
-                                        size: 14,
-                                        color: Colors.white70,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          data['phone'] ?? '—',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: Colors.white70,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Material(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            onPressed: _showDriverInfoEditor,
-                            tooltip: 'Таҳрири маълумоти ронанда',
-                            icon: const Icon(
-                              AppIcons.edit_rounded,
-                              size: 23,
-                              color: Colors.white,
-                            ),
+                        ),
+                      ],
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Material(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          onPressed: _showDriverInfoEditor,
+                          tooltip: 'Таҳрири маълумоти ронанда',
+                          icon: const Icon(
+                            AppIcons.edit_rounded,
+                            size: 23,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                      Positioned(
-                        right: 2,
-                        bottom: 0,
-                        child: _ProfileRatingBadge(rating: _driverRating),
-                      ),
-                    ],
-                  ),
+                    ),
+                    Positioned(
+                      right: 2,
+                      bottom: 0,
+                      child: _ProfileRatingBadge(rating: _driverRating),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                _buildProfileActions(data),
-              ],
-            ),
+              ),
+              const SizedBox(height: 20),
+              _buildProfileActions(data),
+            ],
+          ),
         );
       },
     );
@@ -5930,7 +6375,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       child: Column(
         children: [
           _buildProfileActionTile(
-            icon: Icons.directions_car_rounded,
+            icon: AppIcons.directions_car_rounded,
             label: 'Маълумоти мошин',
             onTap: () => AppRoute.push<void>(
               context,
@@ -5974,24 +6419,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   void _openDriverEarnings() {
     AppRoute.push<void>(context, const DriverEarningsScreen());
-  }
-
-  Future<void> _checkDriverVerification() async {
-    final verification = await ApiService.fetchDriverVerification();
-    if (!mounted) return;
-    if (verification?.status == DriverVerificationStatus.approved) {
-      setState(() => _verificationChecked = true);
-      _loadOrders();
-      _loadActiveTripId();
-      _connectDriverMessages();
-      _carPhotoPathsFuture = _loadCarPhotoPaths();
-      _loadDriverAvatar();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _routeMapTabMounted = true);
-      });
-      return;
-    }
-    await _showDriverVerificationGate();
   }
 
   Widget _buildProfileActionDivider() {
@@ -6127,10 +6554,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       items: const [
         AppNavItem(icon: LucideIcons.house, label: 'Асосӣ'),
         AppNavItem(icon: LucideIcons.route, label: 'Масир'),
-        AppNavItem(
-          icon: LucideIcons.messageCircle,
-          label: 'Паёмҳо',
-        ),
+        AppNavItem(icon: LucideIcons.messageCircle, label: 'Паёмҳо'),
         AppNavItem(icon: LucideIcons.userRound, label: 'Профил'),
       ],
     );
@@ -6188,6 +6612,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
         int.tryParse(widget.booking['requested_seats']?.toString() ?? '') ?? 1;
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FF),
       appBar: AppBar(title: const Text('Дархости брон')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -6202,7 +6627,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 16),
             Text(
               passengerName == null || passengerName.isEmpty
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                  ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                   : passengerName,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
@@ -6222,7 +6647,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 12),
             Text(
               pending == 'pending'
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                  ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                   : 'Ин дархост аллакай ҷавоб гирифтааст.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey[700]),
@@ -6323,17 +6748,22 @@ class _RouteMapTabState extends State<_RouteMapTab>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadActiveRoute();
-    _checkTripStarted();
-    // Live GPS only — the car icon never moves by itself.
-    unawaited(_startLocationTracking(requestPermission: true));
-    // Watch for the "start trip" flag and introduce the route on the map.
-    _focusCheckTimer = Timer.periodic(const Duration(milliseconds: 400), (_) {
-      if (!mounted) {
-        _focusCheckTimer?.cancel();
-        return;
-      }
-      unawaited(_syncActiveRouteAndFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
+        _loadActiveRoute();
+        _checkTripStarted();
+        unawaited(_startLocationTracking(requestPermission: true));
+        _focusCheckTimer = Timer.periodic(const Duration(milliseconds: 400), (
+          _,
+        ) {
+          if (!mounted) {
+            _focusCheckTimer?.cancel();
+            return;
+          }
+          unawaited(_syncActiveRouteAndFocus());
+        });
+      });
     });
   }
 
@@ -6379,6 +6809,11 @@ class _RouteMapTabState extends State<_RouteMapTab>
       await _fetchRoute(from, to, requestId);
     }
   }
+
+  String _compactRouteDuration(String duration) => duration
+      .replaceAll(' соат ', ' с ')
+      .replaceAll(' соат', ' с')
+      .replaceAll(' дақиқа', 'д');
 
   Future<void> _syncActiveRouteAndFocus() async {
     final prefs = await SharedPreferences.getInstance();
@@ -6491,9 +6926,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
       }
 
       // Extract distance (meters) and duration (seconds) from OSRM
-      final straightLineMeters = const Distance().as(
-        LengthUnit.Kilometer, from, to,
-      ) * 1000;
+      final straightLineMeters =
+          const Distance().as(LengthUnit.Kilometer, from, to) * 1000;
       final metrics = RouteMetrics.fromOsrm(
         data,
         straightLineMeters: straightLineMeters,
@@ -6512,9 +6946,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
         // The map itself (OSRM) is the single source of truth for the duration
         // and distance that the screen shows.
         _routeDuration = durationText;
-          _routeDistance = distanceText;
+        _routeDistance = distanceText;
         _traveledDistance.value = 0;
       });
+      unawaited(MapTileCache.prefetchRoute(points));
       if (_routeAnimationPending && _routeIntroComplete) {
         _startRouteLineAnimation();
       }
@@ -6530,8 +6965,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
       final distanceKm = metrics.distanceMeters / 1000;
       setState(() {
         _routePoints = [from, to];
-        _routeDistance = 'Тақрибан ${formatRouteDistance(metrics.distanceMeters)}';
-        _routeDuration = 'Тақрибан ${formatRouteDuration(metrics.durationSeconds)}';
+        _routeDistance =
+            'Тақрибан ${formatRouteDistance(metrics.distanceMeters)}';
+        _routeDuration =
+            'Тақрибан ${formatRouteDuration(metrics.durationSeconds)}';
         _traveledDistance.value = 0;
       });
       if (_routeAnimationPending && _routeIntroComplete) {
@@ -6615,21 +7052,20 @@ class _RouteMapTabState extends State<_RouteMapTab>
         );
       }
 
-      _positionSubscription = Geolocator.getPositionStream(
-        locationSettings: settings,
-      ).listen(
-        _onPositionUpdate,
-        onError: (Object error, StackTrace stackTrace) {
-          _isTrackingLocation = false;
-          _positionSubscription?.cancel();
-          _positionSubscription = null;
-          _speedStaleTimer?.cancel();
-          if (kDebugMode) {
-            debugPrint('Route map location stream error: $error');
-          }
-          if (mounted) _speedDisplay.value = const _SpeedDisplay();
-        },
-      );
+      _positionSubscription =
+          Geolocator.getPositionStream(locationSettings: settings).listen(
+            _onPositionUpdate,
+            onError: (Object error, StackTrace stackTrace) {
+              _isTrackingLocation = false;
+              _positionSubscription?.cancel();
+              _positionSubscription = null;
+              _speedStaleTimer?.cancel();
+              if (kDebugMode) {
+                debugPrint('Route map location stream error: $error');
+              }
+              if (mounted) _speedDisplay.value = const _SpeedDisplay();
+            },
+          );
       _isTrackingLocation = true;
       _speedDisplay.value = const _SpeedDisplay(speedKmh: 0);
       _armSpeedTimeout();
@@ -6650,6 +7086,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       _speedDisplay.value = const _SpeedDisplay(speedKmh: 0);
     });
   }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_startLocationTracking());
@@ -6697,6 +7134,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       _carPosition.value = point;
     }
   }
+
   Widget _buildSpeedIndicator() => ValueListenableBuilder<_SpeedDisplay>(
     valueListenable: _speedDisplay,
     builder: (context, display, _) {
@@ -7025,134 +7463,125 @@ class _RouteMapTabState extends State<_RouteMapTab>
               return const ColoredBox(color: Color(0xFFE8ECF1));
             }
             return FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            backgroundColor: const Color(0xFFE8ECF1),
-            initialCenter: _initialLocation,
-            initialZoom: 13,
-            maxZoom: 18,
-            minZoom: 3,
-            onTap: (_, point) => setState(() => _selectedLocation = point),
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.intertaxi.app',
-              tileProvider: CachedTileProvider(
-                store: cacheStore,
-                maxStale: const Duration(days: 30),
+              mapController: _mapController,
+              options: MapOptions(
+                backgroundColor: const Color(0xFFE8ECF1),
+                initialCenter: _initialLocation,
+                initialZoom: 13,
+                maxZoom: 18,
+                minZoom: 3,
+                onTap: (_, point) => setState(() => _selectedLocation = point),
               ),
-              keepBuffer: 4,
-              panBuffer: 2,
-              tileDisplay: const TileDisplay.fadeIn(
-                duration: Duration(milliseconds: 150),
-              ),
-              maxNativeZoom: 19,
-              errorTileCallback: (tile, error, stackTrace) {},
-            ),
-            if (_routePoints.isNotEmpty)
-              AnimatedBuilder(
-                animation: _routeDrawController,
-                builder: (context, _) {
-                  final visiblePoints = _visibleRoutePoints;
-                  if (visiblePoints.length < 2) return const SizedBox.shrink();
-                  return PolylineLayer(
-                    polylines: [
-                      Polyline(
-                        points: visiblePoints,
-                        color: const Color(0xFF0066FF),
-                        strokeWidth: 6,
-                        borderColor: Colors.white,
-                        borderStrokeWidth: 2,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ValueListenableBuilder<LatLng?>(
-              valueListenable: _carPosition,
-              builder: (context, carPosition, _) => MarkerLayer(
-                markers: _routeStart != null && _routeEnd != null
-                  ? [
-                      _routeMarker(_routeStart!, Colors.green, 'А'),
-                      _routeMarker(_routeEnd!, Colors.red, 'Б'),
-                      if (carPosition != null)
-                        Marker(
-                          point: carPosition,
-                          width: 48,
-                          height: 48,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0066FF),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
-                              boxShadow: const [
-                                BoxShadow(color: Colors.black38, blurRadius: 5),
-                  ],
-              ),
-                            child: const Icon(
-                              AppIcons.local_taxi_rounded,
-                              size: 28,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ]
-                  : [
-                      Marker(
-                        point: _selectedLocation,
-                        width: 54,
-                        height: 54,
-                        child: const Icon(
-                          AppIcons.location_on_rounded,
-                          size: 54,
-                          color: Color(0xFF0066FF),
-                          shadows: [
-                            Shadow(color: Colors.black38, blurRadius: 5),
-                          ],
-                        ),
-                      ),
-                    ],
-            ),
-            ),
-            Positioned(
-              right: 8,
-              bottom: navClearance,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(4),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.intertaxi.app',
+                  tileProvider: CachedTileProvider(
+                    store: cacheStore,
+                    maxStale: const Duration(days: 30),
+                  ),
+                  keepBuffer: 4,
+                  panBuffer: 2,
+                  tileDisplay: const TileDisplay.fadeIn(
+                    duration: Duration(milliseconds: 150),
+                  ),
+                  maxNativeZoom: 19,
+                  errorTileCallback: (tile, error, stackTrace) {},
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Text(
-                    'В© OpenStreetMap contributors',
-                    style: TextStyle(fontSize: 9, color: Colors.black87),
+                if (_routePoints.isNotEmpty)
+                  AnimatedBuilder(
+                    animation: _routeDrawController,
+                    builder: (context, _) {
+                      final visiblePoints = _visibleRoutePoints;
+                      if (visiblePoints.length < 2)
+                        return const SizedBox.shrink();
+                      return PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: visiblePoints,
+                            color: const Color(0xFF0066FF),
+                            strokeWidth: 6,
+                            borderColor: Colors.white,
+                            borderStrokeWidth: 2,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ValueListenableBuilder<LatLng?>(
+                  valueListenable: _carPosition,
+                  builder: (context, carPosition, _) => MarkerLayer(
+                    markers: _routeStart != null && _routeEnd != null
+                        ? [
+                            _routeMarker(_routeStart!, Colors.green, 'А'),
+                            _routeMarker(_routeEnd!, Colors.red, 'Б'),
+                            if (carPosition != null)
+                              Marker(
+                                point: carPosition,
+                                width: 48,
+                                height: 48,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0066FF),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 3,
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Colors.black38,
+                                        blurRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    AppIcons.local_taxi_rounded,
+                                    size: 28,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ]
+                        : [
+                            Marker(
+                              point: _selectedLocation,
+                              width: 54,
+                              height: 54,
+                              child: const Icon(
+                                AppIcons.location_on_rounded,
+                                size: 54,
+                                color: Color(0xFF0066FF),
+                                shadows: [
+                                  Shadow(color: Colors.black38, blurRadius: 5),
+                                ],
+                              ),
+                            ),
+                          ],
                   ),
                 ),
-              ),
-            ),
-          ],
+                Positioned(
+                  right: 8,
+                  bottom: navClearance,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Text(
+                        'В© OpenStreetMap contributors',
+                        style: TextStyle(fontSize: 9, color: Colors.black87),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         ),
         Positioned(top: 18, right: 16, child: _buildSpeedIndicator()),
-        if (_routeStartName != null &&
-            _routeEndName != null &&
-            (_routeStart == null || _routeEnd == null))
-          const Positioned(
-            left: 16,
-            right: 16,
-            bottom: 90,
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-              child: Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('Координатаи ин макон ҳанӯз илова нашудааст'),
-              ),
-            ),
-          ),
         if (_searchResults.isNotEmpty || _searchError != null)
           Positioned(
             top: 82,
@@ -7194,228 +7623,234 @@ class _RouteMapTabState extends State<_RouteMapTab>
             ),
           ),
 
-        // Route info card: distance & duration
-        if (_routeDistance != null && _routeDuration != null)
+        // Combined route, duration, and trip-progress panel.
+        if (_routeStartName != null && _routeEndName != null)
           Positioned(
-            left: 16,
-            right: 16,
-            bottom: navClearance + 56 + 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 8),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      // Distance
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF0066FF,
-                                ).withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                AppIcons.straighten_rounded,
-                                size: 20,
-                                color: Color(0xFF0066FF),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Масофа',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                                Text(
-                                  _routeDistance!,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Divider
-                      Container(width: 1, height: 32, color: Colors.grey[300]),
-                      const SizedBox(width: 12),
-                      // Duration
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: Colors.blue.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                AppIcons.access_time_rounded,
-                                size: 20,
-                                color: Colors.blue,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Вақт',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                                Text(
-                                  _routeDuration!,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+            left: 12,
+            right: 12,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 76 + 20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 480,
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.6,
                   ),
-                  // Traveled distance (only when trip started)
-                  if (_tripStarted)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Row(
+                  child: SingleChildScrollView(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 8),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              AppIcons.route_rounded,
-                              size: 20,
-                              color: Colors.green,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Масофаи тайкарда',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                              Text(
-                                '${_traveledDistance.value.toStringAsFixed(1)} км',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
+                          if (_routeStartName != null && _routeEndName != null)
+                            Row(
+                              children: [
+                                const Icon(
+                                  AppIcons.trip_origin,
+                                  size: 16,
                                   color: Colors.green,
                                 ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    _routeStartName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 5),
+                                  child: Icon(
+                                    AppIcons.arrow_forward_rounded,
+                                    size: 16,
+                                  ),
+                                ),
+                                const Icon(
+                                  AppIcons.location_on_rounded,
+                                  size: 17,
+                                  color: Colors.red,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    _routeEndName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (_routeStart == null || _routeEnd == null)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: Text(
+                                'Координатаи ин макон ҳанӯз илова нашудааст',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                          ),
+                            ),
+                          if (_routeDistance != null && _routeDuration != null)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                top: _routeStartName != null ? 10 : 0,
+                              ),
+                              child: Row(
+                                children: [
+                                  // Distance
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            color: const Color(
+                                              0xFF0066FF,
+                                            ).withValues(alpha: 0.1),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            AppIcons.straighten_rounded,
+                                            size: 20,
+                                            color: Color(0xFF0066FF),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Масофа',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.grey[600],
+                                                ),
+                                              ),
+                                              Text(
+                                                _routeDistance!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.black87,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Divider
+                                  Container(
+                                    width: 1,
+                                    height: 32,
+                                    color: Colors.grey[300],
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Duration
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            color: Colors.blue.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            AppIcons.access_time_rounded,
+                                            size: 20,
+                                            color: Colors.blue,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Вақт',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.grey[600],
+                                                ),
+                                              ),
+                                              Text(
+                                                _compactRouteDuration(
+                                                  _routeDuration!,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.black87,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (_tripStarted)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 42,
+                                child: ElevatedButton.icon(
+                                  onPressed: widget.onEndTripRequested,
+                                  icon: const Icon(
+                                    AppIcons.stop_circle_outlined,
+                                  ),
+                                  label: const Text(
+                                    '\u0410\u043d\u04b7\u043e\u043c\u0438 \u0441\u0430\u0444\u0430\u0440',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                ],
-              ),
-            ),
-          ),
-        if (_routeStartName != null && _routeEndName != null)
-          Positioned(
-            left: 16,
-            right: 84,
-            bottom: navClearance,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 8),
-                ],
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    AppIcons.trip_origin,
-                    size: 16,
-                    color: Colors.green,
                   ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      _routeStartName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(AppIcons.arrow_forward_rounded, size: 18),
-                  ),
-                  const Icon(
-                    AppIcons.location_on_rounded,
-                    size: 18,
-                    color: Colors.red,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      _routeEndName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (_tripStarted)
-          Positioned(
-            right: 16,
-            bottom: navClearance + 56 + 12 - 14,
-            child: SizedBox(
-              width: 148,
-              height: 38,
-              child: ElevatedButton.icon(
-                onPressed: widget.onEndTripRequested,
-                icon: const Icon(AppIcons.stop_circle_outlined),
-                label: const Text('Анҷоми сафар'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  textStyle: const TextStyle(fontSize: 12),
                 ),
               ),
             ),
@@ -7522,8 +7957,7 @@ class _DriverVehicleInfoPage extends StatefulWidget {
   });
 
   @override
-  State<_DriverVehicleInfoPage> createState() =>
-      _DriverVehicleInfoPageState();
+  State<_DriverVehicleInfoPage> createState() => _DriverVehicleInfoPageState();
 }
 
 class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
@@ -7545,142 +7979,165 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
   Widget build(BuildContext context) {
     final brand = _data['car_brand'] == '—' ? '' : _data['car_brand'] ?? '';
     final details = [
-      ('Модели мошин', _data['car_model'] ?? '—', Icons.directions_car_filled_rounded),
-      ('Рақами давлатӣ', _data['plate_number'] ?? '—', AppIcons.confirmation_number_rounded),
+      (
+        'Модели мошин',
+        _data['car_model'] ?? '—',
+        Icons.directions_car_filled_rounded,
+      ),
+      (
+        'Рақами давлатӣ',
+        _data['plate_number'] ?? '—',
+        AppIcons.confirmation_number_rounded,
+      ),
       ('Ранги мошин', _data['car_color'] ?? '—', AppIcons.palette_rounded),
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFF),
+      backgroundColor: const Color(0xFFF4F8FF),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Маълумоти мошин'),
-        backgroundColor: const Color(0xFFF8FAFF),
+        title: _sectionTitlePill(const Text('Маълумоти мошин')),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE7ECF3)),
+          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 20,
+              20,
+              20,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF2FF),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: _BrandMark(brand: brand),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE7ECF3)),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Маркаи мошин',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF2FF),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        brand.isNotEmpty
-                            ? brand
-                            : 'Интихоб нашудааст',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1D2735),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE7ECF3)),
-            ),
-            child: Column(
-              children: [
-                for (var index = 0; index < details.length; index++) ...[
-                  if (index > 0)
-                    const Divider(height: 22, color: Color(0xFFEFF2F7)),
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2FF),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          details[index].$3,
-                          color: const Color(0xFF0066FF),
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              details[index].$1,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
+                      child: _BrandMark(brand: brand),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Маркаи мошин',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              details[index].$2,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1D2735),
-                              ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            brand.isNotEmpty ? brand : 'Интихоб нашудааст',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1D2735),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _editVehicle,
-              icon: const Icon(AppIcons.edit_rounded, size: 18),
-              label: const Text('Таҳрир кардан'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0066FF),
-                side: const BorderSide(color: Color(0xFF0066FF)),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE7ECF3)),
+                ),
+                child: Column(
+                  children: [
+                    for (var index = 0; index < details.length; index++) ...[
+                      if (index > 0)
+                        const Divider(height: 22, color: Color(0xFFEFF2F7)),
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAF2FF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              details[index].$3,
+                              color: const Color(0xFF0066FF),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  details[index].$1,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  details[index].$2,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1D2735),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _editVehicle,
+                  icon: const Icon(AppIcons.edit_rounded, size: 18),
+                  label: const Text('Таҳрир кардан'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0066FF),
+                    side: const BorderSide(color: Color(0xFF0066FF)),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              widget.photosCardBuilder(() => setState(() {})),
+            ],
           ),
-          const SizedBox(height: 20),
-          widget.photosCardBuilder(() => setState(() {})),
         ],
       ),
     );
@@ -7693,8 +8150,7 @@ class _DriverProfileEditPage extends StatefulWidget {
   const _DriverProfileEditPage({required this.initialData});
 
   @override
-  State<_DriverProfileEditPage> createState() =>
-      _DriverProfileEditPageState();
+  State<_DriverProfileEditPage> createState() => _DriverProfileEditPageState();
 }
 
 class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
@@ -7788,136 +8244,162 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: const Color(0xFFF4F8FF),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Таҳрири маълумоти мошин'),
-        backgroundColor: const Color(0xFFF5F8FD),
+        title: _sectionTitlePill(const Text('Таҳрири маълумоти мошин')),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFE7ECF3)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A173B73),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ],
+          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 12,
+              20,
+              28,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Маълумоти шахсӣ',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFE7ECF3)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0A173B73),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: _decoration('Рақами телефон', AppIcons.phone_rounded),
-                ),
-                const SizedBox(height: 22),
-                const Text(
-                  'Маълумоти мошин',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 14),
-                InkWell(
-                  onTap: _selectBrand,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFF),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Маълумоти шахсӣ',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: _decoration(
+                        'Рақами телефон',
+                        AppIcons.phone_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'Маълумоти мошин',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    InkWell(
+                      onTap: _selectBrand,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE3EAF4)),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: _BrandMark(brand: _brand),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFF),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE3EAF4)),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            _brand.isEmpty ? 'Маркаи мошин' : _brand,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: _brand.isEmpty
-                                  ? Colors.grey[600]
-                                  : const Color(0xFF1D2735),
-                              fontWeight: FontWeight.w600,
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: _BrandMark(brand: _brand),
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _brand.isEmpty ? 'Маркаи мошин' : _brand,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: _brand.isEmpty
+                                      ? Colors.grey[600]
+                                      : const Color(0xFF1D2735),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              AppIcons.chevron_right_rounded,
+                              color: Color(0xFF9AA5B5),
+                            ),
+                          ],
                         ),
-                        const Icon(
-                          AppIcons.chevron_right_rounded,
-                          color: Color(0xFF9AA5B5),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _modelController,
+                      decoration: _decoration(
+                        'Модели мошин',
+                        Icons.directions_car_filled_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: _selectColor,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InputDecorator(
+                        decoration: _decoration(
+                          'Ранги мошин',
+                          AppIcons.palette_rounded,
                         ),
-                      ],
+                        child: Text(
+                          _color.isEmpty ? 'Интихоби ранг' : _color,
+                          style: const TextStyle(color: Color(0xFF1D2735)),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _modelController,
-                  decoration: _decoration(
-                    'Модели мошин',
-                    Icons.directions_car_filled_rounded,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: _selectColor,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InputDecorator(
-                    decoration: _decoration('Ранги мошин', AppIcons.palette_rounded),
-                    child: Text(
-                      _color.isEmpty ? 'Интихоби ранг' : _color,
-                      style: const TextStyle(color: Color(0xFF1D2735)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _plateController,
+                      decoration: _decoration(
+                        'Рақами давлатӣ',
+                        AppIcons.confirmation_number_rounded,
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _plateController,
-                  decoration: _decoration(
-                    'Рақами давлатӣ',
-                    AppIcons.confirmation_number_rounded,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _save,
-              icon: const Icon(AppIcons.check_rounded),
-              label: const Text('Сабт кардан'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1769E0),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(AppIcons.check_rounded),
+                  label: const Text('Сабт кардан'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1769E0),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -7945,14 +8427,18 @@ class _DriverPersonalInfoEditPageState
   @override
   void initState() {
     super.initState();
-    _firstNameController =
-        TextEditingController(text: widget.initialData['first_name'] ?? '');
-    _lastNameController =
-        TextEditingController(text: widget.initialData['last_name'] ?? '');
-    _birthYearController =
-        TextEditingController(text: widget.initialData['birth_year'] ?? '');
-    _phoneController =
-        TextEditingController(text: widget.initialData['phone'] ?? '');
+    _firstNameController = TextEditingController(
+      text: widget.initialData['first_name'] ?? '',
+    );
+    _lastNameController = TextEditingController(
+      text: widget.initialData['last_name'] ?? '',
+    );
+    _birthYearController = TextEditingController(
+      text: widget.initialData['birth_year'] ?? '',
+    );
+    _phoneController = TextEditingController(
+      text: widget.initialData['phone'] ?? '',
+    );
   }
 
   @override
@@ -7970,9 +8456,10 @@ class _DriverPersonalInfoEditPageState
     final lastName = _lastNameController.text.trim();
     await prefs.setString('user_first_name', firstName);
     await prefs.setString('user_last_name', lastName);
-    await prefs.setString('user_name', [firstName, lastName]
-        .where((part) => part.isNotEmpty)
-        .join(' '));
+    await prefs.setString(
+      'user_name',
+      [firstName, lastName].where((part) => part.isNotEmpty).join(' '),
+    );
     await prefs.setString('user_birth_year', _birthYearController.text.trim());
     await prefs.setString('user_phone', _phoneController.text.trim());
     if (mounted) Navigator.pop(context, true);
@@ -7996,82 +8483,96 @@ class _DriverPersonalInfoEditPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: const Color(0xFFF4F8FF),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Таҳрири маълумоти ронанда'),
-        backgroundColor: const Color(0xFFF5F8FD),
+        title: _sectionTitlePill(const Text('Маълумоти ронанда')),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFE7ECF3)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A173B73),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ],
+          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 12,
+              20,
+              28,
             ),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _firstNameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: _decoration('Ном', AppIcons.person_rounded),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFE7ECF3)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0A173B73),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _lastNameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: _decoration('Насаб', AppIcons.person_rounded),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _birthYearController,
-                  keyboardType: TextInputType.number,
-                  decoration: _decoration(
-                    'Соли таваллуд',
-                    AppIcons.cake_rounded,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: _decoration(
-                    'Рақами телефон',
-                    AppIcons.phone_rounded,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _save,
-              icon: const Icon(AppIcons.check_rounded),
-              label: const Text('Сабт кардан'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1769E0),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _firstNameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _decoration('Ном', AppIcons.person_rounded),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _lastNameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _decoration('Насаб', AppIcons.person_rounded),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _birthYearController,
+                      keyboardType: TextInputType.number,
+                      decoration: _decoration(
+                        'Соли таваллуд',
+                        AppIcons.cake_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: _decoration(
+                        'Рақами телефон',
+                        AppIcons.phone_rounded,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(AppIcons.check_rounded),
+                  label: const Text('Сабт кардан'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1769E0),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -8244,7 +8745,8 @@ class _DriverRideHistorySheet extends StatefulWidget {
   const _DriverRideHistorySheet();
 
   @override
-  State<_DriverRideHistorySheet> createState() => _DriverRideHistorySheetState();
+  State<_DriverRideHistorySheet> createState() =>
+      _DriverRideHistorySheetState();
 }
 
 class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
@@ -8275,6 +8777,21 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
   void _reload() {
     if (!mounted) return;
     setState(() => _historyFuture = _loadDriverHistory());
+  }
+
+  String _historySummary(Order order) {
+    if (order.completedAmount == null) {
+      return '${order.price} • ${order.seats} ҷой';
+    }
+    final completedAt = DateTime.tryParse(order.completedAt ?? '')?.toLocal();
+    final date = completedAt == null
+        ? ''
+        : '${completedAt.day.toString().padLeft(2, '0')}.'
+              '${completedAt.month.toString().padLeft(2, '0')}.${completedAt.year} '
+              '${completedAt.hour.toString().padLeft(2, '0')}:'
+              '${completedAt.minute.toString().padLeft(2, '0')}';
+    return '${order.completedAmount} сомонӣ • '
+        '${order.completedSeats ?? 0} ҷой × ${order.price} • $date';
   }
 
   Future<void> _clearHistory() async {
@@ -8340,7 +8857,8 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
               ),
               FutureBuilder<List<Order>>(
                 future: _historyFuture,
-                builder: (context, snapshot) => snapshot.data?.isNotEmpty == true
+                builder: (context, snapshot) =>
+                    snapshot.data?.isNotEmpty == true
                     ? IconButton(
                         onPressed: _clearHistory,
                         tooltip: 'Clear history',
@@ -8441,7 +8959,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${order.price} • ${order.seats} ҷой',
+                                  _historySummary(order),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: Colors.grey[600],
@@ -8480,82 +8998,120 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   Future<void> _resetProfileAndRestart(BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Start over?'),
+        content: const Text(
+          'All data will be erased and you will have to sign in again',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Erase all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    await _resetInAppState();
 
     if (!context.mounted) return;
 
-    AppRoute.replaceAll<void>(context, const RegistrationScreen());
+    _driverVerificationGateOpen = false;
+    _startupNavigationCommitted = false;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
+      (_) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF4F8FF),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('Танзимот'),
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         foregroundColor: Colors.black87,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
-            Text(
-              'Танзимоти ҳисоби корбар',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/background.png', fit: BoxFit.cover),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 24,
+              24,
+              24,
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.',
-              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _resetProfileAndRestart(context),
-                icon: const Icon(AppIcons.restart_alt_rounded),
-                label: const Text('Аз нав оғоз кардан'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0066FF),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                Text(
+                  'Танзимоти ҳисоби корбар',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => AppRoute.pushModal<void>(
-                  context,
-                  const ServerSettingsScreen(),
+                const SizedBox(height: 12),
+                Text(
+                  'Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.',
+                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
-                icon: const Icon(AppIcons.dns_rounded),
-                label: const Text('Сервер'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0066FF),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: Color(0xFF0066FF)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _resetProfileAndRestart(context),
+                    icon: const Icon(AppIcons.restart_alt_rounded),
+                    label: const Text('Аз нав оғоз кардан'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0066FF),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => AppRoute.pushModal<void>(
+                      context,
+                      const ServerSettingsScreen(),
+                    ),
+                    icon: const Icon(AppIcons.dns_rounded),
+                    label: const Text('Сервер'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0066FF),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: Color(0xFF0066FF)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -8735,29 +9291,29 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
           ),
         ),
         child: SizedBox.expand(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                'assets/informationcar.png',
-                fit: BoxFit.cover,
-                alignment: Alignment.bottomCenter,
-              ),
-            ),
-            SafeArea(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16,
-                  20,
-                  16 + MediaQuery.of(context).viewInsets.bottom,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/informationcar.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.bottomCenter,
                 ),
-                child: Column(
-                  children: [
-                    Form(
+              ),
+              SafeArea(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    16,
+                    20,
+                    16 + MediaQuery.of(context).viewInsets.bottom,
+                  ),
+                  child: Column(
+                    children: [
+                      Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -8784,7 +9340,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                 Expanded(
                                   flex: 3,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Маркаи мошин',
@@ -8802,21 +9359,28 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                         value: _selectedCarBrand ?? '',
                                         onTap: () async {
                                           final selected =
-                                              await showModalBottomSheet<String>(
+                                              await showModalBottomSheet<
+                                                String
+                                              >(
                                                 context: context,
                                                 isScrollControlled: true,
-                                                backgroundColor: Colors.transparent,
+                                                backgroundColor:
+                                                    Colors.transparent,
                                                 builder: (_) => _PickerSheet(
                                                   title: 'Маркаи мошин',
-                                                  child: CarBrandSelectionScreen(
-                                                    brands: supportedCarBrands,
-                                                    selectedBrand: _selectedCarBrand,
-                                                  ),
+                                                  child:
+                                                      CarBrandSelectionScreen(
+                                                        brands:
+                                                            supportedCarBrands,
+                                                        selectedBrand:
+                                                            _selectedCarBrand,
+                                                      ),
                                                 ),
                                               );
                                           if (selected != null && mounted) {
                                             setState(
-                                              () => _selectedCarBrand = selected,
+                                              () =>
+                                                  _selectedCarBrand = selected,
                                             );
                                           }
                                         },
@@ -8828,7 +9392,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                 Expanded(
                                   flex: 2,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Модел',
@@ -8846,7 +9411,9 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white.withOpacity(.97),
-                                          borderRadius: BorderRadius.circular(18),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                           border: Border.all(
                                             color: const Color(0xFFDCE6F5),
                                           ),
@@ -8855,11 +9422,13 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                           controller: _carModelController,
                                           onChanged: (_) => setState(() {}),
                                           validator: (value) =>
-                                              value == null || value.trim().isEmpty
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                                              value == null ||
+                                                  value.trim().isEmpty
+                                              ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
                                               : null,
                                           textInputAction: TextInputAction.next,
-                                          textAlignVertical: TextAlignVertical.center,
+                                          textAlignVertical:
+                                              TextAlignVertical.center,
                                           textCapitalization:
                                               TextCapitalization.words,
                                           autocorrect: false,
@@ -8884,9 +9453,10 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                             focusedBorder: InputBorder.none,
                                             disabledBorder: InputBorder.none,
                                             errorBorder: InputBorder.none,
-                                            focusedErrorBorder: InputBorder.none,
+                                            focusedErrorBorder:
+                                                InputBorder.none,
                                           ),
-                                      ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -8910,19 +9480,19 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                           ],
                         ),
                       ),
-                    Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: _buildAnimatedSubmitButton(
-                      allFilled && !_isLoading,
-                    ),
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        child: _buildAnimatedSubmitButton(
+                          allFilled && !_isLoading,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -8955,21 +9525,36 @@ class _DriverPhotoCollectionScreenState
   bool _continuePressed = false;
 
   static const _carColors = [
-    'Сафед', 'Сиёҳ', 'Нуқрагӣ', 'Металлик',
-    'Кабуд', 'Зард', 'Сабз', 'Сурх',
+    'Сафед',
+    'Сиёҳ',
+    'Нуқрагӣ',
+    'Металлик',
+    'Кабуд',
+    'Зард',
+    'Сабз',
+    'Сурх',
   ];
 
   Color _colorValue(String name) {
     switch (name) {
-      case 'Сафед': return const Color(0xFFF5F5F5);
-      case 'Сиёҳ': return const Color(0xFF141414);
-      case 'Нуқрагӣ': return const Color(0xFFC0C4C8);
-      case 'Металлик': return const Color(0xFF5A5F66);
-      case 'Кабуд': return const Color(0xFF1E5AC8);
-      case 'Зард': return const Color(0xFFF5C814);
-      case 'Сабз': return const Color(0xFF1E9646);
-      case 'Сурх': return const Color(0xFFC81E1E);
-      default: return Colors.grey;
+      case 'Сафед':
+        return const Color(0xFFF5F5F5);
+      case 'Сиёҳ':
+        return const Color(0xFF141414);
+      case 'Нуқрагӣ':
+        return const Color(0xFFC0C4C8);
+      case 'Металлик':
+        return const Color(0xFF5A5F66);
+      case 'Кабуд':
+        return const Color(0xFF1E5AC8);
+      case 'Зард':
+        return const Color(0xFFF5C814);
+      case 'Сабз':
+        return const Color(0xFF1E9646);
+      case 'Сурх':
+        return const Color(0xFFC81E1E);
+      default:
+        return Colors.grey;
     }
   }
 
@@ -8982,7 +9567,16 @@ class _DriverPhotoCollectionScreenState
     final startY = (centerY - 10).clamp(0, max(0, image.height - 21)).toInt();
     final endX = min(image.width, startX + 21);
     final endY = min(image.height, startY + 21);
-    final pixels = <({double red, double green, double blue, double value, double saturation})>[];
+    final pixels =
+        <
+          ({
+            double red,
+            double green,
+            double blue,
+            double value,
+            double saturation,
+          })
+        >[];
     var hasBrightPixels = false;
     for (var y = startY; y < endY; y++) {
       for (var x = startX; x < endX; x++) {
@@ -8993,7 +9587,13 @@ class _DriverPhotoCollectionScreenState
         final high = max(red, max(green, blue)).toDouble();
         final low = min(red, min(green, blue)).toDouble();
         final saturation = high == 0 ? 0.0 : (high - low) / high;
-        pixels.add((red: red, green: green, blue: blue, value: high, saturation: saturation));
+        pixels.add((
+          red: red,
+          green: green,
+          blue: blue,
+          value: high,
+          saturation: saturation,
+        ));
         if (high >= 0.70) hasBrightPixels = true;
       }
     }
@@ -9010,6 +9610,7 @@ class _DriverPhotoCollectionScreenState
           ? values[middle]
           : (values[middle - 1] + values[middle]) / 2;
     }
+
     final reds = usablePixels.map((pixel) => pixel.red).toList();
     final greens = usablePixels.map((pixel) => pixel.green).toList();
     final blues = usablePixels.map((pixel) => pixel.blue).toList();
@@ -9018,7 +9619,8 @@ class _DriverPhotoCollectionScreenState
     final blue = medianChannel(blues);
     double standardDeviation(List<double> values) {
       final mean = values.reduce((a, b) => a + b) / values.length;
-      final variance = values
+      final variance =
+          values
               .map((value) => (value - mean) * (value - mean))
               .reduce((a, b) => a + b) /
           values.length;
@@ -9030,7 +9632,12 @@ class _DriverPhotoCollectionScreenState
       max(standardDeviation(greens), standardDeviation(blues)),
     ).toDouble();
     return (
-      color: Color.fromARGB(255, (red * 255).round(), (green * 255).round(), (blue * 255).round()),
+      color: Color.fromARGB(
+        255,
+        (red * 255).round(),
+        (green * 255).round(),
+        (blue * 255).round(),
+      ),
       uniformity: uniformity,
       rgb: [red, green, blue],
     );
@@ -9057,7 +9664,8 @@ class _DriverPhotoCollectionScreenState
     }
     if (high < 0.15) return 'Сиёҳ';
     if (saturation < 0.18) {
-      final nearBoundary = (high - 0.80).abs() <= 0.03 ||
+      final nearBoundary =
+          (high - 0.80).abs() <= 0.03 ||
           (high - 0.55).abs() <= 0.03 ||
           (high - 0.22).abs() <= 0.03;
       if (!nearBoundary) {
@@ -9204,13 +9812,18 @@ class _DriverPhotoCollectionScreenState
           void sampleAt(Offset point, Size size) {
             final image = selectedImage;
             if (image == null || size.isEmpty) return;
-            final scale = min(size.width / image.width, size.height / image.height);
+            final scale = min(
+              size.width / image.width,
+              size.height / image.height,
+            );
             final drawnWidth = image.width * scale;
             final drawnHeight = image.height * scale;
             final imageLeft = (size.width - drawnWidth) / 2;
             final imageTop = (size.height - drawnHeight) / 2;
-            if (point.dx < imageLeft || point.dx > imageLeft + drawnWidth ||
-                point.dy < imageTop || point.dy > imageTop + drawnHeight) {
+            if (point.dx < imageLeft ||
+                point.dx > imageLeft + drawnWidth ||
+                point.dy < imageTop ||
+                point.dy > imageTop + drawnHeight) {
               return;
             }
             final imageX = ((point.dx - imageLeft) / scale)
@@ -9341,22 +9954,24 @@ class _DriverPhotoCollectionScreenState
                                     Positioned.fill(
                                       child: loadingImage
                                           ? const Center(
-                                              child: CircularProgressIndicator(),
+                                              child:
+                                                  CircularProgressIndicator(),
                                             )
                                           : selectedPreview == null
-                                              ? const Center(
-                                                  child: Icon(
-                                                    Icons.broken_image_outlined,
-                                                    size: 54,
-                                                    color: Color(0xFF91A4C3),
-                                                  ),
-                                                )
-                                              : Image.memory(
-                                                  selectedPreview!,
-                                                  fit: BoxFit.contain,
-                                                ),
+                                          ? const Center(
+                                              child: Icon(
+                                                Icons.broken_image_outlined,
+                                                size: 54,
+                                                color: Color(0xFF91A4C3),
+                                              ),
+                                            )
+                                          : Image.memory(
+                                              selectedPreview!,
+                                              fit: BoxFit.contain,
+                                            ),
                                     ),
-                                    if (marker != null && sampledColor != null) ...[
+                                    if (marker != null &&
+                                        sampledColor != null) ...[
                                       Positioned(
                                         left: marker!.dx - 16,
                                         top: marker!.dy - 16,
@@ -9366,7 +9981,9 @@ class _DriverPhotoCollectionScreenState
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             border: Border.all(
-                                              color: Colors.black.withValues(alpha: 0.38),
+                                              color: Colors.black.withValues(
+                                                alpha: 0.38,
+                                              ),
                                               width: 5,
                                             ),
                                           ),
@@ -9385,9 +10002,15 @@ class _DriverPhotoCollectionScreenState
                                       if (loupePreview != null)
                                         Positioned(
                                           left: (marker!.dx - 36)
-                                              .clamp(0, max(0, canvasSize.width - 72))
+                                              .clamp(
+                                                0,
+                                                max(0, canvasSize.width - 72),
+                                              )
                                               .toDouble(),
-                                          top: max(0, marker!.dy - 100).toDouble(),
+                                          top: max(
+                                            0,
+                                            marker!.dy - 100,
+                                          ).toDouble(),
                                           child: Container(
                                             width: 72,
                                             height: 72,
@@ -9397,7 +10020,8 @@ class _DriverPhotoCollectionScreenState
                                               shape: BoxShape.circle,
                                               boxShadow: [
                                                 BoxShadow(
-                                                  color: Colors.black.withValues(alpha: 0.16),
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.16),
                                                   blurRadius: 12,
                                                   offset: const Offset(0, 4),
                                                 ),
@@ -9439,7 +10063,9 @@ class _DriverPhotoCollectionScreenState
                               },
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 11,
+                                ),
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? const Color(0xFF0066FF)
@@ -9450,7 +10076,9 @@ class _DriverPhotoCollectionScreenState
                                   child: Text(
                                     labels[index],
                                     style: TextStyle(
-                                      color: selected ? Colors.white : const Color(0xFF53627A),
+                                      color: selected
+                                          ? Colors.white
+                                          : const Color(0xFF53627A),
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -9486,9 +10114,10 @@ class _DriverPhotoCollectionScreenState
                             decoration: BoxDecoration(
                               color: selectedColor == null
                                   ? Colors.white
-                                  : sampledName == selectedColor && sampledColor != null
-                                      ? sampledColor!
-                                      : _colorValue(selectedColor!),
+                                  : sampledName == selectedColor &&
+                                        sampledColor != null
+                                  ? sampledColor!
+                                  : _colorValue(selectedColor!),
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.grey.shade300),
                             ),
@@ -9618,7 +10247,10 @@ class _DriverPhotoCollectionScreenState
                         ),
                         child: const Text(
                           'Тасдиқ кардан',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -9631,6 +10263,7 @@ class _DriverPhotoCollectionScreenState
       ),
     );
   }
+
   Future<void> _takePhoto(int index) async {
     try {
       final source = await showModalBottomSheet<ImageSource>(
@@ -9684,15 +10317,22 @@ class _DriverPhotoCollectionScreenState
       if (!mounted) return;
       final documentsDirectory = await getApplicationDocumentsDirectory();
       if (!mounted) return;
-      final carPhotosDirectory = Directory('${documentsDirectory.path}${Platform.pathSeparator}car_photos');
+      final carPhotosDirectory = Directory(
+        '${documentsDirectory.path}${Platform.pathSeparator}car_photos',
+      );
       await carPhotosDirectory.create(recursive: true);
       if (!mounted) return;
       const fileNames = ['front.jpg', 'rear.jpg', 'side.jpg'];
       for (var index = 0; index < _photoPaths.length; index++) {
-        final permanentFile = File('${carPhotosDirectory.path}${Platform.pathSeparator}${fileNames[index]}');
+        final permanentFile = File(
+          '${carPhotosDirectory.path}${Platform.pathSeparator}${fileNames[index]}',
+        );
         await File(_photoPaths[index]!).copy(permanentFile.path);
         if (!mounted) return;
-        await prefs.setString('driver_car_photo_${index + 1}', permanentFile.path);
+        await prefs.setString(
+          'driver_car_photo_${index + 1}',
+          permanentFile.path,
+        );
         if (!mounted) return;
       }
       await prefs.setString('driver_car_color', confirmedColor);
@@ -9705,7 +10345,8 @@ class _DriverPhotoCollectionScreenState
         context,
         DriverVerificationScreen(
           onboarding: true,
-          onApproved: () => _openDriverHome(widget.driverName, widget.driverPhone),
+          onApproved: () =>
+              _openDriverHome(widget.driverName, widget.driverPhone),
         ),
       );
     } catch (_) {
@@ -9724,6 +10365,7 @@ class _DriverPhotoCollectionScreenState
   Widget build(BuildContext context) {
     final allPhotosTaken = _photoPaths.every((path) => path != null);
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FF),
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -9824,7 +10466,7 @@ class _DriverPhotoCollectionScreenState
       curve: Curves.elasticOut,
       child: AppButton(
         text: _isPickingColor
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+            ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
             : 'Идома додан',
         enabled: enabled,
         onPressed: _continue,
@@ -9938,7 +10580,9 @@ class _DriverPhotoCollectionScreenState
                                     children: [
                                       Positioned.fill(
                                         child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(18),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                           child: ColoredBox(
                                             color: Colors.white,
                                             child: Image.file(
@@ -9948,7 +10592,8 @@ class _DriverPhotoCollectionScreenState
                                               errorBuilder: (_, __, ___) =>
                                                   const Center(
                                                     child: Icon(
-                                                      Icons.broken_image_outlined,
+                                                      Icons
+                                                          .broken_image_outlined,
                                                       color: Colors.black38,
                                                     ),
                                                   ),
@@ -9970,7 +10615,7 @@ class _DriverPhotoCollectionScreenState
                                       ),
                                     ],
                                   ),
-                                )
+                                ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -9980,7 +10625,9 @@ class _DriverPhotoCollectionScreenState
                             borderRadius: BorderRadius.circular(40),
                             child: Container(
                               height: 42,
-                              padding: const EdgeInsets.symmetric(horizontal: 7),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF0F7FF),
                                 borderRadius: BorderRadius.circular(40),
@@ -10006,7 +10653,9 @@ class _DriverPhotoCollectionScreenState
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
-                                      path == null ? 'Акс гирифтан' : 'Иваз кардан',
+                                      path == null
+                                          ? 'Акс гирифтан'
+                                          : 'Иваз кардан',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -10195,7 +10844,7 @@ class _LicensePlateCardState extends State<_LicensePlateCard> {
                       decoration: const InputDecoration(
                         counterText: '',
                         hintText: null,
-                         hintStyle: TextStyle(color: Color(0x55111111)),
+                        hintStyle: TextStyle(color: Color(0x55111111)),
                         filled: false,
                         fillColor: Colors.transparent,
                         border: InputBorder.none,
@@ -10221,12 +10870,12 @@ class _LicensePlateCardState extends State<_LicensePlateCard> {
                 ),
               ),
             ],
-                        ),
-                      ),
+          ),
+        ),
       ),
-      ),
-    );
-  }
+    ),
+  );
+}
 
 class _PlateFormat extends TextInputFormatter {
   @override
@@ -10558,3 +11207,18 @@ class AppButton extends StatelessWidget {
     ),
   );
 }
+
+Widget _sectionTitlePill(Widget title) => Container(
+  constraints: const BoxConstraints(maxWidth: 280),
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+  decoration: BoxDecoration(
+    color: LightGlassColors.surface,
+    borderRadius: BorderRadius.circular(LightGlassRadius.card),
+    border: Border.all(color: LightGlassColors.glassBorderSubtle),
+  ),
+  child: DefaultTextStyle.merge(
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    child: title,
+  ),
+);

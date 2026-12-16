@@ -8,6 +8,7 @@ class BlueWhiteScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FF),
       body: Stack(
         children: [
           // 1. Пасманзари кабуд (Gradient Background)

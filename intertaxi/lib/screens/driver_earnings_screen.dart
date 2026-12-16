@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intertaxi/app_icons.dart';
+import '../constants/light_glass_theme.dart';
 
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
@@ -39,7 +40,11 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       const Duration(seconds: 30),
       (_) => _loadEarnings(),
     );
-    _loadEarnings();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadEarnings();
+      });
+    });
   }
 
   Future<void> _loadEarnings() async {
@@ -113,10 +118,10 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   }
 
   String get _periodLabel => switch (_period) {
-    _EarningsPeriod.day => 'рӯз',
-    _EarningsPeriod.week => 'ҳафта',
-    _EarningsPeriod.month => 'моҳ',
-    _EarningsPeriod.all => 'Ҳамагӣ',
+    _EarningsPeriod.day => 'Рӯз',
+    _EarningsPeriod.week => 'Ҳафта',
+    _EarningsPeriod.month => 'Моҳ',
+    _EarningsPeriod.all => 'Ҳама',
   };
 
   void _selectPeriod(_EarningsPeriod period) {
@@ -134,19 +139,21 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   Widget build(BuildContext context) {
     final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FC),
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text(
+        title: _sectionTitlePill(const Text(
           'Даромад',
           style: TextStyle(
             fontFamily: 'Inter',
             color: _ink,
             fontWeight: FontWeight.w700,
           ),
-        ),
-        backgroundColor: const Color(0xFFF6F8FC),
+        )),
+        backgroundColor: Colors.transparent,
         foregroundColor: _ink,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(
             onPressed: _loading ? null : _loadEarnings,
@@ -156,42 +163,62 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadEarnings,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(20, 8, 20, 114 + bottomSafeArea),
-          children: [
-            _buildPeriodFilters(),
-            const SizedBox(height: 18),
-            _buildSummaryCard(),
-            const SizedBox(height: 20),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 38),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: _blue,
-                    strokeWidth: 2.5,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset('assets/background all.png', fit: BoxFit.cover),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+              ),
+              child: RefreshIndicator(
+                onRefresh: _loadEarnings,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    8,
+                    20,
+                    114 + bottomSafeArea,
                   ),
+                  children: [
+                    _buildPeriodFilters(),
+                    const SizedBox(height: 18),
+                    _buildSummaryCard(),
+                    const SizedBox(height: 20),
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 38),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: _blue,
+                            strokeWidth: 2.5,
+                          ),
+                        ),
+                      )
+                    else if (_error != null)
+                      _buildErrorState()
+                    else
+                      ..._rides.map(_buildRideCard),
+                  ],
                 ),
-              )
-            else if (_error != null)
-              _buildErrorState()
-            else
-              ..._rides.map(_buildRideCard),
-          ],
-        ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildPeriodFilters() {
     const options = <(_EarningsPeriod, String)>[
-      (_EarningsPeriod.day, 'рӯз'),
-      (_EarningsPeriod.week, 'ҳафта'),
-      (_EarningsPeriod.month, 'моҳ'),
-      (_EarningsPeriod.all, 'ҳама'),
+      (_EarningsPeriod.day, 'Рӯз'),
+      (_EarningsPeriod.week, 'Ҳафта'),
+      (_EarningsPeriod.month, 'Моҳ'),
+      (_EarningsPeriod.all, 'Ҳама'),
     ];
     return Container(
       padding: const EdgeInsets.all(5),
@@ -212,31 +239,47 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _period == option.$1
-                    ? FilledButton(
-                        onPressed: () {},
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _blue,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
+                child: AnimatedScale(
+                  scale: _period == option.$1 ? 1 : 0.96,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      color: _period == option.$1
+                          ? _blue
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _selectPeriod(option.$1),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                          child: Center(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              style: TextStyle(
+                                color: _period == option.$1
+                                    ? Colors.white
+                                    : _muted,
+                                fontWeight: _period == option.$1
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                fontSize: 13,
+                              ),
+                              child: Text(option.$2),
+                            ),
                           ),
                         ),
-                        child: Text(option.$2),
-                      )
-                    : TextButton(
-                        onPressed: () => _selectPeriod(option.$1),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _muted,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: Text(option.$2),
                       ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
@@ -433,3 +476,14 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     ),
   );
 }
+
+Widget _sectionTitlePill(Widget title) => Container(
+  constraints: const BoxConstraints(maxWidth: 280),
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+  decoration: BoxDecoration(
+    color: LightGlassColors.surface,
+    borderRadius: BorderRadius.circular(LightGlassRadius.card),
+    border: Border.all(color: LightGlassColors.glassBorderSubtle),
+  ),
+  child: DefaultTextStyle.merge(maxLines: 1, overflow: TextOverflow.ellipsis, child: title),
+);

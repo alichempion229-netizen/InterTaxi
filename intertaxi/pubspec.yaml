@@ -72,6 +72,7 @@ dependencies:
   firebase_auth: ^5.7.0
   firebase_messaging: ^15.2.10
   flutter_local_notifications: ^19.5.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -105,6 +106,9 @@ flutter:
     - assets/passenger2.png
     - assets/driver1.png
     - assets/background.png
+    - assets/background_splash_screen.png
+    - "assets/background all.png"
+    - assets/backgroundannounce.png
     - assets/not result.png
     - assets/not announce.png
     - assets/notannounceyet.png
@@ -114,6 +118,7 @@ flutter:
     - assets/position1.png
     - assets/position2.png
     - assets/position3.png
+    - assets/taxi-brake.mp4
     - assets/logos/
     - assets/logos/cars/
 
@@ -175,10 +180,20 @@ flutter:
 # AppIcon.appiconset are regenerated from it.
 # ---------------------------------------------------------------------------
 flutter_launcher_icons:
-  android: "ic_launcher"
+  android: true
   ios: true
-  image_path: "assets/icon.png"
+  image_path_android: "assets/icon_android_rounded.png"
+  image_path_ios: "assets/icon.png"
   min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icon.png"
+    background_color: "#FFFFFF"
+    theme_color: "#FFFFFF"
+  windows:
+    generate: true
+    image_path: "assets/icon.png"
+    icon_size: 256
   # iOS app icons must be completely opaque (the App Store rejects an alpha
   # channel). The source image has a transparent background, so the channel is
   # stripped while generating the iOS icons.

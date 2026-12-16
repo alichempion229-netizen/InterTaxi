@@ -483,7 +483,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F8FF),
       body: Stack(
         children: [
           Positioned.fill(
@@ -803,7 +803,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                 width: 104,
                 child: Center(
                   child: Text(
-                    'import 'dart:async';
+                    '$_seats',
+                    /*
 import 'package:intertaxi/app_icons.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -1288,7 +1289,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF4F8FF),
       body: Stack(
         children: [
           Positioned.fill(
@@ -1729,7 +1730,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     );
   }
 }
-seats',
+*/
+
                     style: const TextStyle(
                       color: Color(0xFF14214D),
                       fontSize: 36,

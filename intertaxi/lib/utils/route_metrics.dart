@@ -75,12 +75,18 @@ String formatRouteDistance(double meters) {
 
 String formatRouteDuration(double seconds) {
   if (!seconds.isFinite || seconds <= 0) return '-';
-  final minutesTotal = (seconds / 60).round();
-  final hours = minutesTotal ~/ 60;
-  final minutes = minutesTotal % 60;
-  if (hours == 0) return '$minutes дақиқа';
-  if (minutes == 0) return '$hours соат';
-  return '$hours соат $minutes дақиқа';
+  final totalMinutes = (seconds / 60).round();
+  var hours = totalMinutes ~/ 60;
+  var minutes = totalMinutes % 60;
+  if (minutes == 60) {
+    hours++;
+    minutes = 0;
+  }
+  if (hours > 0 && minutes > 0) {
+    return '$hours \u0441\u043e\u0430\u0442 $minutes \u0434\u0430\u049b';
+  }
+  if (hours > 0) return '$hours \u0441\u043e\u0430\u0442';
+  return '$minutes \u0434\u0430\u049b';
 }
 
 /// Parses server timestamps into Tajikistan wall time (UTC+5). Naive

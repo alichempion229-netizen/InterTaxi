@@ -158,8 +158,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   void initState() {
     super.initState();
     _tripDetails = Map<String, dynamic>.from(widget.trip);
-    _loadLocalCarPhotos();
-    if (!_hasCarPhotos) unawaited(_refreshTripDetails());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
+        _loadLocalCarPhotos();
+        if (!_hasCarPhotos) unawaited(_refreshTripDetails());
+      });
+    });
   }
 
   Future<void> _refreshTripDetails() async {

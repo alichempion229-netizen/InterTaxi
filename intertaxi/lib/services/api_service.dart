@@ -36,6 +36,8 @@ class ApiService {
   /// [setCustomBaseUrl]) for local development against a PC-running Flask.
 
   static const String _baseUrlPrefsKey = 'backend_url';
+  static const String _driverVerificationCachePrefix =
+      'driver_verification_status_';
   static String? _customBaseUrl;
 
   /// Deployed backend (Render) — used for HTTP and Socket.IO alike.
@@ -45,6 +47,11 @@ class ApiService {
   );
   static String? _firebaseAuthFailure;
   static VoidCallback? onDriverVerificationRequired;
+
+  static void resetInMemoryState() {
+    _customBaseUrl = null;
+    _firebaseAuthFailure = null;
+  }
 
   static String? apiErrorCode(Map<String, dynamic>? body) {
     final error = body?['error'];
@@ -60,9 +67,10 @@ class ApiService {
 
   static String newIdempotencyKey() {
     final random = Random.secure();
-    return List<int>.generate(32, (_) => random.nextInt(256))
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
+    return List<int>.generate(
+      32,
+      (_) => random.nextInt(256),
+    ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
   }
 
   static Future<DriverVerification?> fetchDriverVerification() async {
@@ -81,10 +89,12 @@ class ApiService {
 
     late final http.Response response;
     try {
-      response = await http.get(
-        Uri.parse('$base/api/driver/verification'),
-        headers: headers..remove('Content-Type'),
-      ).timeout(const Duration(seconds: 20));
+      response = await http
+          .get(
+            Uri.parse('$base/api/driver/verification'),
+            headers: headers..remove('Content-Type'),
+          )
+          .timeout(const Duration(seconds: 20));
     } on SocketException {
       throw const DriverVerificationException(
         'No network connection to the backend. Check the phone and PC are on the same Wi-Fi and verify the backend URL.',
@@ -117,15 +127,53 @@ class ApiService {
     if (response.statusCode != 200) {
       handleGuardResponse(decoded);
       final message = switch (response.statusCode) {
-        401 => 'Backend rejected the Firebase ID token (HTTP 401). Check that Firebase Android config and FIREBASE_PROJECT_ID use the same project, then sign in again.',
-        >= 500 => 'Backend error (HTTP ${response.statusCode}). Check the Flask server log and retry.',
-        _ => 'Backend request failed (HTTP ${response.statusCode}): ${apiErrorCode(decoded) ?? 'request rejected'}.',
+        401 =>
+          'Backend rejected the Firebase ID token (HTTP 401). Check that Firebase Android config and FIREBASE_PROJECT_ID use the same project, then sign in again.',
+        >= 500 =>
+          'Backend error (HTTP ${response.statusCode}). Check the Flask server log and retry.',
+        _ =>
+          'Backend request failed (HTTP ${response.statusCode}): ${apiErrorCode(decoded) ?? 'request rejected'}.',
       };
-      throw DriverVerificationException(message, statusCode: response.statusCode);
+      throw DriverVerificationException(
+        message,
+        statusCode: response.statusCode,
+      );
     }
     final verification = decoded['verification'];
-    return DriverVerification.fromJson(
+    final parsed = DriverVerification.fromJson(
       verification is Map<String, dynamic> ? verification : null,
+    );
+    await cacheDriverVerification(parsed);
+    return parsed;
+  }
+
+  static Future<DriverVerification?> cachedDriverVerification() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final status = prefs.getString('$_driverVerificationCachePrefix$uid');
+    if (status == null) return null;
+    return DriverVerification(status: parseDriverVerificationStatus(status));
+  }
+
+  static Future<void> cacheDriverVerification(
+    DriverVerification verification,
+  ) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null ||
+        uid.isEmpty ||
+        verification.status == DriverVerificationStatus.unknown)
+      return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      '$_driverVerificationCachePrefix$uid',
+      switch (verification.status) {
+        DriverVerificationStatus.notSubmitted => 'notSubmitted',
+        DriverVerificationStatus.pending => 'pending',
+        DriverVerificationStatus.approved => 'approved',
+        DriverVerificationStatus.rejected => 'rejected',
+        DriverVerificationStatus.unknown => 'unknown',
+      },
     );
   }
 
@@ -145,7 +193,8 @@ class ApiService {
       }
       final profile = await SharedPreferences.getInstance();
       final request = http.MultipartRequest(
-        'POST', Uri.parse('$base/api/driver/verifications'),
+        'POST',
+        Uri.parse('$base/api/driver/verifications'),
       )..headers['Authorization'] = 'Bearer $token';
       request.fields.addAll({
         'document_type': documentType,
@@ -153,14 +202,22 @@ class ApiService {
         'driver_name': profile.getString('user_name')?.trim() ?? '',
         'driver_phone': profile.getString('user_phone')?.trim() ?? '',
       });
-      request.files.add(http.MultipartFile.fromBytes(
-        'document_image', documentImage, filename: 'document.jpg',
-        contentType: MediaType('image', 'jpeg'),
-      ));
-      request.files.add(http.MultipartFile.fromBytes(
-        'selfie_image', selfieImage, filename: 'selfie.jpg',
-        contentType: MediaType('image', 'jpeg'),
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'document_image',
+          documentImage,
+          filename: 'document.jpg',
+          contentType: MediaType('image', 'jpeg'),
+        ),
+      );
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'selfie_image',
+          selfieImage,
+          filename: 'selfie.jpg',
+          contentType: MediaType('image', 'jpeg'),
+        ),
+      );
 
       final total = request.contentLength;
       final body = request.finalize();
@@ -192,16 +249,33 @@ class ApiService {
       try {
         decoded = jsonDecode(responseBody);
       } on FormatException {
-        if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; invalid JSON response');
-        return {'ok': false, 'code': 'INVALID_RESPONSE', 'status': response.statusCode};
+        if (kDebugMode)
+          debugPrint(
+            '[Verification] HTTP ${response.statusCode}; invalid JSON response',
+          );
+        return {
+          'ok': false,
+          'code': 'INVALID_RESPONSE',
+          'status': response.statusCode,
+        };
       }
       if (decoded is! Map<String, dynamic>) {
-        if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; unexpected response');
-        return {'ok': false, 'code': 'INVALID_RESPONSE', 'status': response.statusCode};
+        if (kDebugMode)
+          debugPrint(
+            '[Verification] HTTP ${response.statusCode}; unexpected response',
+          );
+        return {
+          'ok': false,
+          'code': 'INVALID_RESPONSE',
+          'status': response.statusCode,
+        };
       }
       handleGuardResponse(decoded);
       final code = apiErrorCode(decoded);
-      if (kDebugMode) debugPrint('[Verification] HTTP ${response.statusCode}; code=${code ?? 'OK'}');
+      if (kDebugMode)
+        debugPrint(
+          '[Verification] HTTP ${response.statusCode}; code=${code ?? 'OK'}',
+        );
       return {
         'ok': response.statusCode == 200 || response.statusCode == 201,
         'status': response.statusCode,
@@ -234,7 +308,8 @@ class ApiService {
       // Wait for Firebase to restore the persisted Google session on cold
       // start. This observes the existing session and never starts a sign-in
       // flow or creates a second Firebase account.
-      final user = auth.currentUser ??
+      final user =
+          auth.currentUser ??
           await auth.authStateChanges().first.timeout(
             const Duration(seconds: 8),
           );
@@ -249,7 +324,9 @@ class ApiService {
       return token;
     } catch (error) {
       _firebaseAuthFailure = error.toString();
-      debugPrint('[ApiService] Could not read the current Firebase session: $error');
+      debugPrint(
+        '[ApiService] Could not read the current Firebase session: $error',
+      );
       return null;
     }
   }
@@ -351,16 +428,6 @@ class ApiService {
       final base = await resolveBaseUrl();
       final uri = Uri.parse('$base/api/trips');
       requestUrl = uri.toString();
-      // Render's free service may be asleep. Wake it first so a cold start
-      // does not make a valid announcement look like a local-only save.
-      try {
-        await http
-            .get(Uri.parse('$base/api/health'))
-            .timeout(const Duration(seconds: 45));
-      } catch (_) {
-        // Continue with the publish request; it is the authoritative result.
-      }
-
       // Keep the verified Firebase owner on the trip so the same signed-in
       // user can later start it.
       final headers = await _freshAuthenticatedHeaders();
@@ -385,11 +452,7 @@ class ApiService {
         'availableSeats=${payload['available_seats']}',
       );
       final response = await http
-          .post(
-            uri,
-            headers: headers,
-            body: requestBody,
-          )
+          .post(uri, headers: headers, body: requestBody)
           .timeout(const Duration(seconds: 45));
       dynamic responseData;
       try {
@@ -437,7 +500,8 @@ class ApiService {
       final base = await resolveBaseUrl();
       final token = await firebaseIdToken();
       if (token == null || token.isEmpty) {
-        if (kDebugMode) debugPrint('[ApiService] uploadTripPhotos failed: no Firebase token');
+        if (kDebugMode)
+          debugPrint('[ApiService] uploadTripPhotos failed: no Firebase token');
         return null;
       }
       final request = http.MultipartRequest(
@@ -461,11 +525,12 @@ class ApiService {
           contentType: MediaType('image', 'webp'),
         ),
       ]);
-      final streamedResponse = await request
-          .send()
-          .timeout(const Duration(seconds: 45));
-      final response = await http.Response.fromStream(streamedResponse)
-          .timeout(const Duration(seconds: 15));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 45),
+      );
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      ).timeout(const Duration(seconds: 15));
       if (kDebugMode) {
         debugPrint(
           '[ApiService] uploadTripPhotos response: tripId=$tripId; '
@@ -501,14 +566,17 @@ class ApiService {
         'POST',
         Uri.parse('$base/api/users/${Uri.encodeComponent(user.uid)}/avatar'),
       )..headers['Authorization'] = 'Bearer $token';
-      request.files.add(http.MultipartFile.fromBytes(
-        'file',
-        bytes,
-        filename: 'avatar.webp',
-        contentType: MediaType('image', 'webp'),
-      ));
-      final response = await http.Response.fromStream(await request.send())
-          .timeout(const Duration(seconds: 30));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: 'avatar.webp',
+          contentType: MediaType('image', 'webp'),
+        ),
+      );
+      final response = await http.Response.fromStream(
+        await request.send(),
+      ).timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) return null;
       final payload = jsonDecode(response.body);
       return payload is Map<String, dynamic>
@@ -526,11 +594,15 @@ class ApiService {
       final headers = await _freshAuthenticatedHeaders();
       if (user == null || headers == null) return false;
       final base = await resolveBaseUrl();
-      final response = await http.post(
-        Uri.parse('$base/api/users/${Uri.encodeComponent(user.uid)}/push-token'),
-        headers: headers,
-        body: jsonEncode({'token': token}),
-      ).timeout(const Duration(seconds: 20));
+      final response = await http
+          .post(
+            Uri.parse(
+              '$base/api/users/${Uri.encodeComponent(user.uid)}/push-token',
+            ),
+            headers: headers,
+            body: jsonEncode({'token': token}),
+          )
+          .timeout(const Duration(seconds: 20));
       return response.statusCode == 200;
     } catch (error) {
       debugPrint('[ApiService] Push token registration failed: $error');
@@ -543,17 +615,20 @@ class ApiService {
       final base = await resolveBaseUrl();
       final headers = await _freshAuthenticatedHeaders();
       if (headers == null) return const [];
-      final response = await http.get(
-        Uri.parse('$base/api/driver/notifications'),
-        headers: headers..remove('Content-Type'),
-      ).timeout(const Duration(seconds: 20));
+      final response = await http
+          .get(
+            Uri.parse('$base/api/driver/notifications'),
+            headers: headers..remove('Content-Type'),
+          )
+          .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return const [];
       final payload = jsonDecode(response.body);
       final notifications = payload is Map ? payload['notifications'] : null;
       if (notifications is! List) return const [];
-      return notifications.whereType<Map>().map(
-        (item) => Map<String, dynamic>.from(item),
-      ).toList(growable: false);
+      return notifications
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
     } catch (_) {
       return const [];
     }
@@ -609,7 +684,9 @@ class ApiService {
       debugPrint('[ApiService] earnings failed: ${decoded['error']}');
     } catch (error, stackTrace) {
       // Preserve a distinction between unavailable real data and zero income.
-      debugPrint('[ApiService] earnings request failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace');
+      debugPrint(
+        '[ApiService] earnings request failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace',
+      );
     }
     return null;
   }
@@ -639,19 +716,8 @@ class ApiService {
         'firebaseUid=${currentUid ?? "unavailable"}; '
         'bearerTokenPresent=true',
       );
-      // Wake the hosted service before the authenticated start request.
-      try {
-        await http
-            .get(Uri.parse('$base/api/health'))
-            .timeout(const Duration(seconds: 45));
-      } catch (_) {
-        // The protected start request below determines whether it is usable.
-      }
       final response = await http
-          .post(
-            uri,
-            headers: headers,
-          )
+          .post(uri, headers: headers)
           .timeout(const Duration(seconds: 45));
       debugPrint(
         '[ApiService] startTrip response: url=$requestUrl; '
@@ -663,7 +729,8 @@ class ApiService {
       } on FormatException catch (error) {
         return {
           'ok': false,
-          'error': 'Server returned non-JSON response '
+          'error':
+              'Server returned non-JSON response '
               '(HTTP ${response.statusCode}): '
               '${response.body.isEmpty ? error.message : response.body}',
         };
@@ -674,21 +741,18 @@ class ApiService {
           final message = response.statusCode == 403
               ? 'You are not the driver who created this trip. If this is your trip, it may need its owner record repaired.'
               : response.statusCode == 401
-                  ? 'Your sign-in expired. Please sign in again and retry.'
-                  : serverError?.isNotEmpty == true
-                      ? serverError!
-                      : response.body;
-          return {
-          ...decoded,
-          'ok': false,
-          'error': message,
-          };
+              ? 'Your sign-in expired. Please sign in again and retry.'
+              : serverError?.isNotEmpty == true
+              ? serverError!
+              : response.body;
+          return {...decoded, 'ok': false, 'error': message};
         }
         return decoded;
       }
       return {
         'ok': false,
-        'error': 'Unexpected server response (HTTP ${response.statusCode}): ${response.body}',
+        'error':
+            'Unexpected server response (HTTP ${response.statusCode}): ${response.body}',
       };
     } catch (error, stackTrace) {
       debugPrint(
@@ -710,28 +774,28 @@ class ApiService {
       if (headers == null) {
         return {'ok': false, 'error': _firebaseAuthErrorMessage};
       }
-      final healthUrl = '$base/api/health';
-      final health = await http.get(Uri.parse(healthUrl))
-          .timeout(const Duration(seconds: 45));
-      final healthResult = _decodeApiResponse(health, healthUrl);
-      if (healthResult['ok'] != true) {
-        return {'ok': false, 'error': healthResult['error']};
-      }
       requestUrl = '$base/api/trips/${Uri.encodeComponent(tripId)}/complete';
       final response = await http
-          .post(
-            Uri.parse(requestUrl),
-            headers: headers,
-          )
+          .post(Uri.parse(requestUrl), headers: headers)
           .timeout(const Duration(seconds: 45));
       final decoded = _decodeApiResponse(response, requestUrl);
       if (decoded['ok'] != true) {
-        return {'ok': false, 'error': decoded['error']};
+        return {
+          'ok': false,
+          'error': decoded['error'],
+          'status': response.statusCode,
+        };
       }
       return decoded['data'] as Map<String, dynamic>;
     } catch (error, stackTrace) {
-      debugPrint('[ApiService] trip completion failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace');
-      return {'ok': false, 'error': 'Could not reach the server to complete this trip. Check the connection and retry.'};
+      debugPrint(
+        '[ApiService] trip completion failed: url=${requestUrl ?? 'unresolved'}; error=$error\n$stackTrace',
+      );
+      return {
+        'ok': false,
+        'error':
+            'Could not reach the server to complete this trip. Check the connection and retry.',
+      };
     }
   }
 
@@ -740,32 +804,53 @@ class ApiService {
     String requestUrl,
   ) {
     final contentType = response.headers['content-type'] ?? '';
-    final isJson = RegExp(r'application/(?:[a-z0-9.+-]*\+)?json', caseSensitive: false)
-        .hasMatch(contentType);
+    final isJson = RegExp(
+      r'application/(?:[a-z0-9.+-]*\+)?json',
+      caseSensitive: false,
+    ).hasMatch(contentType);
     if (!isJson) {
-      final message = 'Server returned ${contentType.isEmpty ? 'an unknown content type' : contentType} '
+      final message =
+          'Server returned ${contentType.isEmpty ? 'an unknown content type' : contentType} '
           '(HTTP ${response.statusCode}) for $requestUrl. Check the backend address and deployment.';
-      debugPrint('[ApiService] non-JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType; location=${response.headers['location'] ?? ''}');
+      debugPrint(
+        '[ApiService] non-JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType; location=${response.headers['location'] ?? ''}',
+      );
       return {'ok': false, 'error': message};
     }
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
-        return {'ok': false, 'error': 'Server returned an invalid JSON object (HTTP ${response.statusCode}).'};
+        return {
+          'ok': false,
+          'error':
+              'Server returned an invalid JSON object (HTTP ${response.statusCode}).',
+        };
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return {
           'ok': false,
-          'error': decoded['error']?.toString() ?? 'Server request failed (HTTP ${response.statusCode}).',
+          'error':
+              decoded['error']?.toString() ??
+              'Server request failed (HTTP ${response.statusCode}).',
         };
       }
       if (decoded['ok'] == false) {
-        return {'ok': false, 'error': decoded['error']?.toString() ?? 'Server rejected the request.'};
+        return {
+          'ok': false,
+          'error':
+              decoded['error']?.toString() ?? 'Server rejected the request.',
+        };
       }
       return {'ok': true, 'data': decoded};
     } on FormatException {
-      debugPrint('[ApiService] malformed JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType');
-      return {'ok': false, 'error': 'Server returned malformed JSON (HTTP ${response.statusCode}). Please retry.'};
+      debugPrint(
+        '[ApiService] malformed JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType',
+      );
+      return {
+        'ok': false,
+        'error':
+            'Server returned malformed JSON (HTTP ${response.statusCode}). Please retry.',
+      };
     }
   }
 
@@ -796,6 +881,8 @@ class ApiService {
   }) async {
     try {
       final base = await resolveBaseUrl();
+      final headers = await _freshAuthenticatedHeaders();
+      if (headers == null) return false;
       final query = <String, String>{
         if (driverId != null && driverId.isNotEmpty) 'driver_id': driverId,
         if (passengerPhone != null && passengerPhone.isNotEmpty)
@@ -805,7 +892,7 @@ class ApiService {
         '$base/api/bookings',
       ).replace(queryParameters: query);
       final response = await http
-          .delete(uri)
+          .delete(uri, headers: headers..remove('Content-Type'))
           .timeout(const Duration(seconds: 20));
       return response.statusCode == 200;
     } catch (_) {
@@ -832,7 +919,8 @@ class ApiService {
       } catch (_) {
         // The booking request below remains the source of truth.
       }
-      final headers = await _freshAuthenticatedHeaders() ??
+      final headers =
+          await _freshAuthenticatedHeaders() ??
           {'Content-Type': 'application/json'};
       final response = await http
           .post(
@@ -942,6 +1030,25 @@ class ApiService {
     return const [];
   }
 
+  static Future<String?> findActiveDriverTripId({
+    required String fromLocation,
+    required String toLocation,
+    required String departureTime,
+  }) async {
+    final ownerUid = FirebaseAuth.instance.currentUser?.uid;
+    if (ownerUid == null) return null;
+    final trips = await fetchTrips();
+    final matches = trips.where((trip) {
+      return trip['driver_id']?.toString() == ownerUid &&
+          trip['from_location']?.toString() == fromLocation &&
+          trip['to_location']?.toString() == toLocation &&
+          trip['departure_time']?.toString() == departureTime;
+    }).toList();
+    if (matches.length != 1) return null;
+    final id = matches.single['id']?.toString();
+    return id == null || id.isEmpty ? null : id;
+  }
+
   /// Deletes a trip on the backend via REST: `http.delete('$base/api/trips/$tripId')`.
   ///
   /// This is the PRIMARY delete path used when the driver taps delete — it
@@ -955,7 +1062,9 @@ class ApiService {
 
   /// Deletes a trip and exposes diagnostics to the caller. HTTP 404 means the
   /// announcement is already absent, so it is treated as an idempotent success.
-  static Future<Map<String, dynamic>> deleteTripWithResult(String tripId) async {
+  static Future<Map<String, dynamic>> deleteTripWithResult(
+    String tripId,
+  ) async {
     String url = 'unresolved';
     try {
       final base = await resolveBaseUrl();
@@ -1015,7 +1124,10 @@ class ApiService {
             '[ApiService] method=DELETE url=$url attempt=$attempt '
             'status=exception body=$error bearerTokenPresent=true\n$stackTrace',
           );
-          lastFailure = {'ok': false, 'error': 'Could not reach the server: $error'};
+          lastFailure = {
+            'ok': false,
+            'error': 'Could not reach the server: $error',
+          };
         }
       }
       return lastFailure;

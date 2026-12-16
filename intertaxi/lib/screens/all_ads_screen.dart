@@ -123,7 +123,11 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAds();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _loadAds();
+      });
+    });
     _newTripSubscription = SocketService.instance.onNewTrip.listen((trip) {
       if (!mounted) return;
       final item = _AdItem.fromTrip(trip);
