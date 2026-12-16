@@ -533,8 +533,13 @@ class SocketService {
       debugPrint('[SocketService] Cannot book_trip — not connected');
       return {'ok': false, 'error': 'Not connected to the server'};
     }
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    if (token == null || token.isEmpty) {
+      return {'ok': false, 'error': 'Authentication required'};
+    }
     final payload = <String, dynamic>{
       'trip_id': tripId,
+      'token': token,
       if (passengerName != null) 'passenger_name': passengerName,
       if (passengerPhone != null) 'passenger_phone': passengerPhone,
     };

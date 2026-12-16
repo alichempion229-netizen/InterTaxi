@@ -30,7 +30,7 @@ from flask_socketio import SocketIO, emit, join_room
 from sqlalchemy import MetaData, Table, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 from models import (
-    db, Trip, Booking, UserProfile, DriverVerification, DriverNotification,
+    db, Trip, Booking, Earning, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt,
 )
@@ -145,6 +145,7 @@ def create_tables():
             'car_thumb_side': "VARCHAR(512) NULL",
             'owner_uid': "VARCHAR(128) NULL",
             'started_at': "TIMESTAMP NULL",
+            'completed_at': "TIMESTAMP NULL",
         }
         for column_name, definition in new_columns.items():
             if column_name not in existing_columns:
@@ -154,6 +155,19 @@ def create_tables():
                         f'{column_name} {definition}'
                     )
                 )
+        db.session.commit()
+        earning_columns = {
+            column['name']
+            for column in inspect(db.engine).get_columns('earnings')
+        }
+        for column_name, definition in {
+            'seats': 'INTEGER DEFAULT 0 NOT NULL',
+            'price_per_seat': 'INTEGER DEFAULT 0 NOT NULL',
+        }.items():
+            if column_name not in earning_columns:
+                db.session.execute(text(
+                    f'ALTER TABLE earnings ADD COLUMN {column_name} {definition}'
+                ))
         db.session.commit()
         verification_columns = {
             column['name']
@@ -1169,6 +1183,127 @@ def start_trip_rest(trip_id):
     }, 200
 
 
+def _complete_trip_for_owner(trip_id, owner_uid):
+    trip = Trip.query.filter_by(id=trip_id).with_for_update().first()
+    if trip is None:
+        return None, None, False, ({'ok': False, 'error': 'Trip not found'}, 404)
+    if trip.owner_uid != owner_uid:
+        return None, None, False, ({'ok': False, 'error': 'Not authorized'}, 403)
+
+    earning = Earning.query.filter_by(trip_id=trip.id).first()
+    if trip.status == 'completed':
+        if earning is None:
+            return None, None, False, ({'ok': False, 'error': 'Completion record is missing'}, 409)
+        return trip, earning, False, None
+    if trip.status not in {'active', 'booked'}:
+        return None, None, False, ({'ok': False, 'error': 'Trip cannot be completed'}, 409)
+    if trip.started_at is None:
+        return None, None, False, ({'ok': False, 'error': 'Trip has not been started'}, 409)
+
+    seats = int(db.session.query(
+        db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
+    ).filter_by(trip_id=trip.id, status='approved').scalar() or 0)
+    price_per_seat = max(int(trip.price or 0), 0)
+    completed_at = datetime.utcnow()
+    trip.status = 'completed'
+    trip.completed_at = completed_at
+    earning = Earning(
+        trip_id=trip.id,
+        driver_id=trip.driver_id,
+        owner_uid=owner_uid,
+        from_location=trip.from_location,
+        to_location=trip.to_location,
+        seats=seats,
+        price_per_seat=price_per_seat,
+        amount=price_per_seat * seats,
+        created_at=completed_at,
+    )
+    db.session.add(earning)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        trip = db.session.get(Trip, trip_id)
+        earning = Earning.query.filter_by(trip_id=trip_id).first()
+        if trip is not None and trip.owner_uid == owner_uid and earning is not None:
+            return trip, earning, False, None
+        return None, None, False, ({'ok': False, 'error': 'Trip completion conflict'}, 409)
+    return trip, earning, True, None
+
+
+def _emit_trip_completed(trip, earning):
+    payload = {
+        'trip_id': trip.id,
+        'driver_id': trip.driver_id,
+        'completed_at': earning.created_at.isoformat() + 'Z',
+    }
+    for booking in Booking.query.filter_by(trip_id=trip.id, status='approved').all():
+        socketio.emit(
+            'trip_completed',
+            {**payload, 'booking_id': booking.id, 'driver_name': trip.driver_name},
+            room=f'passenger:{booking.passenger_phone}',
+        )
+    socketio.emit('trip_completed', payload, room=f'driver:{trip.owner_uid}')
+
+
+@app.route('/api/trips/<trip_id>/complete', methods=['POST'])
+def complete_trip_rest(trip_id):
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    trip, earning, created, error = _complete_trip_for_owner(trip_id, owner_uid)
+    if error:
+        return error
+    if created:
+        _emit_trip_completed(trip, earning)
+    return {'ok': True, **earning.to_dict()}, 200
+
+
+@app.route('/api/earnings', methods=['GET'])
+@app.route('/api/drivers/<driver_id>/earnings', methods=['GET'])
+def get_driver_earnings(driver_id=None):
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+
+    period = request.args.get('period', 'all').strip().lower()
+    now = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=5)))
+    start = None
+    end = None
+    if period == 'day':
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+    elif period == 'week':
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=7)
+    elif period == 'month':
+        start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        end = (
+            start.replace(year=start.year + 1, month=1)
+            if start.month == 12
+            else start.replace(month=start.month + 1)
+        )
+    elif period == 'year':
+        start = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+        end = start.replace(year=start.year + 1)
+    elif period != 'all':
+        return {'ok': False, 'error': 'Invalid earnings period'}, 400
+
+    query = Earning.query.filter_by(owner_uid=owner_uid)
+    if start is not None:
+        start_utc = start.astimezone(timezone.utc).replace(tzinfo=None)
+        end_utc = end.astimezone(timezone.utc).replace(tzinfo=None)
+        query = query.filter(Earning.created_at >= start_utc)
+        query = query.filter(Earning.created_at < end_utc)
+    earnings = query.order_by(Earning.created_at.desc()).all()
+    rows = [earning.to_dict() for earning in earnings]
+    return {'total': sum(row['amount'] for row in rows), 'trips': rows}, 200
+
+
 @app.route('/api/trips/search', methods=['GET'])
 def search_trips_rest():
     """Search active trips by from/to location (case-insensitive partial match)."""
@@ -1199,7 +1334,7 @@ def book_trip_rest(trip_id):
     return {'trip': trip.to_dict()}, 200
 
 
-def _create_booking(data, passenger_uid=None):
+def _create_booking(data, passenger_uid):
     """Persist a booking and notify connected drivers after commit."""
     if not isinstance(data, dict):
         return None, 'Invalid payload — expected JSON object'
@@ -1282,11 +1417,9 @@ def get_bookings_rest():
 
 @app.route('/api/bookings', methods=['POST'])
 def create_booking_rest():
-    passenger_uid = None
-    if request.headers.get('Authorization'):
-        passenger_uid, auth_error = _firebase_uid_from_request()
-        if auth_error:
-            return auth_error
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
     result, error = _create_booking(
         request.get_json(silent=True) or {}, passenger_uid=passenger_uid
     )
@@ -1300,13 +1433,25 @@ def create_booking_rest():
 def delete_bookings_rest():
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
-    eligibility_error = _driver_eligibility_error(owner_uid)
-    if eligibility_error:
-        return eligibility_error
-    owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid).subquery()
-    query = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids))
-    deleted = query.delete(synchronize_session=False)
+        return _api_error('AUTH_REQUIRED', 'A valid Firebase token is required.', 401)
+    driver_id = request.args.get('driver_id', '').strip()
+    passenger_phone = request.args.get('passenger_phone', '').strip()
+    if bool(driver_id) == bool(passenger_phone):
+        return _api_error('INVALID_BOOKING_OWNER', 'Select one booking owner.', 400)
+    if driver_id:
+        eligibility_error = _driver_eligibility_error(owner_uid)
+        if eligibility_error:
+            return eligibility_error
+        owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid)
+        bookings = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids)).all()
+    else:
+        bookings = Booking.query.filter_by(
+            passenger_uid=owner_uid,
+            passenger_phone=passenger_phone,
+        ).all()
+    deleted = len(bookings)
+    for booking in bookings:
+        db.session.delete(booking)
     db.session.commit()
     return {'ok': True, 'deleted': deleted}, 200
 
@@ -1427,6 +1572,28 @@ def handle_connect(auth=None):
 @socketio.on('disconnect')
 def handle_disconnect():
     logger.info(f'Client disconnected: {request.sid}')
+
+
+@socketio.on('end_trip_broadcast')
+def handle_end_trip_broadcast(data):
+    data = data if isinstance(data, dict) else {}
+    trip_id = str(data.get('trip_id', '')).strip()
+    token = str(data.get('id_token', '')).strip()
+    if not trip_id or not token:
+        return {'ok': False, 'error': 'Trip and authentication are required'}
+    try:
+        owner_uid = _firebase_uid_for_token(token)
+    except Exception:
+        return {'ok': False, 'error': 'Not authorized'}
+    if _driver_eligibility_error(owner_uid):
+        return {'ok': False, 'error': 'Driver verification is required'}
+    trip, earning, created, error = _complete_trip_for_owner(trip_id, owner_uid)
+    if error:
+        response, status = error
+        return {'ok': False, 'error': response.get('error'), 'status': status}
+    if created:
+        _emit_trip_completed(trip, earning)
+    return {'ok': True, **earning.to_dict()}
 
 
 @socketio.on('post_trip')
@@ -1553,7 +1720,15 @@ def handle_book_trip(data):
         emit('error', {'message': 'Invalid payload — expected JSON object'})
         return
 
-    result, error = _create_booking(data)
+    token = str(data.get('token', '')).strip()
+    if not token:
+        return {'ok': False, 'error': 'Authentication required'}
+    try:
+        passenger_uid = _firebase_uid_for_token(token)
+    except Exception:
+        return {'ok': False, 'error': 'Not authorized'}
+
+    result, error = _create_booking(data, passenger_uid=passenger_uid)
     if error:
         emit('error', {'message': error})
         return

@@ -62,6 +62,7 @@ class Trip(db.Model):
     status = db.Column(db.String(16), nullable=False, default='active')
     owner_uid = db.Column(db.String(128), nullable=True, index=True)
     started_at = db.Column(db.DateTime, nullable=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def to_dict(self):
@@ -102,6 +103,7 @@ class Trip(db.Model):
             'available_seats': self.available_seats,
             'status': self.status,
             'started_at': self.started_at.isoformat() + 'Z' if self.started_at else None,
+            'completed_at': self.completed_at.isoformat() + 'Z' if self.completed_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
 
@@ -146,6 +148,38 @@ class Booking(db.Model):
             'decision_message': self.decision_message,
             'requested_seats': self.requested_seats,
             'created_at': self.created_at.isoformat() if self.created_at else '',
+        }
+
+
+class Earning(db.Model):
+    """Immutable earnings snapshot recorded when a driver's trip completes."""
+
+    __tablename__ = 'earnings'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    trip_id = db.Column(db.String(36), unique=True, nullable=False, index=True)
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    owner_uid = db.Column(db.String(128), nullable=False, index=True)
+    from_location = db.Column(db.String(256), nullable=False, default='')
+    to_location = db.Column(db.String(256), nullable=False, default='')
+    seats = db.Column(db.Integer, nullable=False, default=0)
+    price_per_seat = db.Column(db.Integer, nullable=False, default=0)
+    amount = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'trip_id': self.trip_id,
+            'driver_id': self.driver_id,
+            'from_location': self.from_location,
+            'to_location': self.to_location,
+            'seats': self.seats,
+            'price_per_seat': self.price_per_seat,
+            'amount': self.amount,
+            'earnings': self.amount,
+            'completed_at': self.created_at.isoformat() + 'Z' if self.created_at else None,
+            'created_at': self.created_at.isoformat() + 'Z' if self.created_at else None,
         }
 
 
