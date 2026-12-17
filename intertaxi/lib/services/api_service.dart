@@ -691,6 +691,29 @@ class ApiService {
     return null;
   }
 
+  static Future<bool> deleteDriverEarning({required String tripId}) async {
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _freshAuthenticatedHeaders();
+      if (headers == null) return false;
+      final uri = Uri.parse(
+        '$base/api/earnings/${Uri.encodeComponent(tripId)}',
+      );
+      final response = await http
+          .delete(uri, headers: headers)
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return false;
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic> && decoded['ok'] == true;
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[ApiService] earnings deletion failed: tripId=$tripId; '
+        'error=$error\n$stackTrace',
+      );
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> startTrip({
     required String tripId,
   }) async {

@@ -1322,6 +1322,22 @@ def get_driver_earnings(driver_id=None):
     return {'total': sum(row['amount'] for row in rows), 'trips': rows}, 200
 
 
+@app.route('/api/earnings/<trip_id>', methods=['DELETE'])
+def delete_driver_earning(trip_id):
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    earning = Earning.query.filter_by(
+        trip_id=trip_id,
+        owner_uid=owner_uid,
+    ).first()
+    if earning is None:
+        return {'ok': True, 'deleted': False}, 200
+    db.session.delete(earning)
+    db.session.commit()
+    return {'ok': True, 'deleted': True}, 200
+
+
 @app.route('/api/trips/search', methods=['GET'])
 def search_trips_rest():
     """Search active trips by from/to location (case-insensitive partial match)."""
