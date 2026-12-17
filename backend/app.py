@@ -1231,6 +1231,24 @@ def _complete_trip_for_owner(trip_id, owner_uid):
     return trip, earning, True, None
 
 
+def _earning_with_trip_capacity(earning):
+    data = earning.to_dict()
+    trip = db.session.get(Trip, earning.trip_id)
+    if trip is None:
+        return data
+    booked_seats = max(int(earning.seats or 0), 0)
+    available_seats = max(int(trip.available_seats or 0), 0)
+    seats = booked_seats + available_seats
+    price_per_seat = max(int(earning.price_per_seat or 0), 0)
+    amount = seats * price_per_seat
+    data.update({
+        'seats': seats,
+        'amount': amount,
+        'earnings': amount,
+    })
+    return data
+
+
 def _emit_trip_completed(trip, earning):
     payload = {
         'trip_id': trip.id,
@@ -1259,7 +1277,7 @@ def complete_trip_rest(trip_id):
         return error
     if created:
         _emit_trip_completed(trip, earning)
-    return {'ok': True, **earning.to_dict()}, 200
+    return {'ok': True, **_earning_with_trip_capacity(earning)}, 200
 
 
 @app.route('/api/earnings', methods=['GET'])
@@ -1300,7 +1318,7 @@ def get_driver_earnings(driver_id=None):
         query = query.filter(Earning.created_at >= start_utc)
         query = query.filter(Earning.created_at < end_utc)
     earnings = query.order_by(Earning.created_at.desc()).all()
-    rows = [earning.to_dict() for earning in earnings]
+    rows = [_earning_with_trip_capacity(earning) for earning in earnings]
     return {'total': sum(row['amount'] for row in rows), 'trips': rows}, 200
 
 
