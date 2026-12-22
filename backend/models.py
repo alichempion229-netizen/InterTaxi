@@ -15,9 +15,20 @@ class UserProfile(db.Model):
     uid = db.Column(db.String(128), primary_key=True)
     avatar_url = db.Column(db.String(512), nullable=True)
     push_token = db.Column(db.String(512), nullable=True)
+    first_name = db.Column(db.String(128), nullable=True)
+    last_name = db.Column(db.String(128), nullable=True)
+    phone = db.Column(db.String(32), nullable=True)
+    birth_year = db.Column(db.String(8), nullable=True)
+    gender = db.Column(db.String(32), nullable=True)
+    role = db.Column(db.String(16), nullable=True)
 
     def to_dict(self):
-        return {'uid': self.uid, 'avatar_url': _upload_url(self.avatar_url)}
+        return {
+            'uid': self.uid, 'avatar_url': _upload_url(self.avatar_url),
+            'first_name': self.first_name, 'last_name': self.last_name,
+            'phone': self.phone, 'birth_year': self.birth_year,
+            'gender': self.gender, 'role': self.role,
+        }
 
 
 class Trip(db.Model):

@@ -272,6 +272,15 @@ def create_tables():
                         f'{column_name} VARCHAR(512) NULL'
                     )
                 )
+        for column_name, definition in {
+            'first_name': 'VARCHAR(128) NULL', 'last_name': 'VARCHAR(128) NULL',
+            'phone': 'VARCHAR(32) NULL', 'birth_year': 'VARCHAR(8) NULL',
+            'gender': 'VARCHAR(32) NULL', 'role': 'VARCHAR(16) NULL',
+        }.items():
+            if column_name not in profile_existing:
+                db.session.execute(text(
+                    f'ALTER TABLE user_profiles ADD COLUMN {column_name} {definition}'
+                ))
         db.session.commit()
 
 
@@ -1085,7 +1094,7 @@ def upload_trip_photos(trip_id):
             shutil.rmtree(staging_directory, ignore_errors=True)
 
 
-@app.route('/api/users/<user_id>', methods=['GET'])
+@app.route('/api/users/<user_id>', methods=['GET', 'PUT'])
 def get_user_profile(user_id):
     owner_uid, error = _firebase_uid_from_request()
     if error:
@@ -1093,6 +1102,14 @@ def get_user_profile(user_id):
     if owner_uid != user_id:
         return {'ok': False, 'error': 'Not authorized'}, 403
     profile = db.session.get(UserProfile, user_id)
+    if request.method == 'PUT':
+        data = request.get_json(silent=True) or {}
+        profile = profile or UserProfile(uid=user_id)
+        for field in ('first_name', 'last_name', 'phone', 'birth_year', 'gender', 'role'):
+            if field in data:
+                setattr(profile, field, str(data[field]).strip()[:128])
+        db.session.add(profile)
+        db.session.commit()
     return {'user': profile.to_dict() if profile else {'uid': user_id, 'avatar_url': None}}, 200
 
 
