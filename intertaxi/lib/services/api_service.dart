@@ -691,6 +691,29 @@ class ApiService {
     return null;
   }
 
+  static Future<Map<String, dynamic>?> fetchUserProfile() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final headers = await _freshAuthenticatedHeaders();
+      if (user == null || headers == null) return null;
+      final base = await resolveBaseUrl();
+      final response = await http.get(Uri.parse('$base/api/users/${Uri.encodeComponent(user.uid)}'), headers: headers).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body);
+      return data is Map && data['user'] is Map ? Map<String, dynamic>.from(data['user']) : null;
+    } catch (_) { return null; }
+  }
+
+  static Future<void> saveUserProfile(Map<String, String> profile) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final headers = await _freshAuthenticatedHeaders();
+      if (user == null || headers == null) return;
+      final base = await resolveBaseUrl();
+      await http.put(Uri.parse('$base/api/users/${Uri.encodeComponent(user.uid)}'), headers: headers, body: jsonEncode(profile)).timeout(const Duration(seconds: 15));
+    } catch (_) {}
+  }
+
   static Future<bool> deleteDriverEarning({required String tripId}) async {
     try {
       final base = await resolveBaseUrl();

@@ -1,4 +1,4 @@
-import 'package:intertaxi/app_icons.dart';
+﻿import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -30,7 +30,6 @@ import 'screens/passenger_home_screen.dart';
 import 'screens/driver_earnings_screen.dart';
 import 'screens/driver_verification_screen.dart';
 import 'models/driver_verification.dart';
-import 'screens/server_settings_screen.dart';
 import 'screens/google_sign_in_screen.dart';
 import 'screens/role_selection_screen.dart' as role_selection;
 import 'models/car_brand.dart';
@@ -50,6 +49,7 @@ import 'services/user_role.dart';
 import 'widgets/app_bottom_nav.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
+import 'widgets/splash_view.dart';
 import 'widgets/city_selection_modal.dart';
 import 'data/tajik_location_coordinates.dart';
 import 'utils/app_route.dart';
@@ -141,8 +141,9 @@ class _AnimatedCarLoadingState extends State<_AnimatedCarLoading>
   }
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final splashBackgroundPreload = _preloadSplashBackground();
   _firebaseInitialization = Firebase.initializeApp()
       .timeout(const Duration(seconds: 15))
       .then((_) => true)
@@ -154,9 +155,35 @@ void main() {
   ApiService.onDriverVerificationRequired = _showDriverVerificationGate;
   PushNotificationService.onVerificationNotificationTap =
       _openVerificationFromNotification;
+  await splashBackgroundPreload;
   runApp(const InterTaxiApp());
   unawaited(_configureSystemUi());
   unawaited(_initializePushNotifications());
+}
+
+Future<void> _preloadSplashBackground() async {
+  final imageStream = const AssetImage('assets/alice.png').resolve(
+    ImageConfiguration.empty,
+  );
+  final firstImage = Completer<void>();
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (imageInfo, synchronousCall) {
+      imageInfo.dispose();
+      if (!firstImage.isCompleted) firstImage.complete();
+      imageStream.removeListener(listener);
+    },
+    onError: (Object error, StackTrace? stackTrace) {
+      if (!firstImage.isCompleted) firstImage.completeError(error, stackTrace);
+      imageStream.removeListener(listener);
+    },
+  );
+  imageStream.addListener(listener);
+  try {
+    await firstImage.future.timeout(const Duration(milliseconds: 250));
+  } catch (_) {
+    imageStream.removeListener(listener);
+  }
 }
 
 Future<void> _configureSystemUi() async {
@@ -506,6 +533,9 @@ Future<void> _openVerificationFromNotification() async {
 
 void _openDriverHome(String name, String phone) {
   _driverVerificationGateOpen = false;
+  SharedPreferences.getInstance().then(
+    (prefs) => prefs.remove('registration_step'),
+  );
   final navigator = _appNavigatorKey.currentState;
   if (navigator == null) return;
   AppRoute.replaceAll<void>(
@@ -552,9 +582,10 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final DateTime _startupTime;
   late final AnimationController _splashController;
-  late final Animation<double> _loaderRotation;
   bool _entranceStarted = false;
   bool _didNavigate = false;
+  bool _backgroundPrecacheStarted = false;
+  DateTime? _splashAnimationEnd;
 
   @override
   void initState() {
@@ -564,12 +595,24 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2850),
     );
-    _loaderRotation = CurvedAnimation(
-      parent: _splashController,
-      curve: const Interval(1650 / 2850, 1, curve: Curves.linear),
-    );
-    _startEntranceAnimation();
     unawaited(_navigateToHome().catchError(_recoverStartupFailure));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_backgroundPrecacheStarted) return;
+    _backgroundPrecacheStarted = true;
+    Future.wait<void>([
+      precacheImage(const AssetImage('assets/alice.png'), context),
+      precacheImage(const AssetImage('assets/splash_anim.webp'), context),
+    ])
+        .timeout(const Duration(milliseconds: 300))
+        .catchError((Object _) {})
+        .whenComplete(() {
+          if (!mounted) return;
+          _startEntranceAnimation();
+        });
   }
 
   void _startEntranceAnimation() {
@@ -594,7 +637,10 @@ class _SplashScreenState extends State<SplashScreen>
 
     // Registration is an existing, functional recovery route. It keeps the
     // user inside the app if auth restoration or route replacement fails.
-    _replaceStartupRoute(const RegistrationScreen());
+    unawaited(_waitForSplashDelay().then((_) {
+      if (!mounted) return;
+      _replaceStartupRoute(const RegistrationScreen());
+    }));
   }
 
   Future<void> _waitForSplashDelay() async {
@@ -667,10 +713,91 @@ class _SplashScreenState extends State<SplashScreen>
     }
     final name = prefs.getString('user_name');
     final phone = prefs.getString('user_phone');
-    final storedRole = prefs.getString('user_role');
+    var storedRole = prefs.getString('user_role');
+    if (name == null || phone == null) {
+      final profile = await ApiService.fetchUserProfile();
+      if (profile != null) {
+        final firstName = profile['first_name']?.toString() ?? '';
+        final lastName = profile['last_name']?.toString() ?? '';
+        if (firstName.isNotEmpty || lastName.isNotEmpty) {
+          await prefs.setString('user_first_name', firstName);
+          await prefs.setString('user_last_name', lastName);
+          await prefs.setString('user_name', '$firstName $lastName'.trim());
+        }
+        for (final field in ['phone', 'birth_year', 'gender', 'role']) {
+          final value = profile[field]?.toString();
+          if (value != null && value.isNotEmpty) {
+            await prefs.setString(field == 'phone' ? 'user_phone' : 'user_$field', value);
+          }
+        }
+        storedRole ??= profile['role']?.toString();
+      }
+    }
+    final restoredName = prefs.getString('user_name');
+    final restoredPhone = prefs.getString('user_phone');
     final role = appUserRoleFromStorage(storedRole);
 
-    if (name != null && name.isNotEmpty && phone != null && phone.isNotEmpty) {
+    final registrationStep = prefs.getString('registration_step');
+    if (registrationStep == 'driver_car' &&
+        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+      _replaceStartupRoute(
+        DriverRegistrationScreen(passengerName: restoredName, passengerPhone: restoredPhone),
+        context: context,
+      );
+      return;
+    }
+    if (registrationStep == 'driver_photos' &&
+        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+      _replaceStartupRoute(
+        DriverPhotoCollectionScreen(driverName: restoredName, driverPhone: restoredPhone),
+        context: context,
+      );
+      return;
+    }
+    if (registrationStep == 'role' &&
+        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+      _replaceStartupRoute(
+        role_selection.RoleSelectionScreen(
+          passengerName: restoredName,
+          passengerPhone: restoredPhone,
+          initialRole: prefs.getString('registration_role') == 'driver'
+              ? role_selection.UserRole.driver
+              : prefs.getString('registration_role') == 'passenger'
+              ? role_selection.UserRole.passenger
+              : null,
+          onRoleSelected: (selectedRole) {
+            SharedPreferences.getInstance().then(
+              (prefs) => prefs.setString(
+                'registration_role',
+                selectedRole == role_selection.UserRole.driver
+                    ? 'driver'
+                    : 'passenger',
+              ),
+            );
+          },
+        ),
+        context: context,
+      );
+      return;
+    }
+    if (registrationStep == 'driver_verification' &&
+        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+      _replaceStartupRoute(
+        DriverVerificationScreen(
+          onboarding: true,
+          onApproved: () => _openDriverHome(restoredName, restoredPhone),
+        ),
+        context: context,
+      );
+      return;
+    }
+    if ((registrationStep == 'personal' || registrationStep == null) &&
+        (prefs.getString('registration_step') == 'personal')) {
+      _replaceStartupRoute(const RegistrationScreen(), context: context);
+      return;
+    }
+
+    if (restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
       if (role == AppUserRole.driver) {
         DriverVerificationStatus? cachedStatus;
         try {
@@ -704,8 +831,8 @@ class _SplashScreenState extends State<SplashScreen>
           if (!context.mounted) return;
           _replaceStartupRoute(
             DriverHomeScreen(
-              driverName: name,
-              driverPhone: phone,
+              driverName: restoredName,
+              driverPhone: restoredPhone,
               initialOrders: cachedOrders,
               initialActiveTripId: cachedActiveTripId,
             ),
@@ -721,7 +848,7 @@ class _SplashScreenState extends State<SplashScreen>
             DriverVerificationScreen(
               onboarding: true,
               initialVerification: initialVerification,
-              onApproved: () => _openDriverHome(name, phone),
+              onApproved: () => _openDriverHome(restoredName, restoredPhone),
             ),
             context: context,
           );
@@ -732,7 +859,7 @@ class _SplashScreenState extends State<SplashScreen>
           unawaited(_saveCanonicalPassengerRole(prefs));
         }
         _replaceStartupRoute(
-          PassengerHomeScreen(passengerName: name, passengerPhone: phone),
+          PassengerHomeScreen(passengerName: restoredName, passengerPhone: restoredPhone),
           context: context,
         );
         return;
@@ -750,6 +877,18 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     _didNavigate = true;
     _startupNavigationCommitted = true;
+    final remainingAnimation = _splashAnimationEnd?.difference(DateTime.now());
+    if (remainingAnimation != null && remainingAnimation > Duration.zero) {
+      Future<void>.delayed(remainingAnimation, () {
+        _commitStartupRoute(routeContext, page);
+      });
+      return;
+    }
+    _commitStartupRoute(routeContext, page);
+  }
+
+  void _commitStartupRoute(BuildContext routeContext, Widget page) {
+    if (!routeContext.mounted) return;
     if (page is DriverHomeScreen) {
       AppRoute.replace<void, void>(routeContext, page);
     } else {
@@ -757,6 +896,10 @@ class _SplashScreenState extends State<SplashScreen>
         MaterialPageRoute<void>(builder: (_) => page),
       );
     }
+  }
+
+  void _recordSplashAnimationFirstFrame() {
+    _splashAnimationEnd ??= DateTime.now().add(const Duration(milliseconds: 3800));
   }
 
   Future<void> _saveCanonicalPassengerRole(SharedPreferences prefs) async {
@@ -781,171 +924,19 @@ class _SplashScreenState extends State<SplashScreen>
       parent: _splashController,
       curve: const Interval(950 / 2850, 1450 / 2850, curve: Curves.easeOutCubic),
     );
-    final loaderOpacity = CurvedAnimation(
-      parent: _splashController,
-      curve: const Interval(1450 / 2850, 1650 / 2850, curve: Curves.easeOut),
-    );
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F7FE),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, _) => Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FadeTransition(
-                          opacity: logoProgress,
-                          child: ScaleTransition(
-                            scale: Tween<double>(begin: 0.88, end: 1)
-                                .animate(logoProgress),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(36),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x290A4CE6),
-                                    blurRadius: 24,
-                                    offset: Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(36),
-                                child: Image.asset(
-                                  'assets/icon.png',
-                                  width: 128,
-                                  height: 128,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        FadeTransition(
-                          opacity: titleProgress,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.35),
-                              end: Offset.zero,
-                            ).animate(titleProgress),
-                            child: RichText(
-                              textAlign: TextAlign.center,
-                              text: const TextSpan(
-                                style: TextStyle(
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.8,
-                                  height: 1.1,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: 'Inter',
-                                    style: TextStyle(color: Color(0xFF111318)),
-                                  ),
-                                  TextSpan(
-                                    text: 'Taxi',
-                                    style: TextStyle(color: Color(0xFF0A4CE6)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FadeTransition(
-                          opacity: subtitleProgress,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.67),
-                              end: Offset.zero,
-                            ).animate(subtitleProgress),
-                            child: const Text(
-                              'Сафари осон ва боэътимод',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF5A606E),
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 56),
-                child: FadeTransition(
-                  opacity: loaderOpacity,
-                  child: AnimatedBuilder(
-                    animation: _splashController,
-                    builder: (context, _) => RotationTransition(
-                      turns: _loaderRotation,
-                      child: CustomPaint(
-                        size: const Size(36, 36),
-                        painter: const _CircularLoadingPainter(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      backgroundColor: splashBackgroundColor,
+      body: Container(
+        color: splashBackgroundColor,
+        child: SplashView(
+          logoAnimation: logoProgress,
+          titleAnimation: titleProgress,
+          subtitleAnimation: subtitleProgress,
+          onAnimationFirstFrame: _recordSplashAnimationFirstFrame,
+        ),
       ),
     );
   }
-}
-
-class _CircularLoadingPainter extends CustomPainter {
-  const _CircularLoadingPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    const strokeWidth = 3.0;
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.shortestSide - strokeWidth) / 2;
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = const Color(0xFFDCE8FA)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth,
-    );
-    canvas.drawArc(
-      bounds,
-      -pi / 2,
-      pi * 0.85,
-      false,
-      Paint()
-        ..shader = const SweepGradient(
-          colors: [Color(0xFF1A6FE8), Color(0x001A6FE8)],
-        ).createShader(bounds)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CircularLoadingPainter oldDelegate) => false;
 }
 
 class RegistrationScreen extends StatefulWidget {
@@ -985,11 +976,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _lastNameController = TextEditingController();
     _birthYearController = TextEditingController();
     _phoneController = TextEditingController();
+    for (final controller in [
+      _firstNameController,
+      _lastNameController,
+      _birthYearController,
+      _phoneController,
+    ]) {
+      controller.addListener(_saveRegistrationDraft);
+    }
     _firstNameFocus = FocusNode();
     _lastNameFocus = FocusNode();
     _genderFocus = FocusNode();
     _birthYearFocus = FocusNode();
     _phoneFocus = FocusNode();
+    _loadRegistrationDraft();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (mounted) _loadSavedAvatar();
@@ -1010,6 +1010,31 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _firstNameController.text = parts.first;
       if (parts.length > 1) _lastNameController.text = parts.skip(1).join(' ');
     }
+  }
+
+  Future<void> _loadRegistrationDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getString('registration_step') != 'personal') return;
+    setState(() {
+      _firstNameController.text = prefs.getString('user_first_name') ?? '';
+      _lastNameController.text = prefs.getString('user_last_name') ?? '';
+      _birthYearController.text = prefs.getString('user_birth_year') ?? '';
+      _phoneController.text = prefs.getString('user_phone') ?? '';
+      _selectedGender = prefs.getString('user_gender');
+    });
+  }
+
+  void _saveRegistrationDraft() {
+    SharedPreferences.getInstance().then((prefs) async {
+      await prefs.setString('registration_step', 'personal');
+      await prefs.setString('user_first_name', _firstNameController.text);
+      await prefs.setString('user_last_name', _lastNameController.text);
+      await prefs.setString('user_birth_year', _birthYearController.text);
+      await prefs.setString('user_phone', _phoneController.text);
+      if (_selectedGender != null) {
+        await prefs.setString('user_gender', _selectedGender!);
+      }
+    });
   }
 
   Future<void> _loadSavedAvatar() async {
@@ -1157,9 +1182,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     await prefs.setString('user_last_name', lastName);
     await prefs.setString('user_birth_year', birthYear);
     await prefs.setString('user_gender', _selectedGender!);
+    await prefs.setString('registration_step', 'role');
     if (_avatarBytes != null) {
       await prefs.setString('user_avatar_base64', base64Encode(_avatarBytes!));
     }
+    unawaited(ApiService.saveUserProfile({
+      'first_name': firstName,
+      'last_name': lastName,
+      'phone': phone,
+      'birth_year': birthYear,
+      'gender': _selectedGender!,
+    }));
   }
 
   void _handleSubmit() {
@@ -1210,6 +1243,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 await prefs.setString('user_phone', rolePhone);
                 await prefs.setString('user_first_name', firstName);
                 await prefs.setString('user_last_name', lastName);
+                await prefs.setString(
+                  'registration_step',
+                  role == role_selection.UserRole.passenger
+                      ? 'complete'
+                      : 'driver_car',
+                );
               },
               destinationBuilder: (role) {
                 if (role == role_selection.UserRole.passenger) {
@@ -1370,16 +1409,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             label: 'Мард',
                             icon: Icons.male_rounded,
                             selected: _selectedGender == 'Мард',
-                            onTap: () =>
-                                setState(() => _selectedGender = 'Мард'),
+                            onTap: () {
+                              setState(() => _selectedGender = 'Мард');
+                              _saveRegistrationDraft();
+                            },
                           ),
                           const SizedBox(width: 10),
                           _GenderChoice(
                             label: 'Зан',
                             icon: Icons.female_rounded,
                             selected: _selectedGender == 'Зан',
-                            onTap: () =>
-                                setState(() => _selectedGender = 'Зан'),
+                            onTap: () {
+                              setState(() => _selectedGender = 'Зан');
+                              _saveRegistrationDraft();
+                            },
                           ),
                         ],
                       ),
@@ -1401,10 +1444,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         LengthLimitingTextInputFormatter(4),
                       ],
                       style: _registrationValueStyle(scale),
-                      decoration: _registrationInputDecoration(
-                        scale,
-                        hintText: 'Санаи таваллуд',
-                      ),
+                      decoration: _registrationInputDecoration(scale),
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -1420,10 +1460,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       keyboardType: TextInputType.phone,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
                       style: _registrationValueStyle(scale),
-                      decoration: _registrationInputDecoration(
-                        scale,
-                        hintText: 'Рақами телефон',
-                      ),
+                      decoration: _registrationInputDecoration(scale),
                       textInputAction: TextInputAction.done,
                     ),
                   ),
@@ -2139,8 +2176,8 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
+                              decoration: BoxDecoration(
+                                  color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selectedLocation != null
@@ -3389,8 +3426,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       borderRadius: BorderRadius.circular(40),
       onTap: _selectDepartureTime,
       child: Container(
-        height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(40),
@@ -3416,7 +3453,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: _departureTime == null ? 17 : 15,
+                  fontSize: 17,
                   fontWeight: FontWeight.w500,
                   color: _departureTime == null
                       ? const Color(0xFF6B7BA8)
@@ -3516,7 +3553,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       borderRadius: BorderRadius.circular(40),
       onTap: _isLoading ? null : _handleCreateOrder,
       child: Container(
-        height: 56,
+        height: 72,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(40),
           gradient: const LinearGradient(
@@ -5928,33 +5965,29 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 GestureDetector(
                   onTap: _pickProfileImage,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    constraints: const BoxConstraints(minHeight: 142),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1E88E5), Color(0xFF1565C0)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF5F9FF), Color(0xFFE3F0FF)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
                       borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x331565C0),
-                          blurRadius: 20,
-                          offset: Offset(0, 9),
-                        ),
-                      ],
+                      border: Border.all(color: const Color(0xFFD4E3F6)),
                     ),
                     child: Stack(
+                      alignment: Alignment.centerLeft,
                       children: [
                         Row(
                           children: [
                         Stack(
                           children: [
                             Container(
-                              width: 72,
-                              height: 72,
+                              width: 70,
+                              height: 70,
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
+                                color: const Color(0xFFEAF2FF),
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: _isOnline
@@ -5973,7 +6006,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   ? const Icon(
                                       AppIcons.person_rounded,
                                       size: 36,
-                                      color: Colors.white,
+                                      color: Color(0xFF1769E0),
                                     )
                                   : null,
                             ),
@@ -6010,10 +6043,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               Text(
                                 data['full_name'] ?? 'Ронанда',
                                 style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF172B4D),
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               Container(
@@ -6022,10 +6057,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
+                                  color: const Color(0xFFEAF2FF),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.24),
+                                    color: const Color(0xFFCADCF4),
                                   ),
                                 ),
                                 child: Text(
@@ -6033,7 +6068,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.92),
+                                    color: Color(0xFF1769E0),
                                   ),
                                 ),
                                       const SizedBox(height: 8),
@@ -6042,9 +6077,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                           Icon(
                                             AppIcons.phone_rounded,
                                             size: 14,
-                                            color: Colors.white.withValues(
-                                              alpha: 0.82,
-                                            ),
+                                            color: const Color(0xFF5B6B82),
                                           ),
                                           const SizedBox(width: 5),
                                           Flexible(
@@ -6053,10 +6086,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 13,
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.82,
-                                                ),
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w500,
+                                                color: Color(0xFF52637A),
                                               ),
                                             ),
                                           ),
@@ -6072,7 +6104,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                             top: 0,
                             right: 0,
                             child: Material(
-                              color: Colors.white.withValues(alpha: 0.16),
+                              color: const Color(0xFFEAF2FF),
                               shape: const CircleBorder(),
                               child: IconButton(
                                 onPressed: _openSettingsScreen,
@@ -6080,7 +6112,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 icon: const Icon(
                                   AppIcons.settings_rounded,
                                   size: 23,
-                                  color: Colors.white,
+                                  color: Color(0xFF1769E0),
                                 ),
                               ),
                             ],
@@ -6159,7 +6191,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             children: [
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(16),
+                constraints: const BoxConstraints(minHeight: 142),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [
@@ -6171,40 +6204,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x331565C0),
-                      blurRadius: 20,
-                      offset: Offset(0, 9),
-                    ),
-                  ],
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.24),
+                  ),
                 ),
                 child: Stack(
+                  alignment: Alignment.centerLeft,
                   children: [
-                    Positioned(
-                      top: -48,
-                      right: -36,
-                      child: Container(
-                        width: 150,
-                        height: 150,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: -60,
-                      right: 56,
-                      child: Container(
-                        width: 130,
-                        height: 130,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.06),
-                        ),
-                      ),
-                    ),
                     Row(
                       children: [
                         GestureDetector(
@@ -6212,10 +6218,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           child: Stack(
                             children: [
                               Container(
-                                width: 72,
-                                height: 72,
+                                width: 70,
+                                height: 70,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                    color: Colors.white,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: _isOnline
@@ -6272,10 +6278,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 Text(
                                   data['full_name'] ?? 'Ронанда',
                                   style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
                                     color: Colors.white,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 Container(
@@ -6286,6 +6294,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.24),
+                                    ),
                                   ),
                                   child: const Text(
                                     'Ронанда',
@@ -6311,7 +6322,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
                                           color: Colors.white70,
                                         ),
                                       ),
@@ -6375,7 +6387,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       child: Column(
         children: [
           _buildProfileActionTile(
-            icon: AppIcons.directions_car_rounded,
+            icon: Icons.directions_car_filled_rounded,
             label: 'Маълумоти мошин',
             onTap: () => AppRoute.push<void>(
               context,
@@ -8639,7 +8651,14 @@ class _DriverAboutSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Image.asset('assets/icon.png', width: 82, height: 82),
+            ClipOval(
+              child: Image.asset(
+                'assets/icon.png',
+                width: 82,
+                height: 82,
+                fit: BoxFit.cover,
+              ),
+            ),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -9037,7 +9056,32 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF4F8FF),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Танзимот'),
+        title: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                AppColors.primaryBlue.withValues(alpha: 0.06),
+                AppColors.primaryBlue.withValues(alpha: 0.14),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppColors.primaryBlue.withValues(alpha: 0.18),
+              width: 1,
+            ),
+          ),
+          child: const Text(
+            '\u0422\u0430\u043d\u0437\u0438\u043c\u043e\u0442',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.black87,
         surfaceTintColor: Colors.transparent,
@@ -9088,26 +9132,6 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => AppRoute.pushModal<void>(
-                      context,
-                      const ServerSettingsScreen(),
-                    ),
-                    icon: const Icon(AppIcons.dns_rounded),
-                    label: const Text('Сервер'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0066FF),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Color(0xFF0066FF)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -9124,6 +9148,32 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   String? _selectedCarBrand;
   bool _isLoading = false;
   bool _submitButtonPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCarDetails();
+    _carModelController.addListener(_saveCarDraft);
+    _licensePlateController.addListener(_saveCarDraft);
+  }
+
+  void _saveCarDraft() {
+    SharedPreferences.getInstance().then((prefs) async {
+      await prefs.setString('driver_car_model', _carModelController.text);
+      await prefs.setString('driver_plate_number', _licensePlateController.text);
+    });
+  }
+
+  Future<void> _loadSavedCarDetails() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _selectedCarBrand = prefs.getString('driver_car_brand');
+      _carModelController.text = prefs.getString('driver_car_model') ?? '';
+      _licensePlateController.text =
+          prefs.getString('driver_plate_number') ?? '';
+    });
+  }
 
   @override
   void dispose() {
@@ -9196,6 +9246,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     await prefs.setString('user_name', widget.passengerName);
     await prefs.setString('user_phone', widget.passengerPhone);
     await prefs.setString('user_role', 'driver');
+    await prefs.setString('registration_step', 'driver_photos');
     await prefs.setString(
       'user_first_name',
       originalFirstName.isNotEmpty
@@ -9523,6 +9574,23 @@ class _DriverPhotoCollectionScreenState
   bool _isSaving = false;
   bool _isPickingColor = false;
   bool _continuePressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDraftPhotos();
+  }
+
+  Future<void> _loadDraftPhotos() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      for (var index = 0; index < _photoPaths.length; index++) {
+        final path = prefs.getString('driver_registration_photo_${index + 1}');
+        if (path != null && File(path).existsSync()) _photoPaths[index] = path;
+      }
+    });
+  }
 
   static const _carColors = [
     'Сафед',
@@ -9896,45 +9964,90 @@ class _DriverPhotoCollectionScreenState
 
           return SafeArea(
             child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF8F9FA),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
+              height: MediaQuery.sizeOf(context).height,
+              decoration: const BoxDecoration(color: Color(0xFFF7F9FC)),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    SizedBox(
+                      height: 52,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const Text(
+                            'Интихоби ранг',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF15223A),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: IconButton(
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.arrow_back_rounded),
+                              color: const Color(0xFF596A83),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     const Text(
                       'Ба ҷисми мошин ангушт монед',
                       style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF10264F),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF15223A),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Қисми ҳамвори дарро интихоб кунед, на шиша ва на инъикосро',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF6B7690)),
+                    const SizedBox(height: 18),
+                    Container(
+                      height: 58,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE0E5ED)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.colorize_rounded, color: Color(0xFF526681)),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Рангро аз акс ё аз рӯйхат интихоб кунед',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF26354C),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xFFE0E5ED)),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x0F000000),
-                            blurRadius: 20,
-                            offset: Offset(0, 8),
+                            color: Color(0x120D2445),
+                            blurRadius: 18,
+                            offset: Offset(0, 7),
                           ),
                         ],
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(24),
                         child: SizedBox(
-                          height: 300,
+                          height: 260,
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final canvasSize = Size(
@@ -10044,12 +10157,13 @@ class _DriverPhotoCollectionScreenState
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
                     Container(
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF0FE),
-                        borderRadius: BorderRadius.circular(18),
+                        color: const Color(0xFFF0F3F8),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: const Color(0xFFDCE2EB)),
                       ),
                       child: Row(
                         children: List<Widget>.generate(3, (index) {
@@ -10068,9 +10182,9 @@ class _DriverPhotoCollectionScreenState
                                 ),
                                 decoration: BoxDecoration(
                                   color: selected
-                                      ? const Color(0xFF0066FF)
+                                      ? const Color(0xFF2454D8)
                                       : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(24),
                                 ),
                                 child: Center(
                                   child: Text(
@@ -10079,7 +10193,7 @@ class _DriverPhotoCollectionScreenState
                                       color: selected
                                           ? Colors.white
                                           : const Color(0xFF53627A),
-                                      fontSize: 13,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -10090,13 +10204,17 @@ class _DriverPhotoCollectionScreenState
                         }),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFE0E5ED)),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0F000000),
@@ -10109,8 +10227,8 @@ class _DriverPhotoCollectionScreenState
                         children: [
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 250),
-                            width: 48,
-                            height: 48,
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
                               color: selectedColor == null
                                   ? Colors.white
@@ -10130,16 +10248,16 @@ class _DriverPhotoCollectionScreenState
                                 const Text(
                                   'Ранги мошин',
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     color: Color(0xFF6B7690),
                                   ),
                                 ),
                                 Text(
                                   selectedColor ?? '—',
                                   style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF10264F),
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF15223A),
                                   ),
                                 ),
                                 if (sampledName == selectedColor &&
@@ -10166,7 +10284,7 @@ class _DriverPhotoCollectionScreenState
                       children: _carColors.map((color) {
                         final selected = selectedColor == color;
                         return SizedBox(
-                          width: 66,
+                        width: 68,
                           child: GestureDetector(
                             onTap: () {
                               unawaited(HapticFeedback.selectionClick());
@@ -10176,15 +10294,15 @@ class _DriverPhotoCollectionScreenState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  width: 52,
-                                  height: 52,
+                                  width: 58,
+                                  height: 58,
                                   padding: const EdgeInsets.all(3),
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: selected
                                         ? Border.all(
                                             color: const Color(0xFF0066FF),
-                                            width: 3,
+                                            width: 2.5,
                                           )
                                         : null,
                                   ),
@@ -10192,8 +10310,8 @@ class _DriverPhotoCollectionScreenState
                                     alignment: Alignment.center,
                                     children: [
                                       Container(
-                                        width: 40,
-                                        height: 40,
+                                        width: 48,
+                                        height: 48,
                                         decoration: BoxDecoration(
                                           color: _colorValue(color),
                                           shape: BoxShape.circle,
@@ -10218,8 +10336,8 @@ class _DriverPhotoCollectionScreenState
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF6B7690),
+                                    fontSize: 12,
+                                    color: Color(0xFF26354C),
                                   ),
                                 ),
                               ],
@@ -10228,28 +10346,29 @@ class _DriverPhotoCollectionScreenState
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 18),
                     SizedBox(
-                      height: 54,
+                      height: 60,
                       child: ElevatedButton(
                         onPressed: selectedColor == null
                             ? null
                             : () => Navigator.pop(sheetContext, selectedColor),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0066FF),
+                          backgroundColor: const Color(0xFF2454D8),
                           disabledBackgroundColor: const Color(0xFFD7DEE9),
                           foregroundColor: Colors.white,
                           disabledForegroundColor: Colors.white,
-                          elevation: 0,
+                          elevation: 6,
+                          shadowColor: const Color(0x552454D8),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                         ),
                         child: const Text(
-                          'Тасдиқ кардан',
+                          'Идома додан  →',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -10290,7 +10409,22 @@ class _DriverPhotoCollectionScreenState
       if (!mounted || source == null) return;
       final photo = await _imagePicker.pickImage(source: source);
       if (!mounted || photo == null) return;
-      setState(() => _photoPaths[index] = photo.path);
+      final documentsDirectory = await getApplicationDocumentsDirectory();
+      final draftDirectory = Directory(
+        '${documentsDirectory.path}${Platform.pathSeparator}registration_photos',
+      );
+      await draftDirectory.create(recursive: true);
+      final savedFile = File(
+        '${draftDirectory.path}${Platform.pathSeparator}photo_${index + 1}.jpg',
+      );
+      await File(photo.path).copy(savedFile.path);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'driver_registration_photo_${index + 1}',
+        savedFile.path,
+      );
+      if (!mounted) return;
+      setState(() => _photoPaths[index] = savedFile.path);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -10336,6 +10470,7 @@ class _DriverPhotoCollectionScreenState
         if (!mounted) return;
       }
       await prefs.setString('driver_car_color', confirmedColor);
+      await prefs.setString('registration_step', 'driver_verification');
       if (!mounted) return;
       if (widget.returnAfterSave) {
         Navigator.pop(context);
@@ -11222,3 +11357,4 @@ Widget _sectionTitlePill(Widget title) => Container(
     child: title,
   ),
 );
+ 
