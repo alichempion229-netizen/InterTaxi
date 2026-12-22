@@ -21,6 +21,7 @@ class UserProfile(db.Model):
     birth_year = db.Column(db.String(8), nullable=True)
     gender = db.Column(db.String(32), nullable=True)
     role = db.Column(db.String(16), nullable=True)
+    registration_step = db.Column(db.String(32), nullable=True)
 
     def to_dict(self):
         return {
@@ -28,6 +29,7 @@ class UserProfile(db.Model):
             'first_name': self.first_name, 'last_name': self.last_name,
             'phone': self.phone, 'birth_year': self.birth_year,
             'gender': self.gender, 'role': self.role,
+            'registration_step': self.registration_step,
         }
 
 

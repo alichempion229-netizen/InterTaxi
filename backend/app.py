@@ -276,6 +276,7 @@ def create_tables():
             'first_name': 'VARCHAR(128) NULL', 'last_name': 'VARCHAR(128) NULL',
             'phone': 'VARCHAR(32) NULL', 'birth_year': 'VARCHAR(8) NULL',
             'gender': 'VARCHAR(32) NULL', 'role': 'VARCHAR(16) NULL',
+            'registration_step': 'VARCHAR(32) NULL',
         }.items():
             if column_name not in profile_existing:
                 db.session.execute(text(
@@ -1105,7 +1106,7 @@ def get_user_profile(user_id):
     if request.method == 'PUT':
         data = request.get_json(silent=True) or {}
         profile = profile or UserProfile(uid=user_id)
-        for field in ('first_name', 'last_name', 'phone', 'birth_year', 'gender', 'role'):
+        for field in ('first_name', 'last_name', 'phone', 'birth_year', 'gender', 'role', 'registration_step'):
             if field in data:
                 setattr(profile, field, str(data[field]).strip()[:128])
         db.session.add(profile)

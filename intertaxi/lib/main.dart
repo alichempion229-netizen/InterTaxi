@@ -714,7 +714,8 @@ class _SplashScreenState extends State<SplashScreen>
     final name = prefs.getString('user_name');
     final phone = prefs.getString('user_phone');
     var storedRole = prefs.getString('user_role');
-    if (name == null || phone == null) {
+    if (name == null || phone == null || storedRole == null ||
+        prefs.getString('registration_step') == null) {
       final profile = await ApiService.fetchUserProfile();
       if (profile != null) {
         final firstName = profile['first_name']?.toString() ?? '';
@@ -724,10 +725,16 @@ class _SplashScreenState extends State<SplashScreen>
           await prefs.setString('user_last_name', lastName);
           await prefs.setString('user_name', '$firstName $lastName'.trim());
         }
-        for (final field in ['phone', 'birth_year', 'gender', 'role']) {
+        for (final field in [
+          'phone', 'birth_year', 'gender', 'role', 'registration_step'
+        ]) {
           final value = profile[field]?.toString();
           if (value != null && value.isNotEmpty) {
-            await prefs.setString(field == 'phone' ? 'user_phone' : 'user_$field', value);
+          await prefs.setString(
+            field == 'phone' ? 'user_phone' :
+                field == 'registration_step' ? 'registration_step' : 'user_$field',
+            value,
+          );
           }
         }
         storedRole ??= profile['role']?.toString();
@@ -1186,7 +1193,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (_avatarBytes != null) {
       await prefs.setString('user_avatar_base64', base64Encode(_avatarBytes!));
     }
-    unawaited(ApiService.saveUserProfile({
+    await ApiService.saveUserProfile({
       'first_name': firstName,
       'last_name': lastName,
       'phone': phone,
@@ -1229,7 +1236,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? nameParts.sublist(1).join(' ')
                     : '';
 
-                await prefs.setString(
+          await prefs.setString(
                   'app_session_version',
                   _appSessionVersion,
                 );
@@ -1244,11 +1251,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 await prefs.setString('user_first_name', firstName);
                 await prefs.setString('user_last_name', lastName);
                 await prefs.setString(
-                  'registration_step',
+                'registration_step',
                   role == role_selection.UserRole.passenger
                       ? 'complete'
                       : 'driver_car',
                 );
+                await ApiService.saveUserProfile({
+                  'first_name': firstName,
+                  'last_name': lastName,
+                  'phone': rolePhone,
+                  'birth_year': prefs.getString('user_birth_year') ?? '',
+                  'gender': prefs.getString('user_gender') ?? '',
+                  'role': role == role_selection.UserRole.passenger
+                      ? 'passenger' : 'driver',
+                  'registration_step': role == role_selection.UserRole.passenger
+                      ? 'complete' : 'driver_car',
+                });
               },
               destinationBuilder: (role) {
                 if (role == role_selection.UserRole.passenger) {
