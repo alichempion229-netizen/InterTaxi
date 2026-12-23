@@ -335,6 +335,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
   final List<Map<String, dynamic>> _bookingMessages = [];
   final Set<String> _clearedBookingMessageIds = <String>{};
+  final Set<String> _reviewPromptBookingIds = <String>{};
   int _unreadBookingMessages = 0;
   int _bookingMessagesLoadGeneration = 0;
 
@@ -413,6 +414,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         _addBookingMessage(message);
       }
     });
+    for (final message in messages) {
+      if (message['status']?.toString() == 'approved' &&
+          message['trip_status']?.toString() == 'completed' &&
+          message['review_submitted'] != true) {
+        await _handleTripCompleted({'booking_id': message['id']});
+      }
+    }
   }
 
   void _addBookingMessage(Map<String, dynamic> message, {bool unread = false}) {
@@ -443,7 +451,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       (item) => item['id']?.toString() == bookingId,
       orElse: () => <String, dynamic>{},
     );
-    if (booking.isEmpty || booking['status']?.toString() != 'approved') return;
+    if (booking.isEmpty) {
+      unawaited(_loadPassengerBookingMessages());
+      return;
+    }
+    if (booking['status']?.toString() != 'approved' ||
+        !_reviewPromptBookingIds.add(bookingId)) {
+      return;
+    }
 
     final textController = TextEditingController();
     var rating = 5;
@@ -2291,7 +2306,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           ],
         ),
 
-        const SizedBox(height: 18),
+        SizedBox(height: _isSearching ? 18 : 0),
 
         if (_isSearching)
           DriverRideCardSkeletonList(
@@ -2658,7 +2673,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// [ValueKey] on the epoch counter forces a rebuild + reload every time the
   /// tab is opened.
   Widget _buildAdsTab() {
-    return AllAdsScreen(key: ValueKey('ads_tab_$_adsTabEpoch'));
+    return AllAdsScreen(
+      key: ValueKey('ads_tab_$_adsTabEpoch'),
+      passengerName: widget.passengerName,
+      passengerPhone: widget.passengerPhone,
+    );
   }
 
   // ==================== BOTTOM NAVIGATION ====================

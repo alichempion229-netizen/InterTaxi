@@ -1334,6 +1334,12 @@ def _emit_trip_completed(trip):
             },
             room=f"passenger:{booking.passenger_phone}",
         )
+        send_push(
+            booking.passenger_uid,
+            "\u0421\u0430\u0444\u0430\u0440 \u0430\u043d\u04b7\u043e\u043c \u0448\u0443\u0434",
+            "\u041b\u0443\u0442\u0444\u0430\u043d, \u0440\u043e\u043d\u0430\u043d\u0434\u0430\u0440\u043e \u0431\u0430\u04b3\u043e \u0434\u0438\u04b3\u0435\u0434",
+            {"type": "trip_completed", "booking_id": booking.id, "trip_id": trip.id},
+        )
     socketio.emit(
         "trip_completed",
         {
@@ -1582,7 +1588,24 @@ def get_bookings():
     if passenger_phone:
         query = query.filter_by(passenger_phone=passenger_phone)
     bookings = query.order_by(Booking.created_at.desc()).all()
-    return jsonify({"bookings": [booking.to_dict() for booking in bookings]})
+    trip_ids = {booking.trip_id for booking in bookings}
+    trip_statuses = dict(
+        db.session.query(Trip.id, Trip.status).filter(Trip.id.in_(trip_ids)).all()
+    ) if trip_ids else {}
+    booking_ids = {booking.id for booking in bookings}
+    reviewed_booking_ids = {
+        booking_id
+        for (booking_id,) in db.session.query(Review.booking_id)
+        .filter(Review.booking_id.in_(booking_ids))
+        .all()
+    } if booking_ids else set()
+    result = []
+    for booking in bookings:
+        data = booking.to_dict()
+        data["trip_status"] = trip_statuses.get(booking.trip_id)
+        data["review_submitted"] = booking.id in reviewed_booking_ids
+        result.append(data)
+    return jsonify({"bookings": result})
 
 
 @app.route("/api/bookings", methods=["DELETE"])
