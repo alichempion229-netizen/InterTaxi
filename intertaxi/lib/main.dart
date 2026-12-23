@@ -46,6 +46,7 @@ import 'services/socket_service.dart';
 import 'services/map_tile_cache.dart';
 import 'services/push_notification_service.dart';
 import 'services/user_role.dart';
+import 'widgets/chroma_key_image.dart';
 import 'widgets/app_bottom_nav.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
@@ -162,9 +163,9 @@ Future<void> main() async {
 }
 
 Future<void> _preloadSplashBackground() async {
-  final imageStream = const AssetImage('assets/alice.png').resolve(
-    ImageConfiguration.empty,
-  );
+  final imageStream = const AssetImage(
+    'assets/alice.png',
+  ).resolve(ImageConfiguration.empty);
   final firstImage = Completer<void>();
   late final ImageStreamListener listener;
   listener = ImageStreamListener(
@@ -414,7 +415,7 @@ Future<void> _initializePushNotifications() async {
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
             );
           },
@@ -558,7 +559,11 @@ Future<void> _resetInAppState() async {
   final avatarPath = prefs.getString('user_avatar_path');
   final avatarBase64 = prefs.getString('user_avatar_base64');
   final avatarOwnerUid = prefs.getString('user_avatar_owner_uid');
+  final welcomeBackShown = prefs.getBool('welcome_back_shown');
   await prefs.clear();
+  if (welcomeBackShown == true) {
+    await prefs.setBool('welcome_back_shown', true);
+  }
   if (avatarPath != null) {
     await prefs.setString('user_avatar_path', avatarPath);
   }
@@ -604,9 +609,9 @@ class _SplashScreenState extends State<SplashScreen>
     if (_backgroundPrecacheStarted) return;
     _backgroundPrecacheStarted = true;
     Future.wait<void>([
-      precacheImage(const AssetImage('assets/alice.png'), context),
-      precacheImage(const AssetImage('assets/splash_anim.webp'), context),
-    ])
+          precacheImage(const AssetImage('assets/alice.png'), context),
+          precacheImage(const AssetImage('assets/splash_anim.webp'), context),
+        ])
         .timeout(const Duration(milliseconds: 300))
         .catchError((Object _) {})
         .whenComplete(() {
@@ -619,8 +624,7 @@ class _SplashScreenState extends State<SplashScreen>
     if (_entranceStarted) return;
     _entranceStarted = true;
     _splashController.forward().whenComplete(() {
-      if (!mounted) return;
-      _splashController.repeat(min: 1650 / 2850, max: 1);
+      if (mounted) _splashController.stop(canceled: false);
     });
   }
 
@@ -637,14 +641,16 @@ class _SplashScreenState extends State<SplashScreen>
 
     // Registration is an existing, functional recovery route. It keeps the
     // user inside the app if auth restoration or route replacement fails.
-    unawaited(_waitForSplashDelay().then((_) {
-      if (!mounted) return;
-      _replaceStartupRoute(const RegistrationScreen());
-    }));
+    unawaited(
+      _waitForSplashDelay().then((_) {
+        if (!mounted) return;
+        _replaceStartupRoute(const RegistrationScreen());
+      }),
+    );
   }
 
   Future<void> _waitForSplashDelay() async {
-    const minimumSplashDuration = Duration(milliseconds: 5200);
+    const minimumSplashDuration = Duration(milliseconds: 3800);
     final elapsed = DateTime.now().difference(_startupTime);
     final remaining = minimumSplashDuration - elapsed;
     if (remaining > Duration.zero) await Future<void>.delayed(remaining);
@@ -667,7 +673,6 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted) return;
 
     if (firebaseUser == null) {
-      await _waitForSplashDelay();
       if (!mounted) return;
       _replaceStartupRoute(
         GoogleSignInScreen(
@@ -677,7 +682,8 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
 
-    await _navigateAuthenticatedUser(context, waitForSplashDelay: true);
+    await _showReturningWelcome(context);
+    await _navigateAuthenticatedUser(context);
   }
 
   Future<void> _navigateAuthenticatedUserAfterGoogleSignIn() async {
@@ -687,7 +693,25 @@ class _SplashScreenState extends State<SplashScreen>
     if (navigatorContext == null || !navigatorContext.mounted) {
       throw StateError('App navigator is unavailable after Google sign-in.');
     }
+    await _showReturningWelcome(navigatorContext);
     await _navigateAuthenticatedUser(navigatorContext);
+  }
+
+  Future<void> _showReturningWelcome(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('welcome_back_shown') == true) return;
+    final profile = await ApiService.fetchUserProfile().timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => null,
+    );
+    final returningAccount =
+        profile?['first_name']?.toString().isNotEmpty == true ||
+        profile?['last_name']?.toString().isNotEmpty == true;
+    if (!returningAccount || !context.mounted) return;
+    await prefs.setBool('welcome_back_shown', true);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ReturningWelcomeScreen()),
+    );
   }
 
   Future<void> _navigateAuthenticatedUser(
@@ -714,9 +738,14 @@ class _SplashScreenState extends State<SplashScreen>
     final name = prefs.getString('user_name');
     final phone = prefs.getString('user_phone');
     var storedRole = prefs.getString('user_role');
-    if (name == null || phone == null || storedRole == null ||
+    if (name == null ||
+        phone == null ||
+        storedRole == null ||
         prefs.getString('registration_step') == null) {
-      final profile = await ApiService.fetchUserProfile();
+      final profile = await ApiService.fetchUserProfile().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
       if (profile != null) {
         final firstName = profile['first_name']?.toString() ?? '';
         final lastName = profile['last_name']?.toString() ?? '';
@@ -726,15 +755,22 @@ class _SplashScreenState extends State<SplashScreen>
           await prefs.setString('user_name', '$firstName $lastName'.trim());
         }
         for (final field in [
-          'phone', 'birth_year', 'gender', 'role', 'registration_step'
+          'phone',
+          'birth_year',
+          'gender',
+          'role',
+          'registration_step',
         ]) {
           final value = profile[field]?.toString();
           if (value != null && value.isNotEmpty) {
-          await prefs.setString(
-            field == 'phone' ? 'user_phone' :
-                field == 'registration_step' ? 'registration_step' : 'user_$field',
-            value,
-          );
+            await prefs.setString(
+              field == 'phone'
+                  ? 'user_phone'
+                  : field == 'registration_step'
+                  ? 'registration_step'
+                  : 'user_$field',
+              value,
+            );
           }
         }
         storedRole ??= profile['role']?.toString();
@@ -746,23 +782,38 @@ class _SplashScreenState extends State<SplashScreen>
 
     final registrationStep = prefs.getString('registration_step');
     if (registrationStep == 'driver_car' &&
-        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+        restoredName != null &&
+        restoredName.isNotEmpty &&
+        restoredPhone != null &&
+        restoredPhone.isNotEmpty) {
       _replaceStartupRoute(
-        DriverRegistrationScreen(passengerName: restoredName, passengerPhone: restoredPhone),
+        DriverRegistrationScreen(
+          passengerName: restoredName,
+          passengerPhone: restoredPhone,
+        ),
         context: context,
       );
       return;
     }
     if (registrationStep == 'driver_photos' &&
-        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+        restoredName != null &&
+        restoredName.isNotEmpty &&
+        restoredPhone != null &&
+        restoredPhone.isNotEmpty) {
       _replaceStartupRoute(
-        DriverPhotoCollectionScreen(driverName: restoredName, driverPhone: restoredPhone),
+        DriverPhotoCollectionScreen(
+          driverName: restoredName,
+          driverPhone: restoredPhone,
+        ),
         context: context,
       );
       return;
     }
     if (registrationStep == 'role' &&
-        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+        restoredName != null &&
+        restoredName.isNotEmpty &&
+        restoredPhone != null &&
+        restoredPhone.isNotEmpty) {
       _replaceStartupRoute(
         role_selection.RoleSelectionScreen(
           passengerName: restoredName,
@@ -788,7 +839,10 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
     if (registrationStep == 'driver_verification' &&
-        restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+        restoredName != null &&
+        restoredName.isNotEmpty &&
+        restoredPhone != null &&
+        restoredPhone.isNotEmpty) {
       _replaceStartupRoute(
         DriverVerificationScreen(
           onboarding: true,
@@ -804,7 +858,10 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
 
-    if (restoredName != null && restoredName.isNotEmpty && restoredPhone != null && restoredPhone.isNotEmpty) {
+    if (restoredName != null &&
+        restoredName.isNotEmpty &&
+        restoredPhone != null &&
+        restoredPhone.isNotEmpty) {
       if (role == AppUserRole.driver) {
         DriverVerificationStatus? cachedStatus;
         try {
@@ -866,7 +923,10 @@ class _SplashScreenState extends State<SplashScreen>
           unawaited(_saveCanonicalPassengerRole(prefs));
         }
         _replaceStartupRoute(
-          PassengerHomeScreen(passengerName: restoredName, passengerPhone: restoredPhone),
+          PassengerHomeScreen(
+            passengerName: restoredName,
+            passengerPhone: restoredPhone,
+          ),
           context: context,
         );
         return;
@@ -906,7 +966,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _recordSplashAnimationFirstFrame() {
-    _splashAnimationEnd ??= DateTime.now().add(const Duration(milliseconds: 3800));
+    _splashAnimationEnd ??= DateTime.now().add(
+      const Duration(milliseconds: 3800),
+    );
   }
 
   Future<void> _saveCanonicalPassengerRole(SharedPreferences prefs) async {
@@ -925,11 +987,19 @@ class _SplashScreenState extends State<SplashScreen>
     );
     final titleProgress = CurvedAnimation(
       parent: _splashController,
-      curve: const Interval(700 / 2850, 1300 / 2850, curve: Curves.easeOutCubic),
+      curve: const Interval(
+        700 / 2850,
+        1300 / 2850,
+        curve: Curves.easeOutCubic,
+      ),
     );
     final subtitleProgress = CurvedAnimation(
       parent: _splashController,
-      curve: const Interval(950 / 2850, 1450 / 2850, curve: Curves.easeOutCubic),
+      curve: const Interval(
+        950 / 2850,
+        1450 / 2850,
+        curve: Curves.easeOutCubic,
+      ),
     );
     return Scaffold(
       backgroundColor: splashBackgroundColor,
@@ -940,6 +1010,80 @@ class _SplashScreenState extends State<SplashScreen>
           titleAnimation: titleProgress,
           subtitleAnimation: subtitleProgress,
           onAnimationFirstFrame: _recordSplashAnimationFirstFrame,
+        ),
+      ),
+    );
+  }
+}
+
+class ReturningWelcomeScreen extends StatelessWidget {
+  const ReturningWelcomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F8FF),
+      body: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage('assets/again.jpeg'),
+              fit: BoxFit.cover,
+            ),
+          ),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const ChromaKeyImage(
+                    assetPath: 'assets/helloagain.jpeg',
+                    width: 220,
+                    height: 220,
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Салом! Ба барнома дубора хуш омадед!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0B1B3A),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Мо хурсандем, ки шумо боз бо мо ҳастед.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, color: Color(0xFF3D4F66)),
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563D9),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text(
+                        'Давом',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1199,7 +1343,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'phone': phone,
       'birth_year': birthYear,
       'gender': _selectedGender!,
-    }));
+    });
   }
 
   void _handleSubmit() {
@@ -1236,7 +1380,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? nameParts.sublist(1).join(' ')
                     : '';
 
-          await prefs.setString(
+                await prefs.setString(
                   'app_session_version',
                   _appSessionVersion,
                 );
@@ -1251,7 +1395,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 await prefs.setString('user_first_name', firstName);
                 await prefs.setString('user_last_name', lastName);
                 await prefs.setString(
-                'registration_step',
+                  'registration_step',
                   role == role_selection.UserRole.passenger
                       ? 'complete'
                       : 'driver_car',
@@ -1263,9 +1407,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   'birth_year': prefs.getString('user_birth_year') ?? '',
                   'gender': prefs.getString('user_gender') ?? '',
                   'role': role == role_selection.UserRole.passenger
-                      ? 'passenger' : 'driver',
+                      ? 'passenger'
+                      : 'driver',
                   'registration_step': role == role_selection.UserRole.passenger
-                      ? 'complete' : 'driver_car',
+                      ? 'complete'
+                      : 'driver_car',
                 });
               },
               destinationBuilder: (role) {
@@ -2194,8 +2340,8 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selectedLocation != null
@@ -5837,9 +5983,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           .whereType<String>(),
     );
     setState(() => _passengerMessages.clear());
-    await ApiService.deleteAllBookings(
-      driverId: widget.driverPhone,
-    );
+    await ApiService.deleteAllBookings(driverId: widget.driverPhone);
     if (!mounted) return;
     _isClearingDriverMessages = false;
   }
@@ -6239,7 +6383,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 width: 70,
                                 height: 70,
                                 decoration: BoxDecoration(
-                                    color: Colors.white,
+                                  color: Colors.white,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: _isOnline
@@ -6313,7 +6457,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     color: Colors.white.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.24),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.24,
+                                      ),
                                     ),
                                   ),
                                   child: const Text(
@@ -9178,7 +9324,10 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   void _saveCarDraft() {
     SharedPreferences.getInstance().then((prefs) async {
       await prefs.setString('driver_car_model', _carModelController.text);
-      await prefs.setString('driver_plate_number', _licensePlateController.text);
+      await prefs.setString(
+        'driver_plate_number',
+        _licensePlateController.text,
+      );
     });
   }
 
@@ -10034,7 +10183,10 @@ class _DriverPhotoCollectionScreenState
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.colorize_rounded, color: Color(0xFF526681)),
+                          Icon(
+                            Icons.colorize_rounded,
+                            color: Color(0xFF526681),
+                          ),
                           SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -10302,7 +10454,7 @@ class _DriverPhotoCollectionScreenState
                       children: _carColors.map((color) {
                         final selected = selectedColor == color;
                         return SizedBox(
-                        width: 68,
+                          width: 68,
                           child: GestureDetector(
                             onTap: () {
                               unawaited(HapticFeedback.selectionClick());
@@ -11375,4 +11527,3 @@ Widget _sectionTitlePill(Widget title) => Container(
     child: title,
   ),
 );
- 
