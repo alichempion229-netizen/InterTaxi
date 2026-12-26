@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -9,7 +7,7 @@ class SplashView extends StatelessWidget {
   final Animation<double> logoAnimation;
   final Animation<double> titleAnimation;
   final Animation<double> subtitleAnimation;
-  /// Called once the splash animation has played to the end.
+  /// Called once the splash animation stops moving (its last frame).
   final VoidCallback onAnimationFinished;
 
   const SplashView({
@@ -146,10 +144,9 @@ class _OneShotSplashAnimation extends StatefulWidget {
 }
 
 class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
-  // assets/splash_anim.webp plays once: 84 frames, the last one held for 3 s.
+  // assets/splash_anim.webp has 84 frames and plays once. The movement ends
+  // on the last one; the file's 3 s hold on it is not waited for.
   static const int _lastFrameIndex = 83;
-  static const Duration _lastFrameHold = Duration(seconds: 3);
-  Timer? _holdTimer;
   bool _finishReported = false;
   bool _lastFrameReached = false;
   bool _fadeComplete = false;
@@ -210,7 +207,6 @@ class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
     widget.animation.removeListener(_removeFadeWhenComplete);
     widget.animation.removeListener(_startWhenVisible);
     super.dispose();
@@ -227,7 +223,7 @@ class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (_playing && frame != null && frame >= _lastFrameIndex) {
           _holdLastFrame();
-          _holdTimer ??= Timer(_lastFrameHold, _reportFinished);
+          _reportFinished();
         }
         return child;
       },

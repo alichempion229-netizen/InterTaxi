@@ -711,12 +711,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     // Registration is an existing, functional recovery route. It keeps the
     // user inside the app if auth restoration or route replacement fails.
-    unawaited(
-      _waitForSplashDelay().then((_) {
-        if (!mounted) return;
-        _replaceStartupRoute(const RegistrationScreen());
-      }),
-    );
+    _replaceStartupRoute(const RegistrationScreen());
   }
 
   void _finishSplash() {

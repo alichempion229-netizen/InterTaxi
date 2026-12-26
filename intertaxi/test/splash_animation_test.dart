@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intertaxi/widgets/splash_view.dart';
 
 void main() {
-  testWidgets('splash reports finished only after the whole animation', (
+  testWidgets('splash reports finished when the movement ends', (
     tester,
   ) async {
     var finished = false;
@@ -30,6 +30,8 @@ void main() {
     }
 
     expect(finished, isTrue);
-    expect(playedMs, greaterThanOrEqualTo(6000));
+    // All 84 frames were shown, without the 3 s hold on the last one.
+    expect(playedMs, greaterThanOrEqualTo(3400));
+    expect(playedMs, lessThan(6000));
   });
 }
