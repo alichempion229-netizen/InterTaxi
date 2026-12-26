@@ -36,5 +36,9 @@
 
 ## After every task
 - Run `flutter analyze` and fix any new errors you caused.
+- Run the checks for what you changed (app: `flutter analyze` and tests; backend: its tests).
+- Then commit only that task's files locally, with a clear message. Leave other uncommitted changes alone.
+- Never push without asking me first.
+- Explain results in simple, short English.
 - Reply briefly: changed files, one line per file, and what I should test manually.
 - Keep answers short. One task at a time.
