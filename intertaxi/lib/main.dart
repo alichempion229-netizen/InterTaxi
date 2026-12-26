@@ -172,6 +172,7 @@ Future<void> main() async {
 }
 
 Future<void> _openDriverBookingMessages(String? bookingId) async {
+  await _splashGate?.future;
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getString('user_role') != 'driver') return;
   final navigator = _appNavigatorKey.currentState;
@@ -548,6 +549,7 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
 }
 
 Future<void> _showDriverVerificationGate() async {
+  await _splashGate?.future;
   if (_driverVerificationGateOpen) return;
   final prefs = await SharedPreferences.getInstance();
   final navigator = _appNavigatorKey.currentState;
@@ -567,6 +569,7 @@ Future<void> _showDriverVerificationGate() async {
 }
 
 Future<void> _openVerificationFromNotification() async {
+  await _splashGate?.future;
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getString('user_role') != 'driver') return;
   final name = prefs.getString('user_name') ?? '';
@@ -630,6 +633,10 @@ Future<void> _resetInAppState() async {
   ApiService.resetInMemoryState();
 }
 
+/// Completes when the splash animation has played to the end. Startup
+/// navigation waits for it.
+Completer<void>? _splashGate;
+
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -644,12 +651,16 @@ class _SplashScreenState extends State<SplashScreen>
   bool _entranceStarted = false;
   bool _didNavigate = false;
   bool _backgroundPrecacheStarted = false;
-  DateTime? _splashAnimationEnd;
+  final Completer<void> _animationDone = Completer<void>();
+  Timer? _animationTimeout;
 
   @override
   void initState() {
     super.initState();
     _startupTime = DateTime.now();
+    _splashGate = _animationDone;
+    // Never stay on the splash if the animation cannot play.
+    _animationTimeout = Timer(const Duration(seconds: 15), _finishSplash);
     _splashController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2850),
@@ -684,6 +695,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _finishSplash();
+    // The animation plays once, so drop it for the next splash to replay it.
+    unawaited(const AssetImage('assets/splash_anim.webp').evict());
     _splashController.dispose();
     super.dispose();
   }
@@ -701,6 +715,11 @@ class _SplashScreenState extends State<SplashScreen>
         _replaceStartupRoute(const RegistrationScreen());
       }),
     );
+  }
+
+  void _finishSplash() {
+    _animationTimeout?.cancel();
+    if (!_animationDone.isCompleted) _animationDone.complete();
   }
 
   Future<void> _waitForSplashDelay() async {
@@ -762,6 +781,8 @@ class _SplashScreenState extends State<SplashScreen>
         profile?['first_name']?.toString().isNotEmpty == true ||
         profile?['last_name']?.toString().isNotEmpty == true;
     if (!returningAccount || !context.mounted) return;
+    await _animationDone.future;
+    if (!context.mounted) return;
     await prefs.setBool('welcome_back_shown', true);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const ReturningWelcomeScreen()),
@@ -1023,11 +1044,12 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     _didNavigate = true;
     _startupNavigationCommitted = true;
-    final remainingAnimation = _splashAnimationEnd?.difference(DateTime.now());
-    if (remainingAnimation != null && remainingAnimation > Duration.zero) {
-      Future<void>.delayed(remainingAnimation, () {
-        _commitStartupRoute(routeContext, page);
-      });
+    if (!_animationDone.isCompleted) {
+      unawaited(
+        _animationDone.future.then(
+          (_) => _commitStartupRoute(routeContext, page),
+        ),
+      );
       return;
     }
     _commitStartupRoute(routeContext, page);
@@ -1035,6 +1057,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   void _commitStartupRoute(BuildContext routeContext, Widget page) {
     if (!routeContext.mounted) return;
+    // A notification may already have opened another screen on top.
+    if (ModalRoute.of(routeContext)?.isCurrent == false) return;
     if (page is DriverHomeScreen) {
       AppRoute.replace<void, void>(routeContext, page);
     } else {
@@ -1042,12 +1066,6 @@ class _SplashScreenState extends State<SplashScreen>
         MaterialPageRoute<void>(builder: (_) => page),
       );
     }
-  }
-
-  void _recordSplashAnimationFirstFrame() {
-    _splashAnimationEnd ??= DateTime.now().add(
-      const Duration(milliseconds: 3800),
-    );
   }
 
   Future<void> _saveCanonicalPassengerRole(SharedPreferences prefs) async {
@@ -1088,7 +1106,7 @@ class _SplashScreenState extends State<SplashScreen>
           logoAnimation: logoProgress,
           titleAnimation: titleProgress,
           subtitleAnimation: subtitleProgress,
-          onAnimationFirstFrame: _recordSplashAnimationFirstFrame,
+          onAnimationFinished: _finishSplash,
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -7,14 +9,15 @@ class SplashView extends StatelessWidget {
   final Animation<double> logoAnimation;
   final Animation<double> titleAnimation;
   final Animation<double> subtitleAnimation;
-  final VoidCallback onAnimationFirstFrame;
+  /// Called once the splash animation has played to the end.
+  final VoidCallback onAnimationFinished;
 
   const SplashView({
     super.key,
     required this.logoAnimation,
     required this.titleAnimation,
     required this.subtitleAnimation,
-    required this.onAnimationFirstFrame,
+    required this.onAnimationFinished,
   });
 
   @override
@@ -116,7 +119,7 @@ class SplashView extends StatelessWidget {
                 child: _OneShotSplashAnimation(
                   animation: logoAnimation,
                   width: MediaQuery.sizeOf(context).width * 0.8,
-                  onFirstFrame: onAnimationFirstFrame,
+                  onFinished: onAnimationFinished,
                 ),
               ),
             ),
@@ -130,12 +133,12 @@ class SplashView extends StatelessWidget {
 class _OneShotSplashAnimation extends StatefulWidget {
   final Animation<double> animation;
   final double width;
-  final VoidCallback onFirstFrame;
+  final VoidCallback onFinished;
 
   const _OneShotSplashAnimation({
     required this.animation,
     required this.width,
-    required this.onFirstFrame,
+    required this.onFinished,
   });
 
   @override
@@ -143,8 +146,11 @@ class _OneShotSplashAnimation extends StatefulWidget {
 }
 
 class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
-  static const int _lastFrameIndex = 209;
-  bool _firstFrameReported = false;
+  // assets/splash_anim.webp plays once: 84 frames, the last one held for 3 s.
+  static const int _lastFrameIndex = 83;
+  static const Duration _lastFrameHold = Duration(seconds: 3);
+  Timer? _holdTimer;
+  bool _finishReported = false;
   bool _lastFrameReached = false;
   bool _fadeComplete = false;
   bool _started = false;
@@ -172,12 +178,11 @@ class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
     setState(() => _fadeComplete = true);
   }
 
-  void _reportFirstFrame() {
-    if (_firstFrameReported) return;
-    _firstFrameReported = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onFirstFrame();
-    });
+  void _reportFinished() {
+    if (_finishReported) return;
+    _finishReported = true;
+    // Only completes a future, so it is safe to call from a timer or a build.
+    if (mounted) widget.onFinished();
   }
 
   void _holdLastFrame() {
@@ -205,6 +210,7 @@ class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
 
   @override
   void dispose() {
+    _holdTimer?.cancel();
     widget.animation.removeListener(_removeFadeWhenComplete);
     widget.animation.removeListener(_startWhenVisible);
     super.dispose();
@@ -219,13 +225,16 @@ class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
       gaplessPlayback: true,
       filterQuality: FilterQuality.low,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (_playing && frame != null) {
-          _reportFirstFrame();
-          if (frame > 0 && frame == _lastFrameIndex) _holdLastFrame();
+        if (_playing && frame != null && frame >= _lastFrameIndex) {
+          _holdLastFrame();
+          _holdTimer ??= Timer(_lastFrameHold, _reportFinished);
         }
         return child;
       },
-      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      errorBuilder: (context, error, stackTrace) {
+        _reportFinished();
+        return const SizedBox.shrink();
+      },
     );
     return TickerMode(
       enabled: _playing && !_lastFrameReached,
