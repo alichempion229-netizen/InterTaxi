@@ -144,6 +144,7 @@ class Booking(db.Model):
     to_location = db.Column(db.String(256), nullable=False, default='')
     status = db.Column(db.String(16), nullable=False, default='pending')
     decision_message = db.Column(db.String(255), nullable=False, default='')
+    driver_message = db.Column(db.String(500), nullable=False, default='')
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
@@ -152,6 +153,7 @@ class Booking(db.Model):
             'id': self.id,
             'trip_id': self.trip_id,
             'driver_id': self.driver_id,
+            'driver_phone': Trip.query.filter_by(id=self.trip_id).with_entities(Trip.driver_phone).scalar() or '',
             'passenger_name': self.passenger_name,
             'passenger_phone': self.passenger_phone,
             'passenger_avatar_url': UserProfile.query.filter_by(uid=self.passenger_uid).with_entities(UserProfile.avatar_url).scalar() if self.passenger_uid else None,
@@ -159,8 +161,34 @@ class Booking(db.Model):
             'to_location': self.to_location,
             'status': self.status,
             'decision_message': self.decision_message,
+            'driver_message': self.driver_message,
             'requested_seats': self.requested_seats,
             'created_at': self.created_at.isoformat() if self.created_at else '',
+        }
+
+
+class Review(db.Model):
+    """One passenger review for one completed booking."""
+
+    __tablename__ = 'reviews'
+
+    id = db.Column(db.String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
+    trip_id = db.Column(db.String(64), nullable=False, index=True)
+    booking_id = db.Column(db.String(64), unique=True, nullable=False)
+    driver_id = db.Column(db.String(128), nullable=False, index=True)
+    passenger_phone = db.Column(db.String(32), nullable=False)
+    rating = db.Column(db.Integer, nullable=False)
+    text = db.Column(db.Text, nullable=False, default='')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'trip_id': self.trip_id,
+            'booking_id': self.booking_id,
+            'driver_id': self.driver_id,
+            'passenger_phone': self.passenger_phone,
+            'rating': self.rating,
+            'text': self.text,
         }
 
 

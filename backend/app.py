@@ -30,7 +30,7 @@ from flask_socketio import SocketIO, emit, join_room
 from sqlalchemy import MetaData, Table, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 from models import (
-    db, Trip, Booking, Earning, UserProfile, DriverVerification, DriverNotification,
+    db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt,
 )
@@ -245,6 +245,7 @@ def create_tables():
         booking_columns = {
             'status': "VARCHAR(16) DEFAULT 'pending' NOT NULL",
             'decision_message': "VARCHAR(255) DEFAULT '' NOT NULL",
+            'driver_message': "VARCHAR(500) DEFAULT '' NOT NULL",
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
         }
@@ -1267,6 +1268,12 @@ def _earning_with_trip_capacity(earning):
     return data
 
 
+def _emit_to_passenger(event, booking, payload):
+    """Send a private event only to the account that made the booking."""
+    if booking.passenger_uid:
+        socketio.emit(event, payload, to=f'passenger:{booking.passenger_uid}')
+
+
 def _emit_trip_completed(trip, earning):
     payload = {
         'trip_id': trip.id,
@@ -1274,10 +1281,9 @@ def _emit_trip_completed(trip, earning):
         'completed_at': earning.created_at.isoformat() + 'Z',
     }
     for booking in Booking.query.filter_by(trip_id=trip.id, status='approved').all():
-        socketio.emit(
-            'trip_completed',
+        _emit_to_passenger(
+            'trip_completed', booking,
             {**payload, 'booking_id': booking.id, 'driver_name': trip.driver_name},
-            room=f'passenger:{booking.passenger_phone}',
         )
     socketio.emit('trip_completed', payload, room=f'driver:{trip.owner_uid}')
 
@@ -1440,6 +1446,25 @@ def _create_booking(data, passenger_uid):
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
 
 
+def _booking_list(bookings):
+    """Serialize bookings with the trip and review state the app needs."""
+    trip_ids = {booking.trip_id for booking in bookings}
+    booking_ids = {booking.id for booking in bookings}
+    trip_statuses = dict(
+        db.session.query(Trip.id, Trip.status).filter(Trip.id.in_(trip_ids)).all()
+    )
+    reviewed_ids = {
+        booking_id for (booking_id,) in db.session.query(Review.booking_id).filter(
+            Review.booking_id.in_(booking_ids)
+        )
+    }
+    return [{
+        **booking.to_dict(),
+        'trip_status': trip_statuses.get(booking.trip_id),
+        'review_submitted': booking.id in reviewed_ids,
+    } for booking in bookings]
+
+
 @app.route('/api/bookings', methods=['GET'])
 def get_bookings_rest():
     driver_id = request.args.get('driver_id', '').strip()
@@ -1455,16 +1480,19 @@ def get_bookings_rest():
         bookings = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids)).order_by(
             Booking.created_at.desc()
         ).all()
-        return {'bookings': [booking.to_dict() for booking in bookings]}, 200
-    if not driver_id and not passenger_phone:
+        return {'bookings': _booking_list(bookings)}, 200
+    if not passenger_phone:
         return {'bookings': []}, 200
-    query = Booking.query
-    if driver_id:
-        query = query.filter_by(driver_id=driver_id)
-    if passenger_phone:
-        query = query.filter_by(passenger_phone=passenger_phone)
-    bookings = query.order_by(Booking.created_at.desc()).all()
-    return {'bookings': [booking.to_dict() for booking in bookings]}, 200
+    # A phone number is not proof of identity: only return the bookings that
+    # were made by the signed-in account.
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    bookings = Booking.query.filter_by(
+        passenger_uid=passenger_uid,
+        passenger_phone=passenger_phone,
+    ).order_by(Booking.created_at.desc()).all()
+    return {'bookings': _booking_list(bookings)}, 200
 
 
 @app.route('/api/bookings', methods=['POST'])
@@ -1550,7 +1578,7 @@ def decide_booking_rest(booking_id):
     payload = booking.to_dict()
     if trip is not None:
         socketio.emit('trip_updated', trip.to_dict())
-    socketio.emit('booking_decision', payload)
+    _emit_to_passenger('booking_decision', booking, payload)
     send_push(
         booking.passenger_uid,
         'Booking update',
@@ -1562,6 +1590,83 @@ def decide_booking_rest(booking_id):
         'booking': payload,
         'trip': trip.to_dict() if trip is not None else None,
     }, 200
+
+
+@app.route('/api/bookings/<booking_id>/message', methods=['POST'])
+def message_booking_rest(booking_id):
+    """Driver sends a message to the passenger of one booking."""
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    booking = db.session.get(Booking, booking_id)
+    trip = db.session.get(Trip, booking.trip_id) if booking else None
+    if trip is None or trip.owner_uid != owner_uid:
+        return {'ok': False, 'error': 'Not authorized'}, 403
+    data = request.get_json(silent=True)
+    message = str(data.get('message') or '').strip() if isinstance(data, dict) else ''
+    if not message:
+        return {'ok': False, 'error': 'Message is required'}, 400
+    booking.driver_message = message[:500]
+    db.session.commit()
+    payload = booking.to_dict()
+    _emit_to_passenger('booking_message', booking, payload)
+    send_push(
+        booking.passenger_uid,
+        'Паёми ронанда',
+        booking.driver_message,
+        {'type': 'alert', 'event': 'booking_message', 'booking_id': booking.id},
+    )
+    return {'ok': True, 'booking': payload}, 200
+
+
+@app.route('/api/reviews', methods=['POST'])
+def create_review_rest():
+    """Passenger reviews the driver once after a completed trip."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    booking = db.session.get(Booking, str(data.get('booking_id') or '').strip())
+    if booking is None or booking.passenger_uid != passenger_uid:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
+    trip = db.session.get(Trip, booking.trip_id)
+    if booking.status != 'approved' or trip is None or trip.status != 'completed':
+        return {'ok': False, 'error': 'Сафар ҳоло анҷом наёфтааст'}, 409
+    try:
+        rating = int(data.get('rating'))
+    except (TypeError, ValueError):
+        rating = 0
+    if not 1 <= rating <= 5:
+        return {'ok': False, 'error': 'Баҳо бояд аз 1 то 5 бошад'}, 400
+    review = Review(
+        trip_id=trip.id,
+        booking_id=booking.id,
+        driver_id=trip.driver_id,
+        passenger_phone=booking.passenger_phone,
+        rating=rating,
+        text=str(data.get('text') or '').strip()[:1000],
+    )
+    db.session.add(review)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return {'ok': False, 'error': 'Шумо аллакай баҳо додаед'}, 409
+    average = db.session.query(db.func.avg(Review.rating)).filter_by(
+        driver_id=trip.driver_id
+    ).scalar()
+    payload = {
+        'driver_id': trip.driver_id,
+        'driver_phone': trip.driver_phone,
+        'rating': float(average),
+        'review': review.to_dict(),
+    }
+    socketio.emit('review_created', payload, to=f'driver:{trip.owner_uid}')
+    return {'ok': True, **payload}, 201
 
 
 @app.route('/api/trips/<trip_id>', methods=['DELETE'])
@@ -1611,6 +1716,7 @@ def handle_connect(auth=None):
     if token:
         try:
             uid = _firebase_uid_for_token(str(token))
+            join_room(f'passenger:{uid}')
             if _driver_is_approved(uid):
                 join_room('approved_drivers')
                 join_room(f'driver:{uid}')
