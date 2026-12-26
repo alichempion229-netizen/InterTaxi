@@ -30,7 +30,7 @@ Future<ImageSource?> showAvatarSourcePicker(BuildContext context) {
         filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
         child: Container(
           decoration: BoxDecoration(
-            color: dkBg(Colors.white.withValues(alpha: 0.96)),
+            color: dkPopup(Colors.white.withValues(alpha: 0.96)),
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(LightGlassRadius.panel),
             ),
@@ -348,7 +348,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
           filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
           child: Container(
             decoration: BoxDecoration(
-              color: dkBg(Colors.white.withValues(alpha: 0.97)),
+              color: dkPopup(Colors.white.withValues(alpha: 0.97)),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(LightGlassRadius.panel),
               ),

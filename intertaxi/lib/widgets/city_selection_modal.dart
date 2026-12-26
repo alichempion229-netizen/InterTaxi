@@ -101,7 +101,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.8,
       ),
       decoration: BoxDecoration(
-        color: dkBg(AppColors.white),
+        color: dkPopup(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),

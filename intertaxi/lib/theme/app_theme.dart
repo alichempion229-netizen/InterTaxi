@@ -23,15 +23,21 @@ class ThemeSetting {
 
 /// The dark palette.
 abstract final class DarkColors {
-  static const Color background = Color(0xFF000000);
+  static const Color background = Color(0xFF0F1A30);
   static const Color card = Color(0xFF14213D);
+
+  /// Dialogs, menus and bottom sheets.
+  static const Color popup = Color(0xFF1B2A4A);
   static const Color accent = Color(0xFFFCA311);
   static const Color text = Color(0xFFFFFFFF);
   static const Color textSoft = Color(0xFFE5E5E5);
 
   /// Fields and tinted areas that sit on a card.
-  static const Color raised = Color(0xFF1F2F52);
-  static const Color line = Color(0xFF2E3F66);
+  static const Color raised = Color(0xFF233559);
+  static const Color line = Color(0xFF3D5282);
+
+  /// Dims the screen behind a pop-up with navy, never black.
+  static const Color barrier = Color(0xB3081226);
 
   /// Black text on the accent. Not exactly black, so that [dkFg] can tell it
   /// apart from the light theme's black text and leave it alone.
@@ -49,6 +55,10 @@ const Set<int> _pageColors = {0xF4F8FF, 0xF7F9FD, 0xF8FAFF, 0xF8FAFC};
 
 bool _isBlue(HSLColor hsl) =>
     hsl.saturation > 0.5 && hsl.hue >= 195 && hsl.hue <= 255;
+
+/// For the background of a bottom sheet, a step lighter than cards.
+Color dkPopup(Color color) =>
+    _dark ? DarkColors.popup.withValues(alpha: color.a) : color;
 
 /// For surfaces: page, cards, buttons and fills.
 Color dkBg(Color color) {
@@ -152,14 +162,18 @@ Color? dkFgN(Color? color) => color == null ? null : dkFg(color);
 Color? dkOnN(Color? color) => color == null ? null : dkOn(color);
 Color? dkLineN(Color? color) => color == null ? null : dkLine(color);
 
-/// For whole-page backgrounds, which are plain black in the dark theme.
+/// For whole-page backgrounds, which are deep navy in the dark theme.
 Color dkPage(Color color) => _dark ? DarkColors.background : color;
 
-/// Blue glows disappear into the black background.
+/// Blue glows become plain shadows on the dark background.
 Color dkShadow(Color color) =>
-    _dark ? Colors.black.withValues(alpha: color.a) : color;
+    _dark ? DarkColors.background.withValues(alpha: color.a) : color;
 
-/// Dims a pale decorative picture so it does not glare on black.
+/// The outline of a card. The light theme has none.
+Border? get dkCardBorder =>
+    _dark ? Border.all(color: DarkColors.line) : null;
+
+/// Dims a pale decorative picture so it does not glare on navy.
 Widget dkArt(Widget picture) =>
     _dark ? Opacity(opacity: 0.18, child: picture) : picture;
 
@@ -168,7 +182,7 @@ LinearGradient get dkPrimaryGradient => _dark
     ? const LinearGradient(colors: [DarkColors.accent, DarkColors.accent])
     : LightGlassGradients.primary;
 
-/// Replaces a light background picture with plain black in the dark theme.
+/// Replaces a light background picture with plain navy in the dark theme.
 Widget dkBackdrop(Widget picture) =>
     _dark ? const ColoredBox(color: DarkColors.background) : picture;
 
@@ -190,7 +204,7 @@ ThemeData buildDarkTheme() {
   return base.copyWith(
     brightness: Brightness.dark,
     scaffoldBackgroundColor: DarkColors.background,
-    canvasColor: DarkColors.card,
+    canvasColor: DarkColors.popup,
     dividerColor: DarkColors.line,
     colorScheme: const ColorScheme.dark(
       primary: DarkColors.accent,
@@ -215,9 +229,25 @@ ThemeData buildDarkTheme() {
       ),
       iconTheme: const IconThemeData(color: DarkColors.text),
     ),
-    cardTheme: base.cardTheme.copyWith(color: DarkColors.card),
-    dialogTheme: const DialogThemeData(backgroundColor: DarkColors.card),
-    popupMenuTheme: const PopupMenuThemeData(color: DarkColors.card),
+    cardTheme: base.cardTheme.copyWith(
+      color: DarkColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LightGlassRadius.card),
+        side: const BorderSide(color: DarkColors.line),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: DarkColors.popup,
+      barrierColor: DarkColors.barrier,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: const BorderSide(color: DarkColors.line),
+      ),
+    ),
+    bottomSheetTheme: base.bottomSheetTheme.copyWith(
+      modalBarrierColor: DarkColors.barrier,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(color: DarkColors.popup),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         minimumSize: const Size(0, 50),

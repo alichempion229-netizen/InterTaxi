@@ -32,7 +32,7 @@ void main() {
   test('dark theme uses the palette', () {
     ThemeSetting.dark.value = true;
 
-    expect(dkPage(const Color(0xFFF3F8FF)), const Color(0xFF000000));
+    expect(dkPage(const Color(0xFFF3F8FF)), const Color(0xFF0F1A30));
     expect(dkBg(Colors.white), const Color(0xFF14213D));
     expect(dkBg(const Color(0xFF0066FF)), const Color(0xFFFCA311));
     expect(dkFg(const Color(0xFF0066FF)), const Color(0xFFFCA311));

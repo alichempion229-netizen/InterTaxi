@@ -32,7 +32,7 @@ class _AboutAppSheet extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
           decoration: BoxDecoration(
-            color: dkBg(Colors.white),
+            color: dkPopup(Colors.white),
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(LightGlassRadius.panel),
             ),

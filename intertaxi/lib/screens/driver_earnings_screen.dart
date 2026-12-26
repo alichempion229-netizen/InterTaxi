@@ -329,7 +329,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             blurRadius: 16,
             offset: Offset(0, 5),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Row(
         children: [
@@ -497,7 +497,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             blurRadius: 16,
             offset: Offset(0, 5),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Row(
         children: [
@@ -579,7 +579,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           blurRadius: 16,
           offset: Offset(0, 5),
         ),
-      ],
+      ], border: dkCardBorder,
     ),
     child: Column(
       children: [

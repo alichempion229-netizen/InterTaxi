@@ -202,7 +202,9 @@ class _RoleCard extends StatelessWidget {
             color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(kCardRadius),
             border: Border.all(
-              color: dkLine(selected ? const Color(0xFF2563EB) : Colors.transparent),
+              color: selected
+                  ? dkLine(const Color(0xFF2563EB))
+                  : dkCardBorder?.top.color ?? Colors.transparent,
               width: selected ? 2.5 : 2,
             ),
             boxShadow: selected

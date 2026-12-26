@@ -236,7 +236,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
     return Container(
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: dkBg(LightGlassColors.surfaceTint), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: dkBg(LightGlassColors.surfaceTint), borderRadius: BorderRadius.circular(14), border: dkCardBorder),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -700,7 +700,7 @@ class _SkeletonInfo extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
       color: dkBg(LightGlassColors.surfaceTint),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(14), border: dkCardBorder,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

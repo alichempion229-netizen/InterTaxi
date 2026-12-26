@@ -1574,7 +1574,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 final normalGap = width * .039;
                 final theme = Theme.of(context).copyWith(
                   popupMenuTheme: PopupMenuThemeData(
-                    color: dkBg(Colors.white),
+                    color: dkPopup(Colors.white),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.all(Radius.circular(20)),
                     ),
@@ -2877,7 +2877,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
                             color: dkBg(Colors.white),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(10), border: dkCardBorder,
                           ),
                           child: _CarBrandLogo(brand: brand),
                         ),
@@ -3584,7 +3584,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               blurRadius: 18,
               offset: const Offset(0, 7),
             ),
-          ],
+          ], border: dkCardBorder,
         ),
         child: Row(
           children: [
@@ -3638,7 +3638,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           blurRadius: 18,
           offset: const Offset(0, 7),
         ),
-      ],
+      ], border: dkCardBorder,
     ),
     child: Row(
       children: [
@@ -3713,7 +3713,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
-          ],
+          ], border: dkCardBorder,
         ),
         child: Row(
           children: [
@@ -4712,7 +4712,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               ? () => showDialog<void>(
                                   context: context,
                                   builder: (dialogContext) => Dialog(
-                                    backgroundColor: dkBg(Colors.black),
+                                    backgroundColor: dkPage(Colors.black),
                                     insetPadding: EdgeInsets.zero,
                                     child: Stack(
                                       children: [
@@ -5448,7 +5448,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           height: 48,
                           decoration: BoxDecoration(
                             color: dkBg(Colors.white.withValues(alpha: 0.6)),
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(2), border: dkCardBorder,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -7624,7 +7624,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
-          ],
+          ], border: dkCardBorder,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -8038,7 +8038,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: dkBg(Colors.white.withValues(alpha: 0.8)),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(4), border: dkCardBorder,
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -8121,7 +8121,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(color: Colors.black26, blurRadius: 8),
-                        ],
+                        ], border: dkCardBorder,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -9095,7 +9095,7 @@ class _DriverAboutSheet extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       decoration: BoxDecoration(
-        color: dkBg(Colors.white),
+        color: dkPopup(Colors.white),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -9303,7 +9303,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       decoration: BoxDecoration(
-        color: dkBg(Color(0xFFF8F9FA)),
+        color: dkPopup(Color(0xFFF8F9FA)),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -10453,7 +10453,7 @@ class _DriverPhotoCollectionScreenState
           return SafeArea(
             child: Container(
               height: MediaQuery.sizeOf(context).height,
-              decoration: BoxDecoration(color: dkBg(Color(0xFFF7F9FC))),
+              decoration: BoxDecoration(color: dkPopup(Color(0xFFF7F9FC))),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
                 child: Column(
@@ -10878,7 +10878,7 @@ class _DriverPhotoCollectionScreenState
     try {
       final source = await showModalBottomSheet<ImageSource>(
         context: context,
-        backgroundColor: dkBg(Colors.white),
+        backgroundColor: dkPopup(Colors.white),
         builder: (context) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -11537,7 +11537,7 @@ class _PickerSheet extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: MediaQuery.sizeOf(context).height * .82,
     decoration: BoxDecoration(
-      color: dkBg(Colors.white),
+      color: dkPopup(Colors.white),
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     clipBehavior: Clip.antiAlias,

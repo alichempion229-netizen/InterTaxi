@@ -763,7 +763,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                   offset: const Offset(0, 8),
                 ),
-              ],
+              ], border: dkCardBorder,
             ),
 
             child: ClipRRect(
@@ -846,7 +846,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [dkCard(Colors.white38), dkCard(Colors.white)],
-                                      ),
+                                      ), border: dkCardBorder,
                                     ),
                                   ),
                                 ),
@@ -1027,7 +1027,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               blurRadius: 16,
               offset: const Offset(0, 7),
             ),
-          ],
+          ], border: dkCardBorder,
         ),
         child: Row(
           children: [
@@ -1710,7 +1710,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
             offset: const Offset(0, 4),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
 
       child: Row(
@@ -1825,7 +1825,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Builder(
         builder: (context) {

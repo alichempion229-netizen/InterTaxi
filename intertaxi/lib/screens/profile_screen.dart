@@ -279,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
@@ -535,7 +535,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Column(children: children),
     );
@@ -641,7 +641,7 @@ class _DetailsSheet extends StatelessWidget {
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
       decoration: BoxDecoration(
-        color: dkBg(AppColors.white),
+        color: dkPopup(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -877,7 +877,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
       decoration: BoxDecoration(
-        color: dkBg(AppColors.white),
+        color: dkPopup(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -1169,7 +1169,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
       decoration: BoxDecoration(
-        color: dkBg(AppColors.white),
+        color: dkPopup(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -1399,7 +1399,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
       decoration: BoxDecoration(
-        color: dkBg(AppColors.white),
+        color: dkPopup(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),

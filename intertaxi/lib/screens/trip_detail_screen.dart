@@ -79,7 +79,7 @@ class BookingSentScreen extends StatelessWidget {
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),
-              ],
+              ], border: dkCardBorder,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -711,7 +711,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1115,7 +1115,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         builder: (context, scrollController) => StatefulBuilder(
           builder: (context, setViewerState) => Container(
             decoration: BoxDecoration(
-              color: dkBg(AppColors.offWhite),
+              color: dkPopup(AppColors.offWhite),
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: ListView(

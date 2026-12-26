@@ -661,7 +661,7 @@ class _RouteScreenState extends State<RouteScreen> {
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
-        ],
+        ], border: dkCardBorder,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

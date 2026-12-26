@@ -148,7 +148,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   Future<void> _pickImage({required bool isDocument}) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: dkBg(Colors.white),
+      backgroundColor: dkPopup(Colors.white),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -470,7 +470,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 blurRadius: 20,
                 offset: Offset(0, 8),
               ),
-            ],
+            ], border: dkCardBorder,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -591,7 +591,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 blurRadius: 18,
                 offset: Offset(0, 8),
               ),
-            ],
+            ], border: dkCardBorder,
           ),
           child: Row(
             children: [
@@ -819,7 +819,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                   ),
                                   decoration: BoxDecoration(
                                     color: dkBg(Colors.white.withValues(alpha: .94)),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(12), border: dkCardBorder,
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
