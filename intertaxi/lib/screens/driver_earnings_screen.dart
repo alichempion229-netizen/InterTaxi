@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -103,7 +104,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     if (!serverResponseIsValid && rows.isEmpty) {
       setState(() {
         _loading = false;
-        _error = 'Даромадро бор карда натавонистем.';
+        _error = tr('Даромадро бор карда натавонистем.');
       });
       return;
     }
@@ -207,7 +208,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     });
     if (!deleted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Даромадро нест карда натавонистем.')),
+        SnackBar(content: Text(tr('Даромадро нест карда натавонистем.'))),
       );
     }
   }
@@ -232,10 +233,10 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   }
 
   String get _periodLabel => switch (_period) {
-    _EarningsPeriod.day => 'Рӯз',
-    _EarningsPeriod.week => 'Ҳафта',
-    _EarningsPeriod.month => 'Моҳ',
-    _EarningsPeriod.all => 'Ҳама',
+    _EarningsPeriod.day => tr('Рӯз'),
+    _EarningsPeriod.week => tr('Ҳафта'),
+    _EarningsPeriod.month => tr('Моҳ'),
+    _EarningsPeriod.all => tr('Ҳама'),
   };
 
   void _selectPeriod(_EarningsPeriod period) {
@@ -256,8 +257,8 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text(
-          'Даромад',
+        title: _sectionTitlePill(Text(
+          tr('Даромад'),
           style: TextStyle(
             fontFamily: 'Inter',
             color: _ink,
@@ -368,7 +369,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                                     : FontWeight.w500,
                                 fontSize: 13,
                               ),
-                              child: Text(option.$2),
+                              child: Text(tr(option.$2)),
                             ),
                           ),
                         ),
@@ -449,7 +450,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                     child: Text(
                       _error != null
                           ? '—'
-                          : '${_formatAmount(_total)} сомонӣ',
+                          : tr('{v} сомонӣ', {'v': _formatAmount(_total)}),
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         color: _ink,
@@ -462,8 +463,8 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                   ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Ҳамагӣ',
+          Text(
+            tr('Ҳамагӣ'),
             style: TextStyle(
               fontFamily: 'Inter',
               color: _blue,
@@ -514,7 +515,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$from → $to',
+                  '${tr(from)} → ${tr(to)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -526,7 +527,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${completedAt == null ? '' : _formatDate(completedAt)}  ·  $seats ҷой',
+                  tr('{v}  ·  {seats} ҷой', {'v': completedAt == null ? '' : _formatDate(completedAt), 'seats': seats}),
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     color: _muted,
@@ -541,7 +542,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             onPressed: _deletingTripIds.contains(tripId)
                 ? null
                 : () => _deleteEarning(ride),
-            tooltip: 'Нест кардан',
+            tooltip: tr('Нест кардан'),
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             padding: EdgeInsets.zero,
@@ -552,7 +553,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             ),
           ),
           Text(
-            '${_formatAmount(amount)} сомонӣ',
+            tr('{v} сомонӣ', {'v': _formatAmount(amount)}),
             textAlign: TextAlign.right,
             style: const TextStyle(
               fontFamily: 'Inter',
@@ -590,7 +591,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         FilledButton.icon(
           onPressed: _loadEarnings,
           icon: const Icon(AppIcons.refresh_rounded, size: 18),
-          label: const Text('Боз кӯшиш кунед'),
+          label: Text(tr('Боз кӯшиш кунед')),
           style: FilledButton.styleFrom(backgroundColor: _blue),
         ),
       ],

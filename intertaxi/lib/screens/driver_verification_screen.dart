@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -114,7 +115,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
       _verification = result;
       _loading = false;
       _error = result == null
-          ? 'Ҳолати санҷиш дастрас нест. Пайвасти серверро санҷед.'
+          ? tr('Ҳолати санҷиш дастрас нест. Пайвасти серверро санҷед.')
           : null;
     });
     _schedulePolling();
@@ -158,12 +159,12 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
             children: [
               _sourceTile(
                 AppIcons.photo_camera_rounded,
-                'Бо камера гирифтан',
+                tr('Бо камера гирифтан'),
                 () => Navigator.pop(context, ImageSource.camera),
               ),
               _sourceTile(
                 AppIcons.photo_library_rounded,
-                'Аз галерея интихоб кардан',
+                tr('Аз галерея интихоб кардан'),
                 () => Navigator.pop(context, ImageSource.gallery),
               ),
             ],
@@ -191,7 +192,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
       });
     } catch (_) {
       if (mounted)
-        setState(() => _error = 'Акс интихоб нашуд. Дубора кӯшиш кунед.');
+        setState(() => _error = tr('Акс интихоб нашуд. Дубора кӯшиш кунед.'));
     }
   }
 
@@ -223,13 +224,13 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
     } else {
       setState(() {
         _error = switch (result['code']?.toString()) {
-          'AUTH_REQUIRED' => 'Барои идомаи дархост ба ҳисоби худ ворид шавед.',
-          'STORAGE_NOT_CONFIGURED' => 'Анбори аксҳои сервер танзим нашудааст.',
-          'VERIFICATION_PENDING' => 'Дархости шумо аллакай дар навбат аст.',
-          'ALREADY_APPROVED' => 'Ҳуҷҷатҳои шумо аллакай тасдиқ шудаанд.',
+          'AUTH_REQUIRED' => tr('Барои идомаи дархост ба ҳисоби худ ворид шавед.'),
+          'STORAGE_NOT_CONFIGURED' => tr('Анбори аксҳои сервер танзим нашудааст.'),
+          'VERIFICATION_PENDING' => tr('Дархости шумо аллакай дар навбат аст.'),
+          'ALREADY_APPROVED' => tr('Ҳуҷҷатҳои шумо аллакай тасдиқ шудаанд.'),
           'INVALID_IMAGE' ||
-          'IMAGE_TOO_LARGE' => 'Акс нодуруст ё аз ҳад калон аст.',
-          _ => 'Дархост фиристода нашуд. Дубора кӯшиш кунед.',
+          'IMAGE_TOO_LARGE' => tr('Акс нодуруст ё аз ҳад калон аст.'),
+          _ => tr('Дархост фиристода нашуд. Дубора кӯшиш кунед.'),
         };
       });
       await _loadStatus(showLoading: false);
@@ -265,22 +266,22 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
     } else if (waiting) {
       content = _reviewStateScreen(
         icon: Icons.hourglass_top_rounded,
-        title: 'Дархости шумо фиристода шуд',
+        title: tr('Дархости шумо фиристода шуд'),
         body:
-            'Ҳуҷҷатҳои шумо дар санҷиш қарор доранд. Мутахассисони мо дар давоми 24 соат ҷавоб медиҳанд. Лутфан интизор шавед.',
+            tr('Ҳуҷҷатҳои шумо дар санҷиш қарор доранд. Мутахассисони мо дар давоми 24 соат ҷавоб медиҳанд. Лутфан интизор шавед.'),
         iconColor: const Color(0xFFB7791F),
-        buttonText: 'Навсозии ҳолат',
+        buttonText: tr('Навсозии ҳолат'),
         onPressed: _loadStatus,
         showProgress: _loading,
       );
     } else if (rejected) {
       content = _reviewStateScreen(
         icon: Icons.info_outline_rounded,
-        title: 'Дархост рад шуд',
-        body: 'Лутфан ҳуҷҷатҳоро дуруст гирифта, аз нав равон кунед.',
+        title: tr('Дархост рад шуд'),
+        body: tr('Лутфан ҳуҷҷатҳоро дуруст гирифта, аз нав равон кунед.'),
         reason: _verification?.reason,
         iconColor: const Color(0xFFD64545),
-        buttonText: 'Аз нав равон кардан',
+        buttonText: tr('Аз нав равон кардан'),
         buttonIcon: Icons.replay_rounded,
         onPressed: () => setState(() {
           _verification = const DriverVerification(
@@ -294,10 +295,10 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
     } else if (approved) {
       content = _reviewStateScreen(
         icon: Icons.verified_rounded,
-        title: 'Дархости шумо қабул шуд',
+        title: tr('Дархости шумо қабул шуд'),
         body: '',
         iconColor: const Color(0xFF218653),
-        buttonText: 'Идома додан',
+        buttonText: tr('Идома додан'),
         buttonIcon: Icons.arrow_forward_rounded,
         onPressed: _continueAfterApproval,
       );
@@ -327,14 +328,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 child: TextButton.icon(
                   onPressed: _loading ? null : _loadStatus,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Аз нав санҷидани ҳолат'),
+                  label: Text(tr('Аз нав санҷидани ҳолат')),
                 ),
               ),
             ],
             if (waiting) ...[
               const SizedBox(height: 12),
               _message(
-                'Лутфан интизор шавед, ҳуҷҷатҳои шумо санҷида мешаванд.',
+                tr('Лутфан интизор шавед, ҳуҷҷатҳои шумо санҷида мешаванд.'),
                 const Color(0xFFFFF8E8),
                 const Color(0xFFB7791F),
               ),
@@ -342,7 +343,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
             if (approved) ...[
               const SizedBox(height: 12),
               _message(
-                'Санҷиш бомуваффақият анҷом ёфт. Акнун метавонед барнома эълон кунед.',
+                tr('Санҷиш бомуваффақият анҷом ёфт. Акнун метавонед барнома эълон кунед.'),
                 const Color(0xFFEAF8F0),
                 const Color(0xFF218653),
               ),
@@ -350,14 +351,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
             if (status == DriverVerificationStatus.rejected) ...[
               const SizedBox(height: 12),
               _message(
-                'Дархости шумо рад шуд.',
+                tr('Дархости шумо рад шуд.'),
                 const Color(0xFFFFF1F1),
                 const Color(0xFFD64545),
               ),
               if (_verification?.reason?.isNotEmpty == true) ...[
                 const SizedBox(height: 8),
                 _message(
-                  'Сабаби рад: ${_verification!.reason}',
+                  tr('Сабаби рад: {reason}', {'reason': _verification!.reason}),
                   Colors.white,
                   muted,
                 ),
@@ -368,7 +369,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 !widget.onboarding) ...[
               const SizedBox(height: 18),
               _message(
-                'Ҳуҷҷатҳои худро барои тасдиқ фиристед.',
+                tr('Ҳуҷҷатҳои худро барои тасдиқ фиристед.'),
                 Colors.white,
                 muted,
               ),
@@ -386,8 +387,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         appBar: widget.onboarding
             ? null
             : AppBar(
-                title: const Text(
-                  'Тасдиқи ронанда',
+                title: Text(
+                  tr('Тасдиқи ронанда'),
                   style: TextStyle(color: ink, fontWeight: FontWeight.w800),
                 ),
                 backgroundColor: Colors.transparent,
@@ -560,9 +561,9 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
               child: const Icon(AppIcons.badge_rounded, color: blue, size: 25),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Тасдиқи профил',
+                tr('Тасдиқи профил'),
                 style: TextStyle(
                   color: ink,
                   fontSize: 25,
@@ -573,8 +574,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           ],
         ),
         const SizedBox(height: 14),
-        const Text(
-          'Барои фаъол кардани ҳисоби ронанда ду аксро бор кунед.',
+        Text(
+          tr('Барои фаъол кардани ҳисоби ронанда ду аксро бор кунед.'),
           style: TextStyle(color: muted, fontSize: 15, height: 1.45),
         ),
         const SizedBox(height: 20),
@@ -617,14 +618,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Ҳуҷҷатҳои зарурӣ',
+                  tr('Ҳуҷҷатҳои зарурӣ'),
                   style: TextStyle(color: ink, fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
-                completed == 2 ? 'Омода' : 'Қадами $completed аз 2',
+                completed == 2 ? tr('Омода') : tr('Қадами {completed} аз 2', {'completed': completed}),
                 style: const TextStyle(color: muted, fontSize: 12),
               ),
             ],
@@ -658,7 +659,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
       _documentCard(
         '01',
         AppIcons.badge_rounded,
-        'Шаҳодатномаи ронандагӣ',
+        tr('Шаҳодатномаи ронандагӣ'),
         _documentImage,
         () => _pickImage(isDocument: true),
       ),
@@ -666,7 +667,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
       _documentCard(
         '02',
         AppIcons.person_rounded,
-        'Селфии ронанда',
+        tr('Селфии ронанда'),
         _selfieImage,
         () => _pickImage(isDocument: false),
       ),
@@ -684,8 +685,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         const SizedBox(height: 8),
         Text(
           _progress > 0
-              ? 'Фиристодан ${(_progress * 100).round()}%'
-              : 'Омодасозии аксҳо…',
+              ? tr('Фиристодан {v}%', {'v': (_progress * 100).round()})
+              : tr('Омодасозии аксҳо…'),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: muted,
@@ -705,7 +706,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 : AppIcons.arrow_forward_rounded,
             size: 20,
           ),
-          label: Text(_sending ? 'Фиристода мешавад…' : 'Фиристодани ҳуҷҷатҳо'),
+          label: Text(_sending ? tr('Фиристода мешавад…') : tr('Фиристодани ҳуҷҷатҳо')),
           style: FilledButton.styleFrom(
             backgroundColor: blue,
             disabledBackgroundColor: const Color(0xFFDCE4F1),
@@ -819,7 +820,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                     color: Colors.white.withValues(alpha: .94),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
@@ -829,7 +830,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                       ),
                                       SizedBox(width: 6),
                                       Text(
-                                        'Иваз кардан',
+                                        tr('Иваз кардан'),
                                         style: TextStyle(
                                           color: ink,
                                           fontSize: 12,
@@ -856,13 +857,13 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                             width: 1.2,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(AppIcons.add_rounded, color: blue, size: 20),
                             SizedBox(width: 9),
                             Text(
-                              'Барои бор кардан ламс кунед',
+                              tr('Барои бор кардан ламс кунед'),
                               style: TextStyle(
                                 color: blue,
                                 fontSize: 13,

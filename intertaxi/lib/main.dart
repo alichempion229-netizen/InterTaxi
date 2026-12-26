@@ -9257,7 +9257,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),

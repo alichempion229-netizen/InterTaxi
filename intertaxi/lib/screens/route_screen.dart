@@ -416,7 +416,7 @@ class _RouteScreenState extends State<RouteScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Координатаи ин макон ҳанӯз илова нашудааст',
+                tr('Координатаи ин макон ҳанӯз илова нашудааст'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -555,11 +555,11 @@ class _RouteScreenState extends State<RouteScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('\u0410\u0437'),
+                        Text(tr('Аз')),
                         const SizedBox(width: 5),
                         const Icon(AppIcons.home_rounded, size: 17, color: Color(0xFFFFC107)),
                         const SizedBox(width: 8),
-                        const Text('\u0442\u043e'),
+                        Text(tr('то')),
                         const SizedBox(width: 5),
                         const Icon(AppIcons.trip_origin_rounded, size: 17, color: AppColors.success),
                         const SizedBox(width: 8),
@@ -570,7 +570,7 @@ class _RouteScreenState extends State<RouteScreen> {
                       ],
                     ),
                     Text(
-                  '\u0414\u043e \u0442\u043e\u0447\u043a\u0430438 A: ${formatRouteDistance(_userToOriginDistanceKm! * 1000)}',
+                  tr('До точка438 A: {v}', {'v': formatRouteDistance(_userToOriginDistanceKm! * 1000)}),
                       style: const TextStyle(fontSize: 0),
                     ),
                   ],
@@ -588,7 +588,7 @@ class _RouteScreenState extends State<RouteScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  '\u041f\u0430\u0439\u0432\u0430\u0441\u0442\u0438 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442 \u043d\u0435\u0441\u0442. \u041c\u0430\u0441\u0438\u0440 \u0442\u0430\u049b\u0440\u0438\u0431\u04e3 \u043d\u0438\u0448\u043e\u043d \u0434\u043e\u0434\u0430 \u043c\u0435\u0448\u0430\u0432\u0430\u0434.',
+                  tr('Пайвасти интернет нест. Масир тақрибӣ нишон дода мешавад.'),
                   style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -643,7 +643,7 @@ class _RouteScreenState extends State<RouteScreen> {
   Widget _buildRouteSummary() {
     final estimatedArrival = calculateArrival(DateTime.now(), _durationSeconds);
     final arrivalTime =
-        '${_isApproximateDuration ? 'Тақрибан ' : ''}${formatLocalTime(estimatedArrival)}${estimatedArrival.day != DateTime.now().day ? ' (+1 рӯз)' : ''}';
+        '${_isApproximateDuration ? tr('Тақрибан ') : ''}${formatLocalTime(estimatedArrival)}${estimatedArrival.day != DateTime.now().day ? tr(' (+1 рӯз)') : ''}';
 
     return Container(
       decoration: BoxDecoration(
@@ -684,7 +684,7 @@ class _RouteScreenState extends State<RouteScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${widget.fromCity} → ${widget.toCity}',
+                            '${tr(widget.fromCity)} → ${tr(widget.toCity)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -737,7 +737,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                               AppLocalizations.translate(
-                              '${_isApproximate ? 'Тақрибан ' : ''}${formatRouteDistance(_distanceKm * 1000)}',
+                              '${_isApproximate ? tr('Тақрибан ') : ''}${formatRouteDistance(_distanceKm * 1000)}',
                               ),
                                 maxLines: 1,
                                 style: const TextStyle(
@@ -787,7 +787,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                               AppLocalizations.translate(
-                              '${_isApproximateDuration ? 'Тақрибан ' : ''}${formatRouteDuration(_durationSeconds)}',
+                              '${_isApproximateDuration ? tr('Тақрибан ') : ''}${formatRouteDuration(_durationSeconds)}',
                               ),
                                 maxLines: 1,
                                 style: const TextStyle(

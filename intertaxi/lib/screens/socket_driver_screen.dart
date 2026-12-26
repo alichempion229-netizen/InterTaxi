@@ -104,7 +104,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     if (!_isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Пайваст нест'),
+          content: Text(tr('Пайваст нест')),
           backgroundColor: GlassColors.danger,
         ),
       );
@@ -117,7 +117,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     if (from.isEmpty || to.isEmpty || price.isEmpty || seats.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ҳамаи майдонҳоро пур кунед'),
+          content: Text(tr('Ҳамаи майдонҳоро пур кунед')),
           backgroundColor: GlassColors.warning,
         ),
       );
@@ -148,7 +148,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
       if (!ok) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Ба сервер пайваст шуда нашуд'),
+            content: Text(tr('Ба сервер пайваст шуда нашуд')),
             backgroundColor: GlassColors.danger,
           ),
         );
@@ -173,7 +173,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     _timeCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Эълон нашр шуд!'),
+        content: Text(tr('Эълон нашр шуд!')),
         backgroundColor: GlassColors.success,
       ),
     );
@@ -366,7 +366,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
           ),
           const SizedBox(height: 20),
           GlassButton(
-            text: 'Нашри эълон',
+            text: tr('Нашри эълон'),
             icon: AppIcons.send_rounded,
             height: 50,
             enabled: _isConnected,
@@ -410,8 +410,8 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
               color: Colors.white.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Эълоне нест',
+            Text(
+              tr('Эълоне нест'),
               style: TextStyle(color: GlassColors.textSecondary),
             ),
           ],
@@ -442,7 +442,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Сафар нест карда шавад?'),
+        title: Text(tr('Сафар нест карда шавад?')),
         content: Text(
           AppLocalizations.translate(
             'Трип нест карда шавад? Мусофирон онро фавран мебинанд.',
@@ -451,7 +451,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Бекор кардан'),
+            child: Text(tr('Бекор кардан')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),

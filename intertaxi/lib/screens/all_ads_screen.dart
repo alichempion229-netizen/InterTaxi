@@ -201,7 +201,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
       if (!mounted) return;
       setState(
         () => _error =
-            'Хатогӣ ҳангоми боркунии эълонҳо: $e',
+            tr('Хатогӣ ҳангоми боркунии эълонҳо: {e}', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -228,7 +228,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                     border: Border.all(color: const Color(0x260066FF)),
                   ),
                   child: Text(
-                    'Ҳамаи эълонҳо',
+                    tr('Ҳамаи эълонҳо'),
                     style: const TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
@@ -274,8 +274,8 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
               fit: BoxFit.contain,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Ҳоло эълон нест!',
+            Text(
+              tr('Ҳоло эълон нест!'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 18,
@@ -551,9 +551,9 @@ class _AdCard extends StatelessWidget {
     if (totalMinutes <= 0) return '';
     final hours = totalMinutes ~/ 60;
     final minutes = totalMinutes % 60;
-    if (hours == 0) return '$minutes дақиқа';
-    if (minutes == 0) return '$hours соат';
-    return '$hours соат $minutes дақиқа';
+    if (hours == 0) return tr('{minutes} дақиқа', {'minutes': minutes});
+    if (minutes == 0) return tr('{hours} соат', {'hours': hours});
+    return tr('{hours} соат {minutes} дақиқа', {'hours': hours, 'minutes': minutes});
   }
 
   Color _carColor(String value) => carColorSwatch(value, fallback: Colors.grey);
@@ -611,7 +611,7 @@ class _AdCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  item.fromLocation,
+                  tr(item.fromLocation),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -637,7 +637,7 @@ class _AdCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  item.toLocation,
+                  tr(item.toLocation),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -655,42 +655,42 @@ class _AdCard extends StatelessWidget {
           // Info rows
           _infoRow(
             AppIcons.payments_rounded,
-            'Нарх',
-            '${item.price.isEmpty ? '—' : item.price} сомонӣ',
+            tr('Нарх'),
+            tr('{price} сомонӣ', {'price': item.price.isEmpty ? '—' : item.price}),
           ),
           _infoRow(
             AppIcons.event_seat_rounded,
-            'Ҷойҳо',
-            item.seats <= 0 ? '—' : '${item.seats} ҷой',
+            tr('Ҷойҳо'),
+            item.seats <= 0 ? '—' : tr('{seats} ҷой', {'seats': item.seats}),
           ),
           if (false) ...[
           if (_formatDuration(item.durationMinutes).isNotEmpty)
             _infoRow(
               AppIcons.timelapse_rounded,
-              'Давомнокӣ',
+              tr('Давомнокӣ'),
               _formatDuration(item.durationMinutes),
             ),
           if (_formatDateTime(item.departureTime).isNotEmpty)
             _infoRow(
               AppIcons.schedule_rounded,
-              'Рафтан',
+              tr('Рафтан'),
               _formatDateTime(item.departureTime),
             ),
           if (carLabel.isNotEmpty) _vehicleInfoRow(carLabel),
           if (item.driverName.isNotEmpty)
             _infoRow(
               AppIcons.person_rounded,
-              'Ронанда',
+              tr('Ронанда'),
               item.driverName,
             ),
           if (item.driverPhone.isNotEmpty)
             _infoRow(
               AppIcons.phone_rounded,
-              'Телефон',
+              tr('Телефон'),
               item.driverPhone,
             ),
           if (item.notes.isNotEmpty)
-            _infoRow(AppIcons.sticky_note_2_rounded, 'Изоҳа', item.notes),
+            _infoRow(AppIcons.sticky_note_2_rounded, tr('Изоҳа'), item.notes),
           ],
           const SizedBox(height: 4),
         ],
@@ -714,7 +714,7 @@ class _AdCard extends StatelessWidget {
           SizedBox(
             width: 78,
             child: Text(
-              'Мошин',
+              tr('Мошин'),
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.grey,
@@ -805,7 +805,7 @@ class _SourceBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        isLocal ? 'Локалӣ' : 'Сервер',
+        isLocal ? tr('Локалӣ') : tr('Сервер'),
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,

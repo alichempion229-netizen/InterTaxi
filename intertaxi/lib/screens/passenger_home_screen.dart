@@ -2552,7 +2552,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             ),
                             const SizedBox(height: 7),
                             Text(
-                              '${message['from_location'] ?? ''} → ${message['to_location'] ?? ''}',
+                              '${tr('${message['from_location'] ?? ''}')} → ${tr('${message['to_location'] ?? ''}')}',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.grey[600],

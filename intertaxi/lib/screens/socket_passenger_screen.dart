@@ -107,8 +107,8 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
     _bookSub = SocketService.instance.onBookingConfirmed.listen((_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Брон тасдиқ шуд!'),
+        SnackBar(
+          content: Text(tr('Брон тасдиқ шуд!')),
           backgroundColor: Colors.green,
         ),
       );
@@ -264,7 +264,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 8),
           GlassButton(
-            text: 'Боркунӣ',
+            text: tr('Боркунӣ'),
             icon: AppIcons.download,
             height: 44,
             fontSize: 14,
@@ -305,7 +305,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 12),
           GlassButton(
-            text: 'Ҷустуҷӯи сафар',
+            text: tr('Ҷустуҷӯи сафар'),
             icon: AppIcons.search,
             height: 48,
             fontSize: 15,
@@ -347,7 +347,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            _isConnected ? 'Сафар ёфт нашуд' : 'Пайваст нест',
+            _isConnected ? tr('Сафар ёфт нашуд') : tr('Пайваст нест'),
             style: const TextStyle(
               fontSize: 18,
               color: GlassColors.textSecondary,
@@ -355,13 +355,13 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            _isConnected ? 'Интизори ронандагон...' : '«Боркунӣ»-ро пахш кунед',
+            _isConnected ? tr('Интизори ронандагон...') : tr('«Боркунӣ»-ро пахш кунед'),
             style: const TextStyle(fontSize: 14, color: GlassColors.textMuted),
           ),
           if (!_isConnected) ...[
             const SizedBox(height: 16),
             GlassButton(
-              text: 'Боркунӣ',
+              text: tr('Боркунӣ'),
               icon: AppIcons.download,
               height: 46,
               fontSize: 14,
@@ -455,7 +455,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      dName.isEmpty ? 'Ронанда' : dName,
+                      dName.isEmpty ? tr('Ронанда') : dName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -516,7 +516,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  AppLocalizations.translate('Масир: аз $from то $to'),
+                  AppLocalizations.translate('Масир: аз {from} то {to}', {'from': tr(from), 'to': tr(to)}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -539,7 +539,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
               ),
               const SizedBox(width: 5),
               Text(
-                AppLocalizations.translate('Ҷои нишаст: $seats'),
+                AppLocalizations.translate('Ҷои нишаст: {seats}', {'seats': seats}),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,

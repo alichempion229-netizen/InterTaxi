@@ -107,7 +107,7 @@ class BookingSentScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   AppLocalizations.translate(
-                    '$requestedSeats ҷой • $from → $to',
+                    '{requestedSeats} ҷой • {from} → {to}', {'requestedSeats': requestedSeats, 'from': tr(from), 'to': tr(to)},
                   ),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 14, color: Colors.grey[700]),
@@ -388,7 +388,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   String get _carColorDisplay {
     if (!_hasKnownCarColor) {
-      return '\u041d\u0438\u0448\u043e\u043d \u0434\u043e\u0434\u0430 \u043d\u0430\u0448\u0443\u0434\u0430\u0430ст';
+      return tr('Нишон дода нашудааст');
     }
     switch (_normalizedCarColor) {
       case '\u0421\u0430\u0444\u0435\u0434':
@@ -496,7 +496,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.offWhite,
       appBar: AppBar(
-        title: const Text('\u041c\u0430\u044a\u043b\u0443\u043c\u043e\u0442'),
+        title: Text(tr('Маълумот')),
         backgroundColor: AppColors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -543,8 +543,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   : const Icon(AppIcons.event_seat_rounded),
               label: Text(
                 _bookable
-                    ? 'Брон кардан'
-                    : 'Ҷой дастрас нест',
+                    ? tr('Брон кардан')
+                    : tr('Ҷой дастрас нест'),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -597,7 +597,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '\u0427\u0430\u043d\u0434 \u04b7\u043e\u0439 \u0431\u0440\u043e\u043d \u043c\u0435\u043a\u0443\u043d\u0435\u0434?',
+                    tr('Чанд ҷой брон мекунед?'),
                     maxLines: 1,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                   ),
@@ -607,7 +607,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '\u04b2\u0430\u043c\u0430\u0433\u04e3: $_requestedSeats \u04b7\u043e\u0439 \u0430\u0437 $_seats \u043e\u0437\u043e\u0434',
+                    tr('Ҳамагӣ: {requestedSeats} ҷой аз {seats} озод', {'requestedSeats': _requestedSeats, 'seats': _seats}),
                     maxLines: 1,
                     style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
                   ),
@@ -729,7 +729,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  _isActive ? 'ДАСТРАС' : 'БАСТА',
+                  _isActive ? tr('ДАСТРАС') : tr('БАСТА'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -740,7 +740,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               ),
               const Spacer(),
               Text(
-                '$_price сомонӣ',
+                tr('{price} сомонӣ', {'price': _price}),
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -755,7 +755,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           _routeRow(
             icon: AppIcons.trip_origin_rounded,
             iconColor: Colors.greenAccent,
-            text: _from,
+            text: tr(_from),
           ),
           Container(
             margin: const EdgeInsets.only(left: 10),
@@ -766,14 +766,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           _routeRow(
             icon: AppIcons.location_on_rounded,
             iconColor: Colors.redAccent,
-            text: _to,
+            text: tr(_to),
           ),
           if (locationCoordinatesFor(_from) == null ||
               locationCoordinatesFor(_to) == null)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text(
-                'Координатаи ин макон ҳанӯз илова нашудааст',
+                tr('Координатаи ин макон ҳанӯз илова нашудааст'),
                 style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ),
@@ -813,7 +813,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _driverName.isEmpty ? 'Ронанда' : _driverName,
+                _driverName.isEmpty ? tr('Ронанда') : _driverName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -824,7 +824,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                _driverPhone.isEmpty ? 'Рақам нест' : _driverPhone,
+                _driverPhone.isEmpty ? tr('Рақам нест') : _driverPhone,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -878,7 +878,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   icon: AppIcons.event_seat_rounded,
                   label: AppLocalizations.translate('Ҷойҳои холӣ'),
                   value: _seats,
-                  suffix: 'ҷой',
+                  suffix: tr('ҷой'),
                   color: AppColors.primaryBlue,
                 ),
               ),
@@ -904,7 +904,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           const SizedBox(height: 8),
           _summaryTile(
             icon: AppIcons.flag_rounded,
-            label: 'Вақти расидан',
+            label: tr('Вақти расидан'),
             value: _arrival,
             color: const Color(0xFF27956B),
             fullValue: true,
@@ -984,9 +984,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     if (_durationMinutes <= 0) return '-';
     final hours = _durationMinutes ~/ 60;
     final minutes = _durationMinutes % 60;
-    if (hours == 0) return '$minutes дақ.';
-    if (minutes == 0) return '$hours с.';
-    return '$hours с. $minutes дақ.';
+    if (hours == 0) return tr('{minutes} дақ.', {'minutes': minutes});
+    if (minutes == 0) return tr('{hours} с.', {'hours': hours});
+    return tr('{hours} с. {minutes} дақ.', {'hours': hours, 'minutes': minutes});
   }
   bool get _hasVehicleDetails =>
       _carBrand.isNotEmpty ||
@@ -1003,10 +1003,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 2, bottom: 10),
             child: Text(
-              '\u041c\u0430\u044a\u043b\u0443\u043c\u043e\u0442\u0438 \u043c\u043e\u0448\u0438\u043d',
+              tr('Маълумоти мошин'),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
             ),
           ),
@@ -1074,9 +1074,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 color: AppColors.primaryBlue,
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Аксҳои мошин',
+                  tr('Аксҳои мошин'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -1132,8 +1132,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Аксҳои мошин',
+                Text(
+                  tr('Аксҳои мошин'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 17,
@@ -1167,7 +1167,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   children: List<Widget>.generate(captions.length, (index) {
                     final selected = currentPage == index;
                     return ChoiceChip(
-                      label: Text(captions[index]),
+                      label: Text(tr(captions[index])),
                       selected: selected,
                       onSelected: (_) {
                         setViewerState(() => currentPage = index);
@@ -1261,13 +1261,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return Container(
       color: AppColors.offWhite,
       alignment: Alignment.center,
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.broken_image_outlined, size: 42, color: AppColors.gray600),
           SizedBox(height: 8),
           Text(
-            'Акс дастрас нест',
+            tr('Акс дастрас нест'),
             style: TextStyle(color: AppColors.textTertiary),
           ),
         ],
@@ -1311,8 +1311,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   ),
           ),
           const SizedBox(height: 5),
-          const Text(
-            '\u041c\u043e\u0448\u0438\u043d',
+          Text(
+            tr('Мошин'),
             maxLines: 1,
             style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
           ),
@@ -1361,8 +1361,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             ),
           ),
           const SizedBox(height: 5),
-          const Text(
-            '\u0420\u0430\u043d\u0433',
+          Text(
+            tr('Ранг'),
             maxLines: 1,
             style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
           ),
@@ -1371,7 +1371,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              _carColorDisplay,
+              tr(_carColorDisplay),
               maxLines: 1,
               style: TextStyle(
                 fontSize: 13,
@@ -1392,8 +1392,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '\u0420\u0430\u049b\u0430\u043c\u0438 \u043c\u043e\u0448\u0438\u043d',
+          Text(
+            tr('Рақами мошин'),
             style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           ),
           const SizedBox(height: 6),
@@ -1416,7 +1416,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             _carPlate.trim().isEmpty
-                                ? 'Нишон дода нашудааст'
+                                ? tr('Нишон дода нашудааст')
                                 : _formattedPlate,
                             maxLines: 1,
                             style: TextStyle(

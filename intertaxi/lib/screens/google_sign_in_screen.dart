@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,9 +36,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         _showError('Google sign-in failed: $error');
       }
     } on FirebaseAuthException catch (error) {
-      _showError(error.message ?? 'Воридшавӣ бо Google муваффақ нашуд.');
+      _showError(error.message ?? tr('Воридшавӣ бо Google муваффақ нашуд.'));
     } catch (error) {
-      _showError('Хатои воридшавӣ: $error');
+      _showError(tr('Хатои воридшавӣ: {error}', {'error': error}));
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -154,9 +155,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                           const SizedBox(height: 8),
                           Text.rich(
                             TextSpan(
-                              children: const [
+                              children: [
                                 TextSpan(
-                                  text: 'Хуш омадед ба\n',
+                                  text: tr('Хуш омадед ба\n'),
                                   style: TextStyle(color: Color(0xFF0B1B3F)),
                                 ),
                                 TextSpan(
@@ -174,7 +175,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                           ),
                           SizedBox(height: compact ? 14 : 20),
                           Text(
-                            'Бо Google ворид шавед,\nто идома дихед',
+                            tr('Бо Google ворид шавед,\nто идома дихед'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: const Color(0xFF5B6B8C),
@@ -258,7 +259,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                           child: FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Text(
-                                              'Бо Google идома дихед',
+                                              tr('Бо Google идома дихед'),
                                               maxLines: 1,
                                               style: const TextStyle(
                                                 fontSize: 16,
