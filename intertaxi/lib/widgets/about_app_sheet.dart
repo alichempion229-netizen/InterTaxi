@@ -55,27 +55,25 @@ class _AboutAppSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Image.asset('assets/icon.png', width: 96, height: 96),
+              ClipOval(
+                child: Image.asset(
+                  'assets/icon.png',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.cover,
+                ),
+              ),
               const SizedBox(height: 14),
               StatusBadge(label: 'v1.0.0'),
               const SizedBox(height: 18),
               Text(
                 AppLocalizations.translate(
-                  '''InterTaxi — платформаи мусофиркашӣ барои тамоми Тоҷикистон.  Бо якчанд клик сафари худро ёбед ё ҳамчун ронанда сафари  худро эълон кунед. Муқимӣ, бехатар ва бо нархи ошкоро.')),''',
+                  '''InterTaxi — платформаи мусофиркашӣ барои тамоми Тоҷикистон.  Бо якчанд клик сафари худро ёбед ё ҳамчун ронанда сафари  худро эълон кунед.')),''',
                 ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.6,
-                  color: LightGlassColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Харита: © OpenStreetMap contributors',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
                   color: LightGlassColors.textSecondary,
                 ),
               ),

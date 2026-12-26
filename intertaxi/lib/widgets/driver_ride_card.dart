@@ -85,7 +85,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
                 highlightColor: Colors.transparent,
                 borderRadius: BorderRadius.circular(24),
                 child: Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),

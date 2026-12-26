@@ -38,7 +38,7 @@ from flask import (
 )
 from flask_socketio import SocketIO, emit, join_room
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import MetaData, Table, func, inspect, text
+from sqlalchemy import MetaData, Table, func, inspect, or_, text
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException, InternalServerError
 from storage import create_verification_storage
@@ -276,6 +276,7 @@ class Booking(db.Model):
     to_location = db.Column(db.String(120), default="", nullable=False)
     requested_seats = db.Column(db.Integer, default=1, nullable=False)
     status = db.Column(db.String(16), default="pending", nullable=False)
+    driver_message = db.Column(db.String(500), default="", nullable=False)
     created_at = db.Column(
         db.DateTime,
         default=lambda: datetime.now(timezone.utc),
@@ -283,10 +284,12 @@ class Booking(db.Model):
     )
 
     def to_dict(self):
+        trip = db.session.get(Trip, self.trip_id)
         return {
             "id": self.id,
             "trip_id": self.trip_id,
             "driver_id": self.driver_id,
+            "driver_phone": trip.driver_phone if trip else "",
             "passenger_name": self.passenger_name,
             "passenger_phone": self.passenger_phone,
             "passenger_avatar_url": UserProfile.query.filter_by(uid=self.passenger_uid).with_entities(UserProfile.avatar_url).scalar() if self.passenger_uid else None,
@@ -294,6 +297,7 @@ class Booking(db.Model):
             "to_location": self.to_location,
             "requested_seats": self.requested_seats,
             "status": self.status,
+            "driver_message": self.driver_message,
             "created_at": self.created_at.isoformat() if self.created_at else "",
         }
 
@@ -508,6 +512,10 @@ with app.app_context():
                 text(f"ALTER TABLE trips ADD COLUMN {column_name} {definition}")
             )
     db.session.commit()
+    booking_columns = {column[1] for column in db.session.execute(text("PRAGMA table_info(bookings)"))} if db.engine.dialect.name == "sqlite" else {column["name"] for column in inspect(db.engine).get_columns("bookings")}
+    if "driver_message" not in booking_columns:
+        db.session.execute(text("ALTER TABLE bookings ADD COLUMN driver_message VARCHAR(500) DEFAULT '' NOT NULL"))
+        db.session.commit()
     if db.engine.dialect.name == "sqlite":
         trip_info = list(
             db.session.execute(text("PRAGMA table_info(trips)")).fetchall()
@@ -1584,10 +1592,20 @@ def get_bookings():
         return jsonify({"bookings": []})
     query = Booking.query
     if driver_id:
-        query = query.filter_by(driver_id=driver_id)
+        query = query.outerjoin(Trip, Booking.trip_id == Trip.id).filter(
+            or_(Booking.driver_id == driver_id, Trip.driver_phone == driver_id)
+        )
     if passenger_phone:
         query = query.filter_by(passenger_phone=passenger_phone)
     bookings = query.order_by(Booking.created_at.desc()).all()
+    if driver_id:
+        wanted = ''.join(ch for ch in driver_id if ch.isdigit())
+        if wanted:
+            bookings = [
+                booking for booking in Booking.query.order_by(Booking.created_at.desc()).all()
+                if ''.join(ch for ch in (booking.driver_id or '') if ch.isdigit()) == wanted
+                or (db.session.get(Trip, booking.trip_id) is not None and ''.join(ch for ch in (db.session.get(Trip, booking.trip_id).driver_phone or '') if ch.isdigit()) == wanted)
+            ]
     trip_ids = {booking.trip_id for booking in bookings}
     trip_statuses = dict(
         db.session.query(Trip.id, Trip.status).filter(Trip.id.in_(trip_ids)).all()
@@ -1672,8 +1690,8 @@ def _create_booking(payload, passenger_uid=None):
     socketio.emit("passenger_booked", booking.to_dict())
     send_push(
         trip.owner_uid,
-        "New booking request",
-        f'{booking.passenger_name or booking.passenger_phone} requested a seat',
+        "Дархости нави брон",
+        f'{booking.passenger_name or booking.passenger_phone} ҷойи сафарро брон кард',
         {"type": "alert", "event": "booking_request", "booking_id": booking.id},
     )
     return {"booking": booking.to_dict(), "trip": trip.to_dict()}, None
@@ -1714,11 +1732,31 @@ def decide_booking(booking_id: str):
     socketio.emit("booking_decision", booking.to_dict())
     send_push(
         booking.passenger_uid,
-        "Booking update",
-        booking.status,
+        "Тағйири ҳолати брон",
+        "Брон тасдиқ шуд" if booking.status == "approved" else "Брон рад карда шуд",
         {"type": "alert", "event": "booking_decision", "booking_id": booking.id},
     )
     return jsonify({"ok": True, "booking": booking.to_dict()})
+
+
+@app.route("/api/bookings/<string:booking_id>/message", methods=["POST"])
+def message_booking(booking_id: str):
+    owner_uid, error = _firebase_uid_from_request()
+    if error:
+        return error
+    booking = db.session.get(Booking, booking_id)
+    trip = db.session.get(Trip, booking.trip_id) if booking else None
+    if booking is None or trip is None or trip.owner_uid != owner_uid:
+        return jsonify({"ok": False, "error": "Not authorized"}), 403
+    message = str((request.get_json(silent=True) or {}).get("message", "")).strip()
+    if not message:
+        return jsonify({"ok": False, "error": "Message is required"}), 400
+    booking.driver_message = message[:500]
+    db.session.commit()
+    payload = booking.to_dict()
+    socketio.emit("booking_message", payload, room=f"passenger:{booking.passenger_phone}")
+    send_push(booking.passenger_uid, "Паёми ронанда", message, {"type": "alert", "event": "booking_message", "booking_id": booking.id})
+    return jsonify({"ok": True, "booking": payload})
 
 
 @app.route("/api/reviews", methods=["POST"])

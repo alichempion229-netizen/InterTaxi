@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intertaxi/app_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/light_glass_theme.dart';
+import '../models/intertaxi_models.dart' show deleteDriverTripHistory;
 
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
@@ -22,8 +25,8 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   static const _blue = Color(0xFF1769E0);
 
   final List<Map<String, dynamic>> _rides = [];
+  final Set<String> _deletingTripIds = {};
   StreamSubscription<Map<String, dynamic>>? _completionSubscription;
-  Timer? _refreshTimer;
   _EarningsPeriod _period = _EarningsPeriod.day;
   int _total = 0;
   int _requestVersion = 0;
@@ -34,10 +37,6 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   void initState() {
     super.initState();
     _completionSubscription = SocketService.instance.onTripCompleted.listen(
-      (_) => _loadEarnings(),
-    );
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 30),
       (_) => _loadEarnings(),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -54,48 +53,163 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       _loading = true;
       _error = null;
     });
-    final response = await ApiService.fetchDriverEarnings(
-      period: _period.name,
-    );
+    final results = await Future.wait<Object?>([
+      ApiService.fetchDriverEarnings(period: _period.name),
+      _loadLocalEarnings(),
+    ]);
     if (!mounted || requestVersion != _requestVersion) return;
+    final response = results[0] as Map<String, dynamic>?;
+    final localRows = results[1] as List<Map<String, dynamic>>;
     final trips = response?['trips'];
-    if (response == null || trips is! List) {
+    final serverRows = trips is List
+        ? trips.whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+    final serverTotal = int.tryParse(response?['total']?.toString() ?? '');
+    final serverRowsTotal = serverRows.fold<int>(
+      0,
+      (sum, ride) => sum + _earningsFor(ride),
+    );
+    final serverResponseIsValid =
+        response != null &&
+        trips is List &&
+        serverTotal != null &&
+        serverRows.every(_isValidRide) &&
+        serverRowsTotal == serverTotal;
+    final rowsById = <String, Map<String, dynamic>>{};
+    for (final ride in serverRows) {
+      final id = ride['trip_id']?.toString() ?? ride['id']?.toString();
+      if (id != null && id.isNotEmpty && _isValidRide(ride)) {
+        rowsById[id] = ride;
+      }
+    }
+    for (final ride in localRows) {
+      final id = ride['trip_id']?.toString() ?? ride['id']?.toString();
+      if (id != null &&
+          id.isNotEmpty &&
+          !rowsById.containsKey(id) &&
+          _isInSelectedPeriod(ride) &&
+          _isValidRide(ride)) {
+        rowsById[id] = ride;
+      }
+    }
+    final rows = rowsById.values.toList()
+      ..sort((left, right) {
+        final leftAt = _completedAt(left);
+        final rightAt = _completedAt(right);
+        if (leftAt == null) return rightAt == null ? 0 : 1;
+        if (rightAt == null) return -1;
+        return rightAt.compareTo(leftAt);
+      });
+    if (!serverResponseIsValid && rows.isEmpty) {
       setState(() {
         _loading = false;
         _error = 'Даромадро бор карда натавонистем.';
       });
       return;
     }
-    final rows = trips.whereType<Map<String, dynamic>>().toList();
-    final rowTotal = rows.fold<int>(0, (sum, ride) =>
-        sum + (int.tryParse(ride['earnings']?.toString() ?? '') ?? -1));
-    final serverTotal = int.tryParse(response['total']?.toString() ?? '');
-    final rowsAreValid = rows.every((ride) {
-      final amount = int.tryParse(ride['earnings']?.toString() ?? '');
-      final seats = int.tryParse(ride['seats']?.toString() ?? '');
-      return amount != null && amount >= 0 && seats != null && seats >= 0;
-    });
-    if (!rowsAreValid || serverTotal == null || rowTotal != serverTotal) {
-      setState(() {
-        _loading = false;
-        _error = 'Маълумоти даромад нопурра аст.';
-      });
-      return;
-    }
+    final total = rows.fold<int>(0, (sum, ride) => sum + _earningsFor(ride));
     setState(() {
       _loading = false;
       _rides
         ..clear()
         ..addAll(rows);
-      _total = serverTotal;
+      _total = total;
     });
+  }
+
+  Future<List<Map<String, dynamic>>> _loadLocalEarnings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('driver_trip_history');
+      if (raw == null || raw.isEmpty) return const [];
+      final history = jsonDecode(raw);
+      if (history is! List) return const [];
+      return history.whereType<Map<String, dynamic>>().map((trip) {
+        return <String, dynamic>{
+          'id': trip['id'],
+          'trip_id': trip['id'],
+          'from_location': trip['from_location'] ?? trip['fromLocation'],
+          'to_location': trip['to_location'] ?? trip['toLocation'],
+          'seats': trip['completedSeats'],
+          'earnings': trip['completedAmount'],
+          'completed_at': trip['completedAt'],
+        };
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  bool _isValidRide(Map<String, dynamic> ride) {
+    final amount = int.tryParse(ride['earnings']?.toString() ?? '');
+    final seats = int.tryParse(ride['seats']?.toString() ?? '');
+    return amount != null && amount >= 0 && seats != null && seats >= 0;
+  }
+
+  bool _isInSelectedPeriod(Map<String, dynamic> ride) {
+    if (_period == _EarningsPeriod.all) return true;
+    final value = ride['completed_at']?.toString();
+    if (value == null || value.isEmpty) return false;
+    final completedAt = DateTime.tryParse(value)?.toUtc().add(
+      const Duration(hours: 5),
+    );
+    if (completedAt == null) return false;
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5));
+    final today = DateTime(now.year, now.month, now.day);
+    final start = switch (_period) {
+      _EarningsPeriod.day => today,
+      _EarningsPeriod.week => today.subtract(Duration(days: today.weekday - 1)),
+      _EarningsPeriod.month => DateTime(now.year, now.month),
+      _EarningsPeriod.all => null,
+    };
+    final end = switch (_period) {
+      _EarningsPeriod.day => start?.add(const Duration(days: 1)),
+      _EarningsPeriod.week => start?.add(const Duration(days: 7)),
+      _EarningsPeriod.month => DateTime(now.year, now.month + 1),
+      _EarningsPeriod.all => null,
+    };
+    return start != null &&
+        end != null &&
+        !completedAt.isBefore(start) &&
+        completedAt.isBefore(end);
   }
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
     _completionSubscription?.cancel();
     super.dispose();
+  }
+
+  Future<void> _deleteEarning(Map<String, dynamic> ride) async {
+    final tripId =
+        ride['trip_id']?.toString() ?? ride['id']?.toString() ?? '';
+    if (tripId.isEmpty || _deletingTripIds.contains(tripId)) return;
+    setState(() => _deletingTripIds.add(tripId));
+    final deleted = await ApiService.deleteDriverEarning(tripId: tripId);
+    if (deleted) {
+      try {
+        await deleteDriverTripHistory(tripId);
+      } catch (_) {
+        // The server deletion still succeeds if local cache cleanup fails.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _deletingTripIds.remove(tripId);
+      if (deleted) {
+        _rides.removeWhere(
+          (item) =>
+              (item['trip_id']?.toString() ?? item['id']?.toString()) ==
+              tripId,
+        );
+        _total = _rides.fold<int>(0, (sum, item) => sum + _earningsFor(item));
+      }
+    });
+    if (!deleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Даромадро нест карда натавонистем.')),
+      );
+    }
   }
 
   int _earningsFor(Map<String, dynamic> ride) =>
@@ -154,14 +268,6 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         foregroundColor: _ink,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : _loadEarnings,
-            tooltip: 'Навсозӣ',
-            icon: const Icon(AppIcons.refresh_rounded),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -174,7 +280,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
               padding: EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top + kToolbarHeight,
               ),
-              child: RefreshIndicator(
+              child: RefreshIndicator.noSpinner(
                 onRefresh: _loadEarnings,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -189,19 +295,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                     const SizedBox(height: 18),
                     _buildSummaryCard(),
                     const SizedBox(height: 20),
-                    if (_loading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 38),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: _blue,
-                            strokeWidth: 2.5,
-                          ),
-                        ),
-                      )
-                    else if (_error != null)
+                    if (!_loading && _error != null)
                       _buildErrorState()
-                    else
+                    else if (!_loading)
                       ..._rides.map(_buildRideCard),
                   ],
                 ),
@@ -336,24 +432,34 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           const SizedBox(height: 24),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
-            child: FittedBox(
-              key: ValueKey(_loading ? 'loading' : _error ?? _total),
-              alignment: Alignment.centerLeft,
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _loading || _error != null
-                    ? '—'
-                    : '${_formatAmount(_total)} сомонӣ',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  color: _ink,
-                  fontSize: 34,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                ),
-              ),
-            ),
+            child: _loading
+                ? Container(
+                    key: const ValueKey('loading'),
+                    width: 176,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF2FF),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  )
+                : FittedBox(
+                    key: ValueKey(_error ?? _total),
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _error != null
+                          ? '—'
+                          : '${_formatAmount(_total)} сомонӣ',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        color: _ink,
+                        fontSize: 34,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(height: 10),
           const Text(
@@ -376,6 +482,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     final completedAt = _completedAt(ride);
     final seats = int.tryParse(ride['seats']?.toString() ?? '') ?? 0;
     final amount = _earningsFor(ride);
+    final tripId = ride['trip_id']?.toString() ?? ride['id']?.toString() ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -430,6 +537,20 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             ),
           ),
           const SizedBox(width: 8),
+          IconButton(
+            onPressed: _deletingTripIds.contains(tripId)
+                ? null
+                : () => _deleteEarning(ride),
+            tooltip: 'Нест кардан',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(
+              AppIcons.delete_outline_rounded,
+              color: _muted,
+              size: 19,
+            ),
+          ),
           Text(
             '${_formatAmount(amount)} сомонӣ',
             textAlign: TextAlign.right,

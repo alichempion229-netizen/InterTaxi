@@ -330,6 +330,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   Timer? _refreshTimer;
   StreamSubscription<Map<String, dynamic>>? _bookingDecisionSubscription;
+  StreamSubscription<Map<String, dynamic>>? _bookingMessageSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripCompletedSubscription;
   StreamSubscription<Map<String, dynamic>>? _newTripSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
@@ -362,6 +363,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           }
           setState(() => _addBookingMessage(message, unread: true));
         });
+    _bookingMessageSubscription = SocketService.instance.onBookingMessage.listen((message) {
+      if (message['passenger_phone']?.toString() != widget.passengerPhone || !mounted) return;
+      setState(() => _addBookingMessage(message, unread: true));
+    });
     _tripCompletedSubscription = SocketService.instance.onTripCompleted.listen(
       _handleTripCompleted,
     );
@@ -542,6 +547,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     _positionSubscription?.cancel();
     _bookingDecisionSubscription?.cancel();
+    _bookingMessageSubscription?.cancel();
     _tripCompletedSubscription?.cancel();
     _newTripSubscription?.cancel();
     _tripUpdatedSubscription?.cancel();
@@ -2485,7 +2491,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     : rejected
                     ? 'Брон рад шуд'
                     : 'Дархости брон';
-                final detail = message['decision_message']?.toString() ?? '';
+                final detail = (message['driver_message']?.toString().trim().isNotEmpty == true)
+                    ? message['driver_message'].toString()
+                    : (message['decision_message']?.toString() ?? '');
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(

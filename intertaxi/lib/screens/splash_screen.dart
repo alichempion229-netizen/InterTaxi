@@ -8,6 +8,7 @@ import '../utils/app_route.dart';
 import 'registration_screen.dart';
 
 const double _videoSize = 160;
+const String _backgroundFile = 'assets/alice.png';
 
 /// InterTaxi Premium Splash Screen
 /// Modern light minimalist design with animated intercity roads
@@ -29,19 +30,22 @@ class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
   late AnimationController _entryController;
   late AnimationController _roadFlowController;
+  late AnimationController _progressController;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
 
   bool _isInitialized = false;
   bool _canNavigate = false;
   DateTime? _startTime;
+  bool _backgroundPrecacheStarted = false;
+  bool _animationsStarted = false;
   late final VideoPlayerController _taxiVideoController;
 
   // Brand palette matching Variant 02 Light
-  static const Color _bgColor = Color(0xFFF7F7F5);
+  static const Color _bgColor = Colors.white;
   static const Color _brandBlue = Color(0xFF0A4CE6);
-  static const Color _darkInk = Color(0xFF111318);
-  static const Color _subtitleGray = Color(0xFF5A606E);
+  static const Color _darkInk = Color(0xFF0B1B3A);
+  static const Color _subtitleGray = Color(0xFF3D4F66);
 
   @override
   void initState() {
@@ -51,8 +55,23 @@ class _SplashScreenState extends State<SplashScreen>
       'assets/taxi-brake.mp4',
     );
     _initializeTaxiVideo();
-    _setupAnimations();
     _startInitialization();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_backgroundPrecacheStarted) return;
+    _backgroundPrecacheStarted = true;
+    precacheImage(const AssetImage(_backgroundFile), context)
+        .timeout(const Duration(milliseconds: 300))
+        .catchError((Object _) {})
+        .whenComplete(() {
+          if (mounted && !_animationsStarted) {
+            _animationsStarted = true;
+            _setupAnimations();
+          }
+        });
   }
 
   Future<void> _initializeTaxiVideo() async {
@@ -96,6 +115,11 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 2400),
       vsync: this,
     )..repeat();
+
+    _progressController = AnimationController(
+      duration: widget.minDisplayTime,
+      vsync: this,
+    )..forward();
 
     _entryController.forward();
   }
@@ -145,6 +169,7 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     _entryController.dispose();
     _roadFlowController.dispose();
+    if (_animationsStarted) _progressController.dispose();
     _taxiVideoController.dispose();
     super.dispose();
   }
@@ -152,73 +177,18 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
+      backgroundColor: Colors.white,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Animated curved roads in background
-          AnimatedBuilder(
-            animation: Listenable.merge([_entryController, _roadFlowController]),
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedRoadsPainter(
-                  flowProgress: _roadFlowController.value,
-                  entryProgress: _fadeAnimation.value,
-                  brandBlue: _brandBlue,
-                  videoSize: _videoSize,
-                ),
-              );
-            },
-          ),
-
           Positioned.fill(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final height = constraints.maxHeight;
-                final route = Path()
-                  ..moveTo(width * 0.42, height + 20)
-                  ..cubicTo(
-                    width * 0.44,
-                    height * 0.775,
-                    width * 0.69,
-                    height * 0.685,
-                    width + 24,
-                    height * 0.685,
-                  );
-                final metric = route.computeMetrics().first;
-                final tangent = metric.getTangentForOffset(
-                  metric.length * 0.26,
-                );
-                if (tangent == null) return const SizedBox.shrink();
-                final alignment = Alignment(
-                  tangent.position.dx / (width / 2) - 1,
-                  tangent.position.dy / (height / 2) - 1,
-                );
-                return Align(
-                  alignment: alignment,
-                  child: ClipOval(
-                    child: Container(
-                      width: _videoSize,
-                      height: _videoSize,
-                      color: const Color(0xFFFFFFFF),
-                      child: _taxiVideoController.value.isInitialized
-                          ? FittedBox(
-                              fit: BoxFit.contain,
-                              child: SizedBox(
-                                width: _taxiVideoController.value.size.width,
-                                height: _taxiVideoController.value.size.height,
-                                child: VideoPlayer(_taxiVideoController),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                );
-              },
+            child: Image.asset(
+              _backgroundFile,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              gaplessPlayback: true,
             ),
           ),
-
           // Centered Logo, Brand Wordmark & Tagline
           SafeArea(
             child: Align(

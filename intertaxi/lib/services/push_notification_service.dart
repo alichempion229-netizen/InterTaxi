@@ -29,6 +29,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 abstract final class PushNotificationService {
   static bool _initialized = false;
   static Future<void> Function()? onVerificationNotificationTap;
+  static Future<void> Function(String? bookingId)? onBookingNotificationTap;
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -108,6 +109,9 @@ abstract final class PushNotificationService {
       final data = jsonDecode(payload);
       if (data is Map && data['type'] == 'driver_verification') {
         onVerificationNotificationTap?.call();
+      }
+      if (data is Map && data['event'] == 'booking_request') {
+        onBookingNotificationTap?.call(data['booking_id']?.toString());
       }
     } catch (_) {}
   }

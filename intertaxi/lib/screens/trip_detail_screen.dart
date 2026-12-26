@@ -496,7 +496,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.offWhite,
       appBar: AppBar(
-        title: Text(AppLocalizations.translate('Подробно')),
+        title: const Text('\u041c\u0430\u044a\u043b\u0443\u043c\u043e\u0442'),
         backgroundColor: AppColors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,

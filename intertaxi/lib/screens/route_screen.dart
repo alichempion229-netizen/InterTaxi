@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show compute, kDebugMode;
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
@@ -85,6 +86,9 @@ class RouteScreen extends StatefulWidget {
 class _RouteScreenState extends State<RouteScreen> {
   LatLng? _origin;
   LatLng? _destination;
+  LatLng? _userLocation;
+  List<LatLng> _userToOriginPolyline = const [];
+  double? _userToOriginDistanceKm;
   double _distanceKm = 0;
   double _durationSeconds = 0;
   bool _isApproximate = true;
@@ -107,6 +111,7 @@ class _RouteScreenState extends State<RouteScreen> {
     super.initState();
     _mapController = MapController();
     _resolvePoints();
+    unawaited(_loadLastKnownLocation());
     // Defer route calculations to avoid blocking UI thread during mount
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _fetchRoutePolyline(_routeRequestId);
@@ -154,11 +159,37 @@ class _RouteScreenState extends State<RouteScreen> {
     if (!_mapReady || _origin == null || _destination == null) return;
     _mapController.fitCamera(
       CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints([_origin!, _destination!]),
+        bounds: LatLngBounds.fromPoints([
+          _origin!,
+          _destination!,
+          if (_userLocation != null) _userLocation!,
+        ]),
         padding: const EdgeInsets.fromLTRB(70, 150, 70, 260),
         maxZoom: 15,
       ),
     );
+  }
+
+  Future<void> _loadLastKnownLocation() async {
+    try {
+      final position = await Geolocator.getLastKnownPosition();
+      if (position == null || !mounted) return;
+      final userLocation = LatLng(position.latitude, position.longitude);
+      final origin = _origin;
+      setState(() => _userLocation = userLocation);
+      if (origin == null) return;
+      final key = '${userLocation.longitude},${userLocation.latitude};'
+          '${origin.longitude},${origin.latitude}';
+      final route = await _loadRoute(key, userLocation, origin);
+      if (!mounted || _userLocation != userLocation) return;
+      setState(() {
+        _userToOriginPolyline = route.points;
+        _userToOriginDistanceKm = route.distanceMeters / 1000;
+      });
+      await _fitMapBounds();
+    } catch (error) {
+      debugPrint('Could not load last known passenger location: $error');
+    }
   }
   /// Resolves the two endpoints and the straight-line distance once.
   /// A single haversine computation on two points is trivial — safe on the
@@ -466,6 +497,12 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
             PolylineLayer<Object>(
               polylines: [
+                if (_userToOriginPolyline.length > 1)
+                  Polyline<Object>(
+                    points: _userToOriginPolyline,
+                    strokeWidth: 5,
+                    color: const Color(0xFF16A34A),
+                  ),
                 Polyline<Object>(
                   points: points,
                   strokeWidth: 5,
@@ -477,6 +514,12 @@ class _RouteScreenState extends State<RouteScreen> {
               markers: [
                 _pinMarker(_origin!, AppColors.success, AppIcons.trip_origin_rounded),
                 _pinMarker(_destination!, AppColors.error, AppIcons.location_on_rounded),
+                if (_userLocation != null)
+                  _pinMarker(
+                    _userLocation!,
+                    const Color(0xFFFFC107),
+                    AppIcons.home_rounded,
+                  ),
               ],
             ),
           ],
@@ -492,6 +535,45 @@ class _RouteScreenState extends State<RouteScreen> {
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+            ),
+          ),
+        if (_userToOriginDistanceKm != null)
+          Positioned(
+            top: 18,
+            right: 18,
+            child: Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('\u0410\u0437'),
+                        const SizedBox(width: 5),
+                        const Icon(AppIcons.home_rounded, size: 17, color: Color(0xFFFFC107)),
+                        const SizedBox(width: 8),
+                        const Text('\u0442\u043e'),
+                        const SizedBox(width: 5),
+                        const Icon(AppIcons.trip_origin_rounded, size: 17, color: AppColors.success),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatRouteDistance(_userToOriginDistanceKm! * 1000),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    Text(
+                  '\u0414\u043e \u0442\u043e\u0447\u043a\u0430438 A: ${formatRouteDistance(_userToOriginDistanceKm! * 1000)}',
+                      style: const TextStyle(fontSize: 0),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -537,13 +619,13 @@ class _RouteScreenState extends State<RouteScreen> {
   Marker _pinMarker(LatLng point, Color color, IconData icon) {
     return Marker(
       point: point,
-      width: 40,
-      height: 40,
+      width: 34,
+      height: 34,
       child: Container(
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2.5),
+          border: Border.all(color: Colors.white, width: 2),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.25),
@@ -552,7 +634,7 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ],
         ),
-        child: Icon(icon, size: 20, color: Colors.white),
+        child: Icon(icon, size: 16, color: Colors.white),
       ),
     );
   }

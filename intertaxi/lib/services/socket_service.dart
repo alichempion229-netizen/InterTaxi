@@ -47,6 +47,8 @@ class SocketService {
       StreamController<Map<String, dynamic>>.broadcast();
   final _bookingDecisionController =
       StreamController<Map<String, dynamic>>.broadcast();
+  final _bookingMessageController =
+      StreamController<Map<String, dynamic>>.broadcast();
   final _tripDeletedController =
       StreamController<Map<String, dynamic>>.broadcast();
   final _tripCompletedController =
@@ -90,6 +92,8 @@ class SocketService {
 
   Stream<Map<String, dynamic>> get onBookingDecision =>
       _bookingDecisionController.stream;
+  Stream<Map<String, dynamic>> get onBookingMessage =>
+      _bookingMessageController.stream;
 
   /// Stream of trip deletion events — `{"id": <trip_id>}` — broadcast when any
   /// driver (or the server) removes a trip. Passengers and drivers should
@@ -353,6 +357,9 @@ class SocketService {
           debugPrint('[SocketService] Failed to parse booking_decision data');
         }
       }
+    });
+    socket.on('booking_message', (data) {
+      if (data is Map) _bookingMessageController.add(Map<String, dynamic>.from(data));
     });
 
     // Trip deleted (broadcast when a driver removes a trip)
@@ -642,6 +649,7 @@ class SocketService {
     _tripUpdatedController.close();
     _passengerBookedController.close();
     _bookingDecisionController.close();
+    _bookingMessageController.close();
     _tripDeletedController.close();
     _tripCompletedController.close();
     _reviewCreatedController.close();

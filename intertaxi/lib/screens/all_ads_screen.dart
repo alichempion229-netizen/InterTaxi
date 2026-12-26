@@ -9,6 +9,8 @@ import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/announcement_entry_animation.dart';
+import '../screens/trip_detail_screen.dart';
+import '../utils/app_route.dart';
 
 /// InterTaxi — "Все объявления" tab.
 ///
@@ -17,7 +19,14 @@ import '../widgets/announcement_entry_animation.dart';
 /// reached the Flask backend (REST `GET /api/trips`). Unlike the home tab,
 /// nothing here is filtered by a route — every driver ad is visible.
 class AllAdsScreen extends StatefulWidget {
-  const AllAdsScreen({super.key});
+  final String passengerName;
+  final String passengerPhone;
+
+  const AllAdsScreen({
+    super.key,
+    this.passengerName = '',
+    this.passengerPhone = '',
+  });
 
   @override
   State<AllAdsScreen> createState() => _AllAdsScreenState();
@@ -221,34 +230,16 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                   child: Text(
                     'Ҳамаи эълонҳо',
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: 26,
                       fontWeight: FontWeight.w800,
                       color: Colors.black87,
                     ),
                   ),
                 ),
               ),
-              IconButton(
-                onPressed: _isLoading ? null : _loadAds,
-                tooltip: AppLocalizations.translate('Навсозӣ'),
-                icon: const Icon(
-                  AppIcons.refresh_rounded,
-                  color: Color(0xFF0066FF),
-                ),
-              ),
             ],
           ),
         ),
-        if (_ads.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              'Ҳамаи эълонҳо (${_ads.length})',
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
         Expanded(child: _buildBody()),
       ],
@@ -305,11 +296,39 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
         padding: EdgeInsets.fromLTRB(20, 0, 20, _listBottomPadding(context)),
         itemCount: _ads.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => AnnouncementEntryAnimation(
-          key: ValueKey('announcement-${_ads[index].id}'),
-          index: index,
-          child: _AdCard(item: _ads[index]),
-        ),
+        itemBuilder: (context, index) {
+          final item = _ads[index];
+          return AnnouncementEntryAnimation(
+            key: ValueKey('announcement-${item.id}'),
+            index: index,
+            child: _AdCard(
+              item: item,
+              onTap: () => AppRoute.push<void>(
+                context,
+                TripDetailScreen(
+                  trip: {
+                    'id': item.id,
+                    'from_location': item.fromLocation,
+                    'to_location': item.toLocation,
+                    'price': item.price,
+                    'available_seats': item.seats,
+                    'status': 'active',
+                    'duration_minutes': item.durationMinutes,
+                    'departure_time': item.departureTime?.toIso8601String() ?? '',
+                    'driver_name': item.driverName,
+                    'driver_phone': item.driverPhone,
+                    'car_brand': item.carBrand,
+                    'car_model': item.carModel,
+                    'car_color': item.carColor,
+                    'car_plate': item.carPlate,
+                  },
+                  passengerName: widget.passengerName,
+                  passengerPhone: widget.passengerPhone,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -384,10 +403,10 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
 
   Widget _card() => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       border: Border.all(color: const Color(0x260066FF)),
       boxShadow: const [
         BoxShadow(
@@ -400,7 +419,13 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: const BoxDecoration(
+            color: Color(0xFFF4F8FF),
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          child: Row(
           children: [
             _placeholder(18, 18, radius: 9),
             const SizedBox(width: 8),
@@ -419,23 +444,12 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
                 child: _placeholder(92, 16),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              width: 58,
-              height: 22,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
           ],
+          ),
         ),
         const Divider(height: 24, color: Color(0xFFEEF1F5)),
         _infoRow(labelWidth: 42, valueWidth: 88),
         _infoRow(labelWidth: 50, valueWidth: 64),
-        _infoRow(labelWidth: 76, valueWidth: 112),
-        _infoRow(labelWidth: 58, valueWidth: 122),
-        _infoRow(labelWidth: 46, valueWidth: 106),
       ],
     ),
   );
@@ -520,8 +534,9 @@ class _MessageBlock extends StatelessWidget {
 
 class _AdCard extends StatelessWidget {
   final _AdItem item;
+  final VoidCallback onTap;
 
-  const _AdCard({required this.item});
+  const _AdCard({required this.item, required this.onTap});
 
   String _formatDateTime(DateTime? dt) {
     if (dt == null) return '';
@@ -556,12 +571,15 @@ class _AdCard extends StatelessWidget {
     ].where((s) => s.isNotEmpty).toList();
     final carLabel = carLabelParts.join(' • ');
 
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: const Color(0xFF0066FF).withValues(alpha: 0.15),
         ),
@@ -577,7 +595,13 @@ class _AdCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Route row
-          Row(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF4F8FF),
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+            child: Row(
             children: [
               const Icon(
                 AppIcons.trip_origin_rounded,
@@ -588,8 +612,10 @@ class _AdCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.fromLocation,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: Colors.black87,
                   ),
@@ -612,15 +638,17 @@ class _AdCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.toLocation,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: Colors.black87,
                   ),
                 ),
               ),
-              _SourceBadge(source: item.source),
             ],
+            ),
           ),
           const Divider(height: 24, color: Color(0xFFEEF1F5)),
 
@@ -635,6 +663,7 @@ class _AdCard extends StatelessWidget {
             'Ҷойҳо',
             item.seats <= 0 ? '—' : '${item.seats} ҷой',
           ),
+          if (false) ...[
           if (_formatDuration(item.durationMinutes).isNotEmpty)
             _infoRow(
               AppIcons.timelapse_rounded,
@@ -662,8 +691,10 @@ class _AdCard extends StatelessWidget {
             ),
           if (item.notes.isNotEmpty)
             _infoRow(AppIcons.sticky_note_2_rounded, 'Изоҳа', item.notes),
+          ],
           const SizedBox(height: 4),
         ],
+      ),
       ),
     );
   }

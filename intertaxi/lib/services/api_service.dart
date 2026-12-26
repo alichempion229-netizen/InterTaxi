@@ -649,7 +649,11 @@ class ApiService {
       final uri = Uri.parse(
         '$base/api/bookings',
       ).replace(queryParameters: {'driver_id': driverId});
-      final response = await http.get(uri).timeout(const Duration(seconds: 5));
+      final headers = await _authenticatedHeaders();
+      if (headers == null) return const [];
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final bookings = data['bookings'] as List<dynamic>? ?? const [];
@@ -909,7 +913,11 @@ class ApiService {
       final uri = Uri.parse(
         '$base/api/bookings',
       ).replace(queryParameters: {'passenger_phone': passengerPhone});
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final headers = await _authenticatedHeaders();
+      if (headers == null) return const [];
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final bookings = data['bookings'] as List<dynamic>? ?? const [];
@@ -1015,6 +1023,22 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> sendBookingMessage({
+    required String bookingId,
+    required String message,
+  }) async {
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _authenticatedHeaders();
+      if (headers == null) return {'ok': false, 'error': 'Иҷозаи воридшавӣ дастрас нест'};
+      final response = await http.post(Uri.parse('$base/api/bookings/$bookingId/message'), headers: headers, body: jsonEncode({'message': message})).timeout(const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic> ? decoded : {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
+    } catch (error) {
+      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
+    }
+  }
+
   static Future<Map<String, dynamic>> submitReview({
     required String bookingId,
     required String passengerPhone,
@@ -1023,10 +1047,14 @@ class ApiService {
   }) async {
     try {
       final base = await resolveBaseUrl();
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': 'Иҷозаи воридшавӣ дастрас нест'};
+      }
       final response = await http
           .post(
             Uri.parse('$base/api/reviews'),
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: jsonEncode({
               'booking_id': bookingId,
               'passenger_phone': passengerPhone,
@@ -1036,7 +1064,11 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 20));
       final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map) return {'ok': false, 'error': error['message']};
+        return decoded;
+      }
       return {'ok': false, 'error': 'Invalid server response'};
     } catch (error) {
       return {'ok': false, 'error': 'Server connection failed: $error'};

@@ -13,7 +13,6 @@ import '../constants/app_constants.dart';
 import '../l10n/app_localizations.dart';
 import '../models/intertaxi_models.dart';
 import '../screens/driver_earnings_screen.dart';
-import '../screens/server_settings_screen.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/city_selection_modal.dart';
 import '../widgets/profile_edit_sheet.dart';
@@ -174,12 +173,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// 5. About App — logo, version (v1.0.0) and description.
   Future<void> _openAbout() => showAboutAppSheet(context: context);
 
-  /// 6. Server — override the backend address (default is the Render
-  /// deployment: https://intertaxi.onrender.com).
-  Future<void> _openServerSettings() {
-    return AppRoute.pushModal<void>(context, const ServerSettingsScreen());
-  }
-
   /// Registration details sheet — read-only view of all stored fields.
   Future<void> _openDetails() {
     return showModalBottomSheet<void>(
@@ -249,12 +242,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: AppIcons.settings_rounded,
                 label: 'Танзимот',
                 onTap: _openSettings,
-              ),
-              _buildMenuDivider(),
-              _buildMenuTile(
-                icon: AppIcons.dns_rounded,
-                label: 'Сервер',
-                onTap: _openServerSettings,
               ),
               _buildMenuDivider(),
               _buildMenuTile(
@@ -1394,6 +1381,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     // user info, routes, orders, favorites, or settings.
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    await prefs.remove('welcome_back_shown');
 
     if (!mounted) return;
     // Dismiss the settings sheet first, then fully close the app.
@@ -1436,14 +1424,35 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.all(AppConstants.screenPadding),
-              child: Text(
-                'Танзимот',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+            Padding(
+              padding: const EdgeInsets.all(AppConstants.screenPadding),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      AppColors.primaryBlue.withValues(alpha: 0.06),
+                      AppColors.primaryBlue.withValues(alpha: 0.14),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                    width: 1,
+                  ),
+                ),
+                child: const Text(
+                  '\u0422\u0430\u043d\u0437\u0438\u043c\u043e\u0442',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ),

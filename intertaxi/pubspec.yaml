@@ -96,6 +96,8 @@ dev_dependencies:
 flutter:
 
   assets:
+    - assets/alice.png
+    - assets/splash_anim.webp
     - assets/audios/
     - assets/images/
     - assets/icon.png
@@ -107,6 +109,8 @@ flutter:
     - assets/driver1.png
     - assets/background.png
     - assets/background_splash_screen.png
+    - assets/again.jpeg
+    - assets/helloagain.jpeg
     - "assets/background all.png"
     - assets/backgroundannounce.png
     - assets/not result.png

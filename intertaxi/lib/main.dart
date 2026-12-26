@@ -156,10 +156,25 @@ Future<void> main() async {
   ApiService.onDriverVerificationRequired = _showDriverVerificationGate;
   PushNotificationService.onVerificationNotificationTap =
       _openVerificationFromNotification;
+  PushNotificationService.onBookingNotificationTap = _openDriverBookingMessages;
   await splashBackgroundPreload;
   runApp(const InterTaxiApp());
   unawaited(_configureSystemUi());
   unawaited(_initializePushNotifications());
+}
+
+Future<void> _openDriverBookingMessages(String? bookingId) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getString('user_role') != 'driver') return;
+  final navigator = _appNavigatorKey.currentState;
+  if (navigator == null) return;
+  final name = prefs.getString('user_name') ?? '';
+  final phone = prefs.getString('user_phone') ?? '';
+  AppRoute.replaceAll<void>(navigator.context, DriverHomeScreen(
+    driverName: name,
+    driverPhone: phone,
+    initialMessagesTab: true,
+  ));
 }
 
 Future<void> _preloadSplashBackground() async {
@@ -534,15 +549,16 @@ Future<void> _openVerificationFromNotification() async {
 
 void _openDriverHome(String name, String phone) {
   _driverVerificationGateOpen = false;
-  SharedPreferences.getInstance().then(
-    (prefs) => prefs.remove('registration_step'),
-  );
-  final navigator = _appNavigatorKey.currentState;
-  if (navigator == null) return;
-  AppRoute.replaceAll<void>(
-    navigator.context,
-    DriverHomeScreen(driverName: name, driverPhone: phone),
-  );
+  unawaited(() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('registration_step');
+    final navigator = _appNavigatorKey.currentState;
+    if (navigator == null) return;
+    AppRoute.replaceAll<void>(
+      navigator.context,
+      DriverHomeScreen(driverName: name, driverPhone: phone),
+    );
+  }());
 }
 
 Future<void> _resetInAppState() async {
@@ -780,8 +796,31 @@ class _SplashScreenState extends State<SplashScreen>
     final restoredPhone = prefs.getString('user_phone');
     final role = appUserRoleFromStorage(storedRole);
 
-    final registrationStep = prefs.getString('registration_step');
+    var registrationStep = prefs.getString('registration_step');
+    var driverSetupApproved = false;
+    if (role == AppUserRole.driver &&
+        (registrationStep == 'driver_car' ||
+            registrationStep == 'driver_photos' ||
+            registrationStep == 'driver_verification')) {
+      var verificationStatus =
+          (await ApiService.cachedDriverVerification())?.status;
+      if (verificationStatus == null ||
+          verificationStatus == DriverVerificationStatus.unknown) {
+        try {
+          verificationStatus =
+              (await ApiService.fetchDriverVerification())?.status;
+        } catch (error) {
+          debugPrint('Could not verify completed driver setup: $error');
+        }
+      }
+      if (verificationStatus == DriverVerificationStatus.approved) {
+        await prefs.remove('registration_step');
+        registrationStep = null;
+        driverSetupApproved = true;
+      }
+    }
     if (registrationStep == 'driver_car' &&
+        !driverSetupApproved &&
         restoredName != null &&
         restoredName.isNotEmpty &&
         restoredPhone != null &&
@@ -796,6 +835,7 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
     if (registrationStep == 'driver_photos' &&
+        !driverSetupApproved &&
         restoredName != null &&
         restoredName.isNotEmpty &&
         restoredPhone != null &&
@@ -839,6 +879,7 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
     if (registrationStep == 'driver_verification' &&
+        !driverSetupApproved &&
         restoredName != null &&
         restoredName.isNotEmpty &&
         restoredPhone != null &&
@@ -1480,7 +1521,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? _validateLastName(_lastNameController.text)
                     : null;
                 final genderError = _hasSubmitted && _selectedGender == null
-                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? 'Лутфан ҷинсро интихоб кунед'
                     : null;
                 final birthError = _hasSubmitted
                     ? _validateBirthYear(_birthYearController.text)
@@ -4417,6 +4458,7 @@ class DriverHomeScreen extends StatefulWidget {
   final String driverPhone;
   final List<Order> initialOrders;
   final String? initialActiveTripId;
+  final bool initialMessagesTab;
 
   const DriverHomeScreen({
     super.key,
@@ -4424,6 +4466,7 @@ class DriverHomeScreen extends StatefulWidget {
     required this.driverPhone,
     this.initialOrders = const [],
     this.initialActiveTripId,
+    this.initialMessagesTab = false,
   });
 
   @override
@@ -4469,6 +4512,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     WidgetsBinding.instance.addObserver(this);
     _orders = widget.initialOrders;
     _activeTripId = widget.initialActiveTripId;
+    _currentIndex = widget.initialMessagesTab ? 2 : 0;
     _carPhotoPathsFuture = Future<List<String?>>.value(const []);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
@@ -4970,7 +5014,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   Future<void> _connectDriverMessages() async {
     _passengerBookedSubscription = SocketService.instance.onPassengerBooked
         .listen((message) {
-          if (!_sameDriver(message['driver_id'])) return;
+          if (!_bookingBelongsToDriver(message)) return;
           if (!mounted) return;
           _mergeDriverBookings([message]);
         });
@@ -4980,7 +5024,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     _reviewCreatedSubscription = SocketService.instance.onReviewCreated.listen((
       review,
     ) {
-      if (!_sameDriver(review['driver_id']) || !mounted) return;
+      if (!mounted ||
+          !(_sameDriver(review['driver_id']) ||
+              _sameDriver(review['driver_phone']))) {
+        return;
+      }
       final rating = double.tryParse(review['rating']?.toString() ?? '');
       if (rating != null) setState(() => _driverRating = rating);
     });
@@ -5000,6 +5048,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     final received = digits(value?.toString() ?? '');
     final current = digits(widget.driverPhone);
     return received.isNotEmpty && current.isNotEmpty && received == current;
+  }
+
+  bool _bookingBelongsToDriver(Map<String, dynamic> booking) {
+    return _sameDriver(booking['driver_id']) ||
+        _sameDriver(booking['driver_phone']) ||
+        _orders.any((order) => order.id == booking['trip_id']);
   }
 
   Future<void> _refreshDriverBookings() async {
@@ -5792,9 +5846,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final statusText = status == 'approved'
-                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? 'Брон тасдиқ шуд'
                     : status == 'rejected'
-                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? 'Брон рад карда шуд'
                     : 'Интизорӣ';
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -6753,6 +6807,31 @@ class BookingDecisionScreen extends StatefulWidget {
 
 class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
   bool _sending = false;
+  bool _messaging = false;
+  final _messageController = TextEditingController();
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty || _messaging) return;
+    setState(() => _messaging = true);
+    final result = await ApiService.sendBookingMessage(
+      bookingId: widget.booking['id']?.toString() ?? '', message: text,
+    );
+    if (!mounted) return;
+    setState(() => _messaging = false);
+    if (result['ok'] == true) {
+      _messageController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Паём ба мусофир фиристода шуд')),
+      );
+    }
+  }
 
   Future<void> _decide(bool approved) async {
     if (_sending) return;
@@ -6784,6 +6863,8 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     final from = widget.booking['from_location']?.toString() ?? '';
     final to = widget.booking['to_location']?.toString() ?? '';
     final pending = widget.booking['status']?.toString() ?? 'pending';
+    final passengerPhone =
+        widget.booking['passenger_phone']?.toString().trim() ?? '';
     final requestedSeats =
         int.tryParse(widget.booking['requested_seats']?.toString() ?? '') ?? 1;
 
@@ -6803,7 +6884,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 16),
             Text(
               passengerName == null || passengerName.isEmpty
-                  ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                  ? 'Ин дархост ҳоло ҷавоб нагирифтааст'
                   : passengerName,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
@@ -6820,6 +6901,39 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
+            if (passengerPhone.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                passengerPhone,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: passengerPhone));
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Рақами мусофир нусха шуд')),
+                  );
+                },
+                icon: const Icon(AppIcons.phone_rounded),
+                label: const Text('Нусха гирифтани рақами мусофир'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextField(
+              controller: _messageController,
+              decoration: const InputDecoration(
+                labelText: 'Паём ба мусофир', border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _messaging ? null : _sendMessage,
+              icon: const Icon(AppIcons.send_rounded),
+              label: Text(_messaging ? 'Фиристода мешавад...' : 'Фиристодани паём'),
+            ),
             const SizedBox(height: 12),
             Text(
               pending == 'pending'
@@ -6834,7 +6948,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   ? () => _decide(true)
                   : null,
               child: const Text(
-                'Иҷозат',
+                'Қабул кардан',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -6844,7 +6958,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   ? () => _decide(false)
                   : null,
               child: const Text(
-                'Не',
+                'Рад кардан',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),

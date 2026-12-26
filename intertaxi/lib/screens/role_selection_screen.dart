@@ -15,6 +15,8 @@ class RoleSelectionScreen extends StatefulWidget {
   final String passengerPhone;
   final Future<void> Function(UserRole role)? onContinue;
   final Widget Function(UserRole role)? destinationBuilder;
+  final UserRole? initialRole;
+  final ValueChanged<UserRole>? onRoleSelected;
 
   const RoleSelectionScreen({
     super.key,
@@ -22,6 +24,8 @@ class RoleSelectionScreen extends StatefulWidget {
     required this.passengerPhone,
     this.onContinue,
     this.destinationBuilder,
+    this.initialRole,
+    this.onRoleSelected,
   });
 
   @override
@@ -32,10 +36,17 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   UserRole? _selectedRole;
   bool _isLoading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _selectedRole = widget.initialRole;
+  }
+
   void _select(UserRole role) {
     unawaited(HapticFeedback.selectionClick());
     if (_selectedRole == role) return;
     setState(() => _selectedRole = role);
+    widget.onRoleSelected?.call(role);
   }
 
   Future<void> _continue() async {
