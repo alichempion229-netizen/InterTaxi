@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -58,6 +60,18 @@ void main() {
         expect(_contrast(shown, surface), greaterThan(4.5), reason: '$color');
       }
     }
+  });
+
+  test('every dark picture exists and is bundled', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    ThemeSetting.dark.value = true;
+    for (final entry in darkPictures.entries) {
+      expect(dkAsset(entry.key), entry.value);
+      expect(File(entry.value).existsSync(), isTrue, reason: entry.value);
+      expect(pubspec, contains(entry.value));
+    }
+    ThemeSetting.dark.value = false;
+    expect(dkAsset('assets/background.png'), 'assets/background.png');
   });
 
   test('the theme choice is saved and survives logout', () async {

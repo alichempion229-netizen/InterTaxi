@@ -191,8 +191,9 @@ Future<void> _openDriverBookingMessages(String? bookingId) async {
 }
 
 Future<void> _preloadSplashBackground() async {
-  final imageStream = const AssetImage(
-    'assets/alice.png',
+  await ThemeSetting.load();
+  final imageStream = AssetImage(
+    dkAsset('assets/alice.png'),
   ).resolve(ImageConfiguration.empty);
   final firstImage = Completer<void>();
   late final ImageStreamListener listener;
@@ -501,16 +502,16 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
     super.didChangeDependencies();
     if (_imagesPrecached) return;
     _imagesPrecached = true;
-    for (final asset in const [
-      'assets/background.png',
-      'assets/background all.png',
-      'assets/backgroundannounce.png',
+    for (final asset in [
+      dkAsset('assets/background.png'),
+      dkAsset('assets/background all.png'),
+      dkAsset('assets/backgroundannounce.png'),
       'assets/postannounce.png',
       'assets/passenger2.png',
       'assets/driver1.png',
       'assets/icon.png',
       'assets/iconcar1.png',
-      'assets/informationcar.png',
+      dkAsset('assets/informationcar.png'),
       'assets/images/background_announce.png',
       'assets/images/google_g.png',
       'assets/images/skyline.png',
@@ -1109,9 +1110,9 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
     return Scaffold(
-      backgroundColor: splashBackgroundColor,
+      backgroundColor: dkPage(splashBackgroundColor),
       body: Container(
-        color: splashBackgroundColor,
+        color: dkPage(splashBackgroundColor),
         child: SplashView(
           logoAnimation: logoProgress,
           titleAnimation: titleProgress,
@@ -1132,9 +1133,9 @@ class ReturningWelcomeScreen extends StatelessWidget {
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       body: SafeArea(
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             image: DecorationImage(
-              image: AssetImage('assets/again.jpeg'),
+              image: AssetImage(dkAsset('assets/again.jpeg')),
               fit: BoxFit.cover,
             ),
           ),
@@ -3424,7 +3425,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            dkBackdrop(Image.asset('assets/backgroundannounce.png', fit: BoxFit.cover)),
+            Image.asset(dkAsset('assets/backgroundannounce.png'), fit: BoxFit.cover),
             SafeArea(
               child: Form(
                 key: _formKey,
@@ -5344,7 +5345,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             child: ColoredBox(color: dkBg(LightGlassColors.bgLight1)),
           ),
           Positioned.fill(
-            child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
+            child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
           ),
           Positioned.fill(
             child: AnimatedTabBody(
@@ -8476,7 +8477,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
+          Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8727,7 +8728,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
+          Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8966,7 +8967,7 @@ class _DriverPersonalInfoEditPageState
       body: Stack(
         fit: StackFit.expand,
         children: [
-          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
+          Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -9549,7 +9550,7 @@ class SettingsScreen extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
+          Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
           Padding(
             padding: EdgeInsets.fromLTRB(
               24,
@@ -9832,12 +9833,10 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             fit: StackFit.expand,
             children: [
               Positioned.fill(
-                child: dkArt(
-                  Image.asset(
-                  'assets/informationcar.png',
+                child: Image.asset(
+                  dkAsset('assets/informationcar.png'),
                   fit: BoxFit.cover,
                   alignment: Alignment.bottomCenter,
-                ),
                 ),
               ),
               SafeArea(

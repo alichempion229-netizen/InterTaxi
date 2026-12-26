@@ -620,7 +620,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
+              child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
             ),
           Positioned.fill(
             child: SingleChildScrollView(
@@ -680,7 +680,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
+            child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
           ),
           Positioned.fill(
             child: AnimatedTabBody(

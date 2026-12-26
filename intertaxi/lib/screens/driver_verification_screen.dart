@@ -406,7 +406,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
+              child: Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
             ),
             Positioned.fill(
               child: Padding(

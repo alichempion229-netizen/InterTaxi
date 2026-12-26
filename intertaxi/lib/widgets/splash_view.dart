@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -26,14 +27,14 @@ class SplashView extends StatelessWidget {
         Positioned.fill(
           child: RepaintBoundary(
             child: Image.asset(
-              'assets/alice.png',
+              dkAsset('assets/alice.png'),
               fit: BoxFit.cover,
               alignment: Alignment.center,
               gaplessPlayback: true,
               filterQuality: FilterQuality.low,
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded || frame != null) return child;
-                return const ColoredBox(color: splashBackgroundColor);
+                return ColoredBox(color: dkPage(splashBackgroundColor));
               },
             ),
           ),
@@ -78,9 +79,9 @@ class SplashView extends StatelessWidget {
                               child: RichText(
                                 text: TextSpan(
                                   style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-                                  children: const [
-                                    TextSpan(text: 'Inter', style: TextStyle(color: Color(0xFF0B1B3A))),
-                                    TextSpan(text: 'Taxi', style: TextStyle(color: Color(0xFF1457F0))),
+                                  children: [
+                                    TextSpan(text: 'Inter', style: TextStyle(color: dkFg(const Color(0xFF0B1B3A)))),
+                                    TextSpan(text: 'Taxi', style: TextStyle(color: dkFg(const Color(0xFF1457F0)))),
                                   ],
                                 ),
                               ),
@@ -93,7 +94,7 @@ class SplashView extends StatelessWidget {
                               position: Tween<Offset>(begin: const Offset(0, 0.67), end: Offset.zero).animate(subtitleAnimation),
                               child: Text(
                                 tr('Сафари осон ва боэътимод'),
-                                style: TextStyle(fontSize: titleSize * 0.4, fontWeight: FontWeight.w500, color: Color(0xFF3D4F66)),
+                                style: TextStyle(fontSize: titleSize * 0.4, fontWeight: FontWeight.w500, color: dkFg(const Color(0xFF3D4F66))),
                               ),
                             ),
                           ),

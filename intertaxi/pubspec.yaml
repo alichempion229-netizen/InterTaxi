@@ -97,6 +97,12 @@ flutter:
 
   assets:
     - assets/alice.png
+    - assets/alice2.png
+    - assets/again2.png
+    - assets/background2.png
+    - "assets/background all2.png"
+    - assets/backgroundannounce2.png
+    - assets/informationvar2.png
     - assets/splash_anim.webp
     - assets/audios/
     - assets/images/

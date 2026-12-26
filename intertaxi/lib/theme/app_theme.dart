@@ -182,9 +182,18 @@ LinearGradient get dkPrimaryGradient => _dark
     ? const LinearGradient(colors: [DarkColors.accent, DarkColors.accent])
     : LightGlassGradients.primary;
 
-/// Replaces a light background picture with plain navy in the dark theme.
-Widget dkBackdrop(Widget picture) =>
-    _dark ? const ColoredBox(color: DarkColors.background) : picture;
+/// The dark version of each background picture.
+const Map<String, String> darkPictures = {
+  'assets/again.jpeg': 'assets/again2.png',
+  'assets/alice.png': 'assets/alice2.png',
+  'assets/background all.png': 'assets/background all2.png',
+  'assets/background.png': 'assets/background2.png',
+  'assets/backgroundannounce.png': 'assets/backgroundannounce2.png',
+  'assets/informationcar.png': 'assets/informationvar2.png',
+};
+
+/// The picture to show for [light] in the current theme.
+String dkAsset(String light) => _dark ? darkPictures[light] ?? light : light;
 
 /// Status bar icons: dark on light screens, light on dark ones.
 Brightness get dkIconBrightness =>
