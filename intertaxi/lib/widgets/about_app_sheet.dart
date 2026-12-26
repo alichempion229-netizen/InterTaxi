@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -31,13 +32,13 @@ class _AboutAppSheet extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: dkBg(Colors.white),
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(LightGlassRadius.panel),
             ),
             border: Border(
               top: BorderSide(
-                color: LightGlassColors.glassBorderSubtle,
+                color: dkLine(LightGlassColors.glassBorderSubtle),
                 width: 1.2,
               ),
             ),
@@ -50,7 +51,7 @@ class _AboutAppSheet extends StatelessWidget {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: LightGlassColors.textMuted,
+                  color: dkBg(LightGlassColors.textMuted),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -74,7 +75,7 @@ class _AboutAppSheet extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.6,
-                  color: LightGlassColors.textSecondary,
+                  color: dkFg(LightGlassColors.textSecondary),
                 ),
               ),
               const SizedBox(height: 24),

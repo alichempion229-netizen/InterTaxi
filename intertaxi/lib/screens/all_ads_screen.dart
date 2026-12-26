@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -223,16 +224,16 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF2FF),
+                    color: dkBg(Color(0xFFEAF2FF)),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0x260066FF)),
+                    border: Border.all(color: dkLine(Color(0x260066FF))),
                   ),
                   child: Text(
                     tr('Ҳамаи эълонҳо'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
-                      color: Colors.black87,
+                      color: dkFg(Colors.black87),
                     ),
                   ),
                 ),
@@ -262,7 +263,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
     if (_ads.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadAds,
-        color: const Color(0xFF0066FF),
+        color: dkFg(const Color(0xFF0066FF)),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(bottom: _listBottomPadding(context)),
@@ -280,7 +281,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Colors.black87,
+                color: dkFg(Colors.black87),
               ),
             ),
           ],
@@ -290,7 +291,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
 
     return RefreshIndicator(
       onRefresh: _loadAds,
-      color: const Color(0xFF0066FF),
+      color: dkFg(const Color(0xFF0066FF)),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20, 0, 20, _listBottomPadding(context)),
@@ -377,7 +378,7 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: const Color(0xFFE9EEF5),
+          color: dkBg(Color(0xFFE9EEF5)),
           borderRadius: BorderRadius.circular(radius),
         ),
       );
@@ -405,9 +406,9 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
     width: double.infinity,
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0x260066FF)),
+      border: Border.all(color: dkLine(Color(0x260066FF))),
       boxShadow: const [
         BoxShadow(
           color: Color(0x0D000000),
@@ -421,8 +422,8 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF4F8FF),
+          decoration: BoxDecoration(
+            color: dkBg(Color(0xFFF4F8FF)),
             borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
           child: Row(
@@ -447,7 +448,7 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
           ],
           ),
         ),
-        const Divider(height: 24, color: Color(0xFFEEF1F5)),
+        Divider(height: 24, color: dkLine(Color(0xFFEEF1F5))),
         _infoRow(labelWidth: 42, valueWidth: 88),
         _infoRow(labelWidth: 50, valueWidth: 64),
       ],
@@ -476,10 +477,10 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
         shaderCallback: (bounds) => LinearGradient(
           begin: Alignment(-1.2 + 2.4 * _controller.value, 0),
           end: Alignment(-0.2 + 2.4 * _controller.value, 0),
-          colors: const [
-            Color(0xFFE9EEF5),
-            Color(0xFFF8FAFD),
-            Color(0xFFE9EEF5),
+          colors: [
+            dkCard(Color(0xFFE9EEF5)),
+            dkCard(Color(0xFFF8FAFD)),
+            dkCard(Color(0xFFE9EEF5)),
           ],
           stops: const [0.35, 0.5, 0.65],
         ).createShader(bounds),
@@ -508,22 +509,22 @@ class _MessageBlock extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 64, color: Colors.grey[400]),
+            Icon(icon, size: 64, color: dkFgN(Colors.grey[400])),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: Colors.black54,
+                color: dkFg(Colors.black54),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: dkFg(Colors.grey)),
             ),
           ],
         ),
@@ -578,10 +579,10 @@ class _AdCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF0066FF).withValues(alpha: 0.15),
+          color: dkLine(const Color(0xFF0066FF).withValues(alpha: 0.15)),
         ),
         boxShadow: [
           BoxShadow(
@@ -597,16 +598,16 @@ class _AdCard extends StatelessWidget {
           // Route row
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF4F8FF),
+            decoration: BoxDecoration(
+              color: dkBg(Color(0xFFF4F8FF)),
               borderRadius: BorderRadius.all(Radius.circular(12)),
             ),
             child: Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.trip_origin_rounded,
                 size: 18,
-                color: Color(0xFF0066FF),
+                color: dkFg(Color(0xFF0066FF)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -614,10 +615,10 @@ class _AdCard extends StatelessWidget {
                   tr(item.fromLocation),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
               ),
@@ -626,13 +627,13 @@ class _AdCard extends StatelessWidget {
                 child: Icon(
                   AppIcons.arrow_forward_rounded,
                   size: 18,
-                  color: Colors.grey,
+                  color: dkFg(Colors.grey),
                 ),
               ),
-              const Icon(
+              Icon(
                 AppIcons.location_on_rounded,
                 size: 18,
-                color: Colors.redAccent,
+                color: dkFg(Colors.redAccent),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -640,17 +641,17 @@ class _AdCard extends StatelessWidget {
                   tr(item.toLocation),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
               ),
             ],
             ),
           ),
-          const Divider(height: 24, color: Color(0xFFEEF1F5)),
+          Divider(height: 24, color: dkLine(Color(0xFFEEF1F5))),
 
           // Info rows
           _infoRow(
@@ -705,10 +706,10 @@ class _AdCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             AppIcons.directions_car_rounded,
             size: 17,
-            color: Color(0xFF0066FF),
+            color: dkFg(Color(0xFF0066FF)),
           ),
           const SizedBox(width: 10),
           SizedBox(
@@ -717,7 +718,7 @@ class _AdCard extends StatelessWidget {
               tr('Мошин'),
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey,
+                color: dkFg(Colors.grey),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -734,14 +735,14 @@ class _AdCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: _carColor(item.carColor),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.black26),
+                      border: Border.all(color: dkLine(Colors.black26)),
                     ),
                   ),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -759,15 +760,15 @@ class _AdCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 17, color: const Color(0xFF0066FF)),
+          Icon(icon, size: 17, color: dkFg(Color(0xFF0066FF))),
           const SizedBox(width: 10),
           SizedBox(
             width: 78,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey,
+                color: dkFg(Colors.grey),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -775,9 +776,9 @@ class _AdCard extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: Colors.black87,
+                color: dkFg(Colors.black87),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -799,9 +800,9 @@ class _SourceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: isLocal
+        color: dkBg(isLocal
             ? const Color(0xFF0066FF).withValues(alpha: 0.1)
-            : Colors.green.withValues(alpha: 0.1),
+            : Colors.green.withValues(alpha: 0.1)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -809,7 +810,7 @@ class _SourceBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,
-          color: isLocal ? const Color(0xFF0066FF) : Colors.green[700],
+          color: dkFgN(isLocal ? const Color(0xFF0066FF) : Colors.green[700]),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -261,12 +262,12 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           tr('Даромад'),
           style: TextStyle(
             fontFamily: 'Inter',
-            color: _ink,
+            color: dkFg(_ink),
             fontWeight: FontWeight.w700,
           ),
         )),
         backgroundColor: Colors.transparent,
-        foregroundColor: _ink,
+        foregroundColor: dkFg(_ink),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
@@ -274,7 +275,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: Image.asset('assets/background all.png', fit: BoxFit.cover),
+            child: dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
           ),
           Positioned.fill(
             child: Padding(
@@ -320,7 +321,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
@@ -344,9 +345,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
-                      color: _period == option.$1
+                      color: dkBg(_period == option.$1
                           ? _blue
-                          : Colors.transparent,
+                          : Colors.transparent),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Material(
@@ -361,9 +362,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                               duration: const Duration(milliseconds: 180),
                               curve: Curves.easeOutCubic,
                               style: TextStyle(
-                                color: _period == option.$1
+                                color: dkFg(_period == option.$1
                                     ? Colors.white
-                                    : _muted,
+                                    : _muted),
                                 fontWeight: _period == option.$1
                                     ? FontWeight.w700
                                     : FontWeight.w500,
@@ -389,12 +390,12 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFB8D2FF), width: 1.5),
-        boxShadow: const [
+        border: Border.all(color: dkLine(Color(0xFFB8D2FF)), width: 1.5),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x101769E0),
+            color: dkShadow(Color(0x101769E0)),
             blurRadius: 24,
             offset: Offset(0, 9),
           ),
@@ -409,21 +410,21 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
+                  color: dkBg(Color(0xFFEAF2FF)),
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Icon(
+                child: Icon(
                   AppIcons.payments_rounded,
-                  color: _blue,
+                  color: dkFg(_blue),
                   size: 24,
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 _periodLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
-                  color: _muted,
+                  color: dkFg(_muted),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -439,7 +440,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                     width: 176,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF2FF),
+                      color: dkBg(Color(0xFFEAF2FF)),
                       borderRadius: BorderRadius.circular(8),
                     ),
                   )
@@ -451,9 +452,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                       _error != null
                           ? '—'
                           : tr('{v} сомонӣ', {'v': _formatAmount(_total)}),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
-                        color: _ink,
+                        color: dkFg(_ink),
                         fontSize: 34,
                         height: 1.1,
                         fontWeight: FontWeight.w800,
@@ -467,7 +468,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             tr('Ҳамагӣ'),
             style: TextStyle(
               fontFamily: 'Inter',
-              color: _blue,
+              color: dkFg(_blue),
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -488,7 +489,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
@@ -504,10 +505,10 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: dkBg(Color(0xFFEAF2FF)),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(AppIcons.route_rounded, color: _blue, size: 21),
+            child: Icon(AppIcons.route_rounded, color: dkFg(_blue), size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -518,9 +519,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                   '${tr(from)} → ${tr(to)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
-                    color: _ink,
+                    color: dkFg(_ink),
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -528,9 +529,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                 const SizedBox(height: 6),
                 Text(
                   tr('{v}  ·  {seats} ҷой', {'v': completedAt == null ? '' : _formatDate(completedAt), 'seats': seats}),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
-                    color: _muted,
+                    color: dkFg(_muted),
                     fontSize: 12,
                   ),
                 ),
@@ -546,18 +547,18 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             padding: EdgeInsets.zero,
-            icon: const Icon(
+            icon: Icon(
               AppIcons.delete_outline_rounded,
-              color: _muted,
+              color: dkFg(_muted),
               size: 19,
             ),
           ),
           Text(
             tr('{v} сомонӣ', {'v': _formatAmount(amount)}),
             textAlign: TextAlign.right,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
-              color: _blue,
+              color: dkFg(_blue),
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
@@ -570,7 +571,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
   Widget _buildErrorState() => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(20),
       boxShadow: const [
         BoxShadow(
@@ -585,14 +586,14 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         Text(
           _error!,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Inter', color: _muted),
+          style: TextStyle(fontFamily: 'Inter', color: dkFg(_muted)),
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: _loadEarnings,
           icon: const Icon(AppIcons.refresh_rounded, size: 18),
           label: Text(tr('Боз кӯшиш кунед')),
-          style: FilledButton.styleFrom(backgroundColor: _blue),
+          style: FilledButton.styleFrom(backgroundColor: dkBg(_blue)),
         ),
       ],
     ),
@@ -603,9 +604,9 @@ Widget _sectionTitlePill(Widget title) => Container(
   constraints: const BoxConstraints(maxWidth: 280),
   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
   decoration: BoxDecoration(
-    color: LightGlassColors.surface,
+    color: dkBg(LightGlassColors.surface),
     borderRadius: BorderRadius.circular(LightGlassRadius.card),
-    border: Border.all(color: LightGlassColors.glassBorderSubtle),
+    border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
   ),
   child: DefaultTextStyle.merge(maxLines: 1, overflow: TextOverflow.ellipsis, child: title),
 );

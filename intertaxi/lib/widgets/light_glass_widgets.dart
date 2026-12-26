@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -65,7 +66,7 @@ class _LightGlowBlob extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: color.withValues(alpha: opacity),
+          color: dkBg(color.withValues(alpha: opacity)),
         ),
       ),
     );
@@ -104,10 +105,10 @@ class LightGlassCard extends StatelessWidget {
           height: height,
           padding: padding,
           decoration: BoxDecoration(
-            color: LightGlassColors.glassFill,
+            color: dkBg(LightGlassColors.glassFill),
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.95),
+              color: dkLine(Colors.white.withValues(alpha: 0.95)),
               width: 1.5,
             ),
             boxShadow: [
@@ -157,11 +158,11 @@ class LightGlassButton extends StatelessWidget {
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          gradient: LightGlassGradients.primary,
+          gradient: dkPrimaryGradient,
           borderRadius: BorderRadius.circular(LightGlassRadius.button),
           boxShadow: [
             BoxShadow(
-              color: LightGlassColors.primaryBlue.withValues(alpha: 0.30),
+              color: dkShadow(LightGlassColors.primaryBlue.withValues(alpha: 0.30)),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -171,19 +172,19 @@ class LightGlassButton extends StatelessWidget {
           color: Colors.transparent,
           child: Center(
             child: isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: dkOn(Colors.white),
                     ),
                   )
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (icon != null) ...[
-                        Icon(icon, size: 20, color: Colors.white),
+                        Icon(icon, size: 20, color: dkOn(Colors.white)),
                         const SizedBox(width: 8),
                       ],
                       Text(
@@ -191,7 +192,7 @@ class LightGlassButton extends StatelessWidget {
                         style: TextStyle(
                           fontSize: fontSize,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: dkOn(Colors.white),
                           letterSpacing: 0.2,
                         ),
                       ),
@@ -276,10 +277,10 @@ class LightGlassTextField extends StatelessWidget {
         if (label != null) ...[
           Text(
             label!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: LightGlassColors.textPrimary,
+              color: dkFg(LightGlassColors.textPrimary),
               letterSpacing: 0.2,
             ),
           ),
@@ -291,10 +292,10 @@ class LightGlassTextField extends StatelessWidget {
             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.85),
+                color: dkBg(Colors.white.withValues(alpha: 0.85)),
                 borderRadius: BorderRadius.circular(LightGlassRadius.field),
                 border: Border.all(
-                  color: LightGlassColors.glassBorderSubtle,
+                  color: dkLine(LightGlassColors.glassBorderSubtle),
                   width: 1.2,
                 ),
               ),
@@ -305,16 +306,16 @@ class LightGlassTextField extends StatelessWidget {
                 obscureText: obscureText,
                 validator: validator,
                 inputFormatters: inputFormatters,
-                style: const TextStyle(
-                  color: LightGlassColors.textPrimary,
+                style: TextStyle(
+                  color: dkFg(LightGlassColors.textPrimary),
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
-                cursorColor: LightGlassColors.primaryBlue,
+                cursorColor: dkFg(LightGlassColors.primaryBlue),
                 decoration: InputDecoration(
                   hintText: hintText,
                   hintStyle: TextStyle(
-                    color: LightGlassColors.textMuted,
+                    color: dkFg(LightGlassColors.textMuted),
                     fontWeight: FontWeight.w400,
                   ),
                   prefixIcon: prefixIcon,
@@ -328,8 +329,8 @@ class LightGlassTextField extends StatelessWidget {
                     horizontal: 16,
                     vertical: dense ? 12 : 15,
                   ),
-                  errorStyle: const TextStyle(
-                    color: LightGlassColors.danger,
+                  errorStyle: TextStyle(
+                    color: dkFg(LightGlassColors.danger),
                     fontSize: 12,
                   ),
                 ),
@@ -362,7 +363,7 @@ class SectionHeader extends StatelessWidget {
         child: Text(
           title,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: LightGlassColors.textPrimary,
+            color: dkFg(LightGlassColors.textPrimary),
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
           ),
@@ -373,7 +374,7 @@ class SectionHeader extends StatelessWidget {
           onPressed: onAction,
           style: TextButton.styleFrom(
             visualDensity: VisualDensity.compact,
-            foregroundColor: LightGlassColors.primaryBlue,
+            foregroundColor: dkFg(LightGlassColors.primaryBlue),
           ),
           child: Text(actionLabel!),
         ),
@@ -396,15 +397,15 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.10),
+      color: dkBg(color.withValues(alpha: 0.10)),
       borderRadius: BorderRadius.circular(LightGlassRadius.pill),
-      border: Border.all(color: color.withValues(alpha: 0.18)),
+      border: Border.all(color: dkLine(color.withValues(alpha: 0.18))),
     ),
     child: Text(
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+      style: TextStyle(color: dkFg(color), fontSize: 11, fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -436,18 +437,18 @@ class EmptyState extends StatelessWidget {
         Container(
           width: 58,
           height: 58,
-          decoration: const BoxDecoration(
-            color: LightGlassColors.lightBlue,
+          decoration: BoxDecoration(
+            color: dkBg(LightGlassColors.lightBlue),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: LightGlassColors.primaryBlue, size: 26),
+          child: Icon(icon, color: dkFg(LightGlassColors.primaryBlue), size: 26),
         ),
         const SizedBox(height: LightGlassSpacing.lg),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: LightGlassColors.textPrimary,
+          style: TextStyle(
+            color: dkFg(LightGlassColors.textPrimary),
             fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
@@ -456,8 +457,8 @@ class EmptyState extends StatelessWidget {
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: LightGlassColors.textSecondary,
+          style: TextStyle(
+            color: dkFg(LightGlassColors.textSecondary),
             height: 1.45,
             fontSize: 13,
           ),
@@ -489,9 +490,9 @@ class AnimatedIconButton extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onPressed,
     style: IconButton.styleFrom(
-      foregroundColor: LightGlassColors.primaryBlue,
-      backgroundColor: LightGlassColors.surface,
-      side: const BorderSide(color: LightGlassColors.glassBorderSubtle),
+      foregroundColor: dkFg(LightGlassColors.primaryBlue),
+      backgroundColor: dkBg(LightGlassColors.surface),
+      side: BorderSide(color: dkLine(LightGlassColors.glassBorderSubtle)),
       fixedSize: const Size(44, 44),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
     ),

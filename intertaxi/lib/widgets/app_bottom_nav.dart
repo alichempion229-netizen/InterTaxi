@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -46,14 +47,14 @@ class AppBottomNav extends StatelessWidget {
         child: Container(
           height: panelHeight,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
+              colors: [dkCard(Color(0xFFFFFFFF)), dkCard(Color(0xFFEAF3FF))],
             ),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: const Color(0xFF3B82F6),
+              color: dkLine(Color(0xFF3B82F6)),
               width: 1.2,
             ),
             boxShadow: const [
@@ -81,9 +82,9 @@ class AppBottomNav extends StatelessWidget {
                     top: circleTop,
                     width: circleSize,
                     height: circleSize,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Color(0xFF1E5BFF),
+                        color: dkBg(Color(0xFF1E5BFF)),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
@@ -177,7 +178,7 @@ class _AppNavButton extends StatelessWidget {
                           builder: (context, animatedColor, _) => Icon(
                             selected ? (item.selectedIcon ?? item.icon) : item.icon,
                             size: iconSize,
-                            color: animatedColor,
+                            color: dkFgN(animatedColor),
                           ),
                         ),
                       ),
@@ -197,7 +198,7 @@ class _AppNavButton extends StatelessWidget {
                             fontWeight: selected
                                 ? FontWeight.w700
                                 : FontWeight.w600,
-                            color: animatedColor,
+                            color: dkFgN(animatedColor),
                           ),
                         ),
                       ),

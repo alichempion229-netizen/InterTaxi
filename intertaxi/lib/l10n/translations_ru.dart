@@ -478,4 +478,5 @@ const Map<String, String> russianTranslations = {
   'Бо Google идома дихед': 'Продолжить с Google',
   'Delete': 'Удалить',
   'Барфи зимистона': 'Зимний снег',
+  'Намуди торик': 'Тёмная тема',
 };

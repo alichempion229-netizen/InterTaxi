@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -26,10 +27,10 @@ class LanguageSelector extends StatelessWidget {
               value: entry.key,
               title: Text(
                 entry.value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
+                  color: dkFg(AppColors.textPrimary),
                 ),
               ),
             ),

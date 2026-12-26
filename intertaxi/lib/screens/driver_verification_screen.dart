@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -147,7 +148,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   Future<void> _pickImage({required bool isDocument}) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: dkBg(Colors.white),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -262,14 +263,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         widget.onboarding && status == DriverVerificationStatus.rejected;
     final Widget content;
     if (_loading) {
-      content = const Center(child: CircularProgressIndicator(color: blue));
+      content = Center(child: CircularProgressIndicator(color: dkFg(blue)));
     } else if (waiting) {
       content = _reviewStateScreen(
         icon: Icons.hourglass_top_rounded,
         title: tr('Дархости шумо фиристода шуд'),
         body:
             tr('Ҳуҷҷатҳои шумо дар санҷиш қарор доранд. Мутахассисони мо дар давоми 24 соат ҷавоб медиҳанд. Лутфан интизор шавед.'),
-        iconColor: const Color(0xFFB7791F),
+        iconColor: dkFg(Color(0xFFB7791F)),
         buttonText: tr('Навсозии ҳолат'),
         onPressed: _loadStatus,
         showProgress: _loading,
@@ -280,7 +281,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         title: tr('Дархост рад шуд'),
         body: tr('Лутфан ҳуҷҷатҳоро дуруст гирифта, аз нав равон кунед.'),
         reason: _verification?.reason,
-        iconColor: const Color(0xFFD64545),
+        iconColor: dkFg(Color(0xFFD64545)),
         buttonText: tr('Аз нав равон кардан'),
         buttonIcon: Icons.replay_rounded,
         onPressed: () => setState(() {
@@ -297,14 +298,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         icon: Icons.verified_rounded,
         title: tr('Дархости шумо қабул шуд'),
         body: '',
-        iconColor: const Color(0xFF218653),
+        iconColor: dkFg(Color(0xFF218653)),
         buttonText: tr('Идома додан'),
         buttonIcon: Icons.arrow_forward_rounded,
         onPressed: _continueAfterApproval,
       );
     } else {
       content = RefreshIndicator(
-        color: blue,
+        color: dkFg(blue),
         onRefresh: _loadStatus,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -382,14 +383,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
     return PopScope(
       canPop: !widget.onboarding,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F8FF),
+        backgroundColor: dkPage(Color(0xFFF4F8FF)),
         extendBodyBehindAppBar: true,
         appBar: widget.onboarding
             ? null
             : AppBar(
                 title: Text(
                   tr('Тасдиқи ронанда'),
-                  style: TextStyle(color: ink, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: dkFg(ink), fontWeight: FontWeight.w800),
                 ),
                 backgroundColor: Colors.transparent,
                 elevation: 0,
@@ -397,7 +398,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 actions: [
                   IconButton(
                     onPressed: _loading ? null : _loadStatus,
-                    icon: const Icon(AppIcons.refresh_rounded, color: ink),
+                    icon: Icon(AppIcons.refresh_rounded, color: dkFg(ink)),
                   ),
                 ],
               ),
@@ -405,7 +406,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: Image.asset('assets/background all.png', fit: BoxFit.cover),
+              child: dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
             ),
             Positioned.fill(
               child: Padding(
@@ -461,7 +462,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(24),
             boxShadow: const [
               BoxShadow(
@@ -478,17 +479,17 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 width: 116,
                 height: 116,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: .10),
+                  color: dkBg(iconColor.withValues(alpha: .10)),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 64, color: iconColor),
+                child: Icon(icon, size: 64, color: dkFg(iconColor)),
               ),
               const SizedBox(height: 28),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: ink,
+                style: TextStyle(
+                  color: dkFg(ink),
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
@@ -498,8 +499,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: muted,
+                  style: TextStyle(
+                    color: dkFg(muted),
                     fontSize: 16,
                     height: 1.55,
                   ),
@@ -521,8 +522,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                     : Icon(buttonIcon),
                 label: Text(buttonText),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: blue,
-                  side: BorderSide(color: blue.withValues(alpha: .35)),
+                  foregroundColor: dkFg(blue),
+                  side: BorderSide(color: dkLine(blue.withValues(alpha: .35))),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 22,
                     vertical: 14,
@@ -555,17 +556,17 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: blue.withValues(alpha: .1),
+                color: dkBg(blue.withValues(alpha: .1)),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(AppIcons.badge_rounded, color: blue, size: 25),
+              child: Icon(AppIcons.badge_rounded, color: dkFg(blue), size: 25),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 tr('Тасдиқи профил'),
                 style: TextStyle(
-                  color: ink,
+                  color: dkFg(ink),
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
                 ),
@@ -576,13 +577,13 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         const SizedBox(height: 14),
         Text(
           tr('Барои фаъол кардани ҳисоби ронанда ду аксро бор кунед.'),
-          style: TextStyle(color: muted, fontSize: 15, height: 1.45),
+          style: TextStyle(color: dkFg(muted), fontSize: 15, height: 1.45),
         ),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(20),
             boxShadow: const [
               BoxShadow(
@@ -603,13 +604,13 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                     CircularProgressIndicator(
                       value: completed / 2,
                       strokeWidth: 4,
-                      backgroundColor: const Color(0xFFE8EDF5),
-                      color: blue,
+                      backgroundColor: dkBg(Color(0xFFE8EDF5)),
+                      color: dkFg(blue),
                     ),
                     Text(
                       '$completed/2',
-                      style: const TextStyle(
-                        color: ink,
+                      style: TextStyle(
+                        color: dkFg(ink),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                       ),
@@ -621,12 +622,12 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
               Expanded(
                 child: Text(
                   tr('Ҳуҷҷатҳои зарурӣ'),
-                  style: TextStyle(color: ink, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: dkFg(ink), fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
                 completed == 2 ? tr('Омода') : tr('Қадами {completed} аз 2', {'completed': completed}),
-                style: const TextStyle(color: muted, fontSize: 12),
+                style: TextStyle(color: dkFg(muted), fontSize: 12),
               ),
             ],
           ),
@@ -638,14 +639,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   Widget _message(String text, Color background, Color foreground) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: background,
+      color: dkBg(background),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: foreground.withValues(alpha: .14)),
+      border: Border.all(color: dkLine(foreground.withValues(alpha: .14))),
     ),
     child: Text(
       text,
       style: TextStyle(
-        color: foreground,
+        color: dkFg(foreground),
         fontSize: 14,
         height: 1.4,
         fontWeight: FontWeight.w600,
@@ -678,8 +679,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           child: LinearProgressIndicator(
             value: _progress > 0 ? _progress : null,
             minHeight: 7,
-            backgroundColor: const Color(0xFFE5EBF5),
-            color: blue,
+            backgroundColor: dkBg(Color(0xFFE5EBF5)),
+            color: dkFg(blue),
           ),
         ),
         const SizedBox(height: 8),
@@ -688,8 +689,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
               ? tr('Фиристодан {v}%', {'v': (_progress * 100).round()})
               : tr('Омодасозии аксҳо…'),
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: muted,
+          style: TextStyle(
+            color: dkFg(muted),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -708,10 +709,10 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           ),
           label: Text(_sending ? tr('Фиристода мешавад…') : tr('Фиристодани ҳуҷҷатҳо')),
           style: FilledButton.styleFrom(
-            backgroundColor: blue,
-            disabledBackgroundColor: const Color(0xFFDCE4F1),
-            foregroundColor: Colors.white,
-            disabledForegroundColor: const Color(0xFF8B98AC),
+            backgroundColor: dkBg(blue),
+            disabledBackgroundColor: dkBg(Color(0xFFDCE4F1)),
+            foregroundColor: dkFg(Colors.white),
+            disabledForegroundColor: dkFg(Color(0xFF8B98AC)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(17),
             ),
@@ -734,7 +735,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   ) {
     final hasImage = image != null;
     return Material(
-      color: Colors.white,
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: _sending ? null : onTap,
@@ -745,9 +746,9 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: hasImage
+              color: dkLine(hasImage
                   ? blue.withValues(alpha: .55)
-                  : blue.withValues(alpha: .22),
+                  : blue.withValues(alpha: .22)),
               width: hasImage ? 1.5 : 1.2,
             ),
             boxShadow: const [
@@ -768,17 +769,17 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: blue.withValues(alpha: .1),
+                      color: dkBg(blue.withValues(alpha: .1)),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(icon, color: blue, size: 22),
+                    child: Icon(icon, color: dkFg(blue), size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        color: ink,
+                      style: TextStyle(
+                        color: dkFg(ink),
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -786,8 +787,8 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                   ),
                   Text(
                     step,
-                    style: const TextStyle(
-                      color: Color(0xFF8FA5C4),
+                    style: TextStyle(
+                      color: dkFg(Color(0xFF8FA5C4)),
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
@@ -817,7 +818,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                     vertical: 8,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: .94),
+                                    color: dkBg(Colors.white.withValues(alpha: .94)),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Row(
@@ -825,14 +826,14 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                     children: [
                                       Icon(
                                         AppIcons.check_circle_rounded,
-                                        color: Color(0xFF218653),
+                                        color: dkFg(Color(0xFF218653)),
                                         size: 16,
                                       ),
                                       SizedBox(width: 6),
                                       Text(
                                         tr('Иваз кардан'),
                                         style: TextStyle(
-                                          color: ink,
+                                          color: dkFg(ink),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -850,22 +851,22 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                         height: 94,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: surface,
+                          color: dkBg(surface),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: blue.withValues(alpha: .28),
+                            color: dkLine(blue.withValues(alpha: .28)),
                             width: 1.2,
                           ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(AppIcons.add_rounded, color: blue, size: 20),
+                            Icon(AppIcons.add_rounded, color: dkFg(blue), size: 20),
                             SizedBox(width: 9),
                             Text(
                               tr('Барои бор кардан ламс кунед'),
                               style: TextStyle(
-                                color: blue,
+                                color: dkFg(blue),
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -884,11 +885,11 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   static Widget _sourceTile(IconData icon, String title, VoidCallback onTap) =>
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        leading: Icon(icon, color: blue, size: 23),
+        leading: Icon(icon, color: dkFg(blue), size: 23),
         title: Text(
           title,
-          style: const TextStyle(
-            color: ink,
+          style: TextStyle(
+            color: dkFg(ink),
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),

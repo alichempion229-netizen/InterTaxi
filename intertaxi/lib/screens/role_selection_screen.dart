@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
@@ -105,7 +106,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return SnowOverlay(child: Scaffold(
-      backgroundColor: const Color(0xFFF5F8FD),
+      backgroundColor: dkPage(Color(0xFFF5F8FD)),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -116,7 +117,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 tr('Шумо кистед?'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Color(0xFF142033),
+                  color: dkFg(Color(0xFF142033)),
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
@@ -198,10 +199,10 @@ class _RoleCard extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.all(kPad),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(kCardRadius),
             border: Border.all(
-              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: dkLine(selected ? const Color(0xFF2563EB) : Colors.transparent),
               width: selected ? 2.5 : 2,
             ),
             boxShadow: selected
@@ -229,7 +230,7 @@ class _RoleCard extends StatelessWidget {
                     children: [
                       Image.asset(asset, fit: BoxFit.cover),
                       if (!selected)
-                        ColoredBox(color: Colors.white.withOpacity(.12)),
+                        ColoredBox(color: dkBg(Colors.white.withOpacity(.12))),
                     ],
                   ),
                 ),
@@ -245,13 +246,13 @@ class _RoleCard extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF1FF),
+                        color: dkBg(Color(0xFFEAF1FF)),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [],
                       ),
                       child: Icon(
                         icon,
-                        color: const Color(0xFF2563EB),
+                        color: dkFg(Color(0xFF2563EB)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -264,19 +265,19 @@ class _RoleCard extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F1B3D),
+                              color: dkFg(Color(0xFF0F1B3D)),
                             ),
                           ),
                           Text(
                             subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF6B7280),
+                              color: dkFg(Color(0xFF6B7280)),
                             ),
                           ),
                         ],
@@ -290,13 +291,13 @@ class _RoleCard extends StatelessWidget {
                       height: 28,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: selected
+                        color: dkBg(selected
                             ? const Color(0xFF2563EB)
-                            : Colors.transparent,
+                            : Colors.transparent),
                         border: selected
                             ? null
                             : Border.all(
-                                color: const Color(0xFFC7CEDB),
+                                color: dkLine(Color(0xFFC7CEDB)),
                                 width: 2,
                               ),
                       ),
@@ -304,10 +305,10 @@ class _RoleCard extends StatelessWidget {
                         duration: const Duration(milliseconds: 200),
                         switchInCurve: Curves.easeOutBack,
                         child: selected
-                            ? const Icon(
+                            ? Icon(
                                 Icons.check,
                                 key: ValueKey('selected'),
-                                color: Colors.white,
+                                color: dkFg(Colors.white),
                                 size: 19,
                               )
                             : const SizedBox(
@@ -347,8 +348,8 @@ class _ContinueButton extends StatelessWidget {
       child: Container(
         height: 52,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1769E0), Color(0xFF4387F0)],
+          gradient: LinearGradient(
+            colors: [dkAccent(Color(0xFF1769E0)), dkAccent(Color(0xFF4387F0))],
           ),
           borderRadius: BorderRadius.circular(26),
           boxShadow: enabled
@@ -368,19 +369,19 @@ class _ContinueButton extends StatelessWidget {
             onTap: enabled ? onTap : null,
             child: Center(
               child: loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: dkOn(Colors.white),
                       ),
                     )
                   : Text(
                       tr('Идома додан'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: dkOn(Colors.white),
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         letterSpacing: .15,

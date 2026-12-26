@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
@@ -137,7 +138,7 @@ class _AnimatedCarLoadingState extends State<_AnimatedCarLoading>
       animation: _controller,
       child: Icon(
         AppIcons.directions_car_rounded,
-        color: widget.color,
+        color: dkFg(widget.color),
         size: 22,
       ),
       builder: (context, child) =>
@@ -165,6 +166,7 @@ Future<void> main() async {
   try {
     await AppLocalizations.load();
     await SnowSetting.load();
+    await ThemeSetting.load();
   } catch (error) {
     debugPrint('Could not load the app language: $error');
   }
@@ -217,12 +219,12 @@ Future<void> _configureSystemUi() async {
   try {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
+      SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: dkIconBrightness,
         statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: dkIconBrightness,
         systemNavigationBarContrastEnforced: false,
       ),
     );
@@ -468,12 +470,19 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
   void initState() {
     super.initState();
     AppLocalizations.language.addListener(_onLanguageChanged);
+    ThemeSetting.dark.addListener(_onThemeChanged);
   }
 
   @override
   void dispose() {
     AppLocalizations.language.removeListener(_onLanguageChanged);
+    ThemeSetting.dark.removeListener(_onThemeChanged);
     super.dispose();
+  }
+
+  void _onThemeChanged() {
+    unawaited(_configureSystemUi());
+    _onLanguageChanged();
   }
 
   /// Rebuilds every open screen in place, keeping its state and navigation.
@@ -524,7 +533,7 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       navigatorKey: _appNavigatorKey,
       title: 'InterTaxi',
       debugShowCheckedModeBanner: false,
-      color: const Color(0xFFF4F8FF),
+      color: dkBg(const Color(0xFFF4F8FF)),
       // Flutter ships no Tajik texts for its built-in widgets, so Tajik keeps
       // the English defaults it had before.
       locale: Locale(
@@ -532,8 +541,12 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       ),
       supportedLocales: const [Locale('en'), Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildLightGlassTheme().copyWith(
-        scaffoldBackgroundColor: LightGlassColors.bgLight1,
+      // The screens pick their colours from ThemeSetting at once, so the
+      // theme must not fade between the two.
+      themeAnimationDuration: Duration.zero,
+      theme: (ThemeSetting.dark.value ? buildDarkTheme() : buildLightGlassTheme())
+          .copyWith(
+        scaffoldBackgroundColor: dkBg(LightGlassColors.bgLight1),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -542,7 +555,7 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
         ),
       ),
       builder: (context, child) => ColoredBox(
-        color: LightGlassColors.bgLight1,
+        color: dkBg(LightGlassColors.bgLight1),
         child: child ?? const SizedBox.shrink(),
       ),
       home: const SplashScreen(),
@@ -1116,7 +1129,7 @@ class ReturningWelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SnowOverlay(child: Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       body: SafeArea(
         child: Container(
           decoration: const BoxDecoration(
@@ -1143,22 +1156,22 @@ class ReturningWelcomeScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0B1B3A),
+                      color: dkFg(Color(0xFF0B1B3A)),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     tr('Мо хурсандем, ки шумо боз бо мо ҳастед.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: Color(0xFF3D4F66)),
+                    style: TextStyle(fontSize: 16, color: dkFg(Color(0xFF3D4F66))),
                   ),
                   const SizedBox(height: 32),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563D9),
-                        foregroundColor: Colors.white,
+                        backgroundColor: dkBg(Color(0xFF2563D9)),
+                        foregroundColor: dkOn(Colors.white),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
@@ -1534,13 +1547,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return SnowOverlay(child: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: dkIconBrightness,
         statusBarBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: dkPage(Colors.white),
         resizeToAvoidBottomInset: true,
         body: Stack(
           children: [
@@ -1560,8 +1573,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 final genderFieldOffset = 14 * scale;
                 final normalGap = width * .039;
                 final theme = Theme.of(context).copyWith(
-                  popupMenuTheme: const PopupMenuThemeData(
-                    color: Colors.white,
+                  popupMenuTheme: PopupMenuThemeData(
+                    color: dkBg(Colors.white),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.all(Radius.circular(20)),
                     ),
@@ -1756,7 +1769,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14 * scale,
-                            color: const Color(0xFF6B7BA0),
+                            color: dkFg(Color(0xFF6B7BA0)),
                           ),
                         ),
                       ),
@@ -1773,7 +1786,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           style: TextStyle(
                             fontSize: 30 * scale,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0B1B3F),
+                            color: dkFg(Color(0xFF0B1B3F)),
                             height: 1.2,
                           ),
                         ),
@@ -1791,7 +1804,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           tr('Барои истифодаи хизматрасонихо,\nмаълумоти худро ворид кунед'),
                           style: TextStyle(
                             fontSize: 15 * scale,
-                            color: const Color(0xFF6B7BA0),
+                            color: dkFg(Color(0xFF6B7BA0)),
                           ),
                         ),
                       ),
@@ -1876,8 +1889,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   ) => ElevatedButton(
     onPressed: loading ? null : onPressed,
     style: ElevatedButton.styleFrom(
-      backgroundColor: const Color(0xFF0B6BFF),
-      foregroundColor: Colors.white,
+      backgroundColor: dkBg(Color(0xFF0B6BFF)),
+      foregroundColor: dkOn(Colors.white),
       elevation: 12,
       shadowColor: const Color(0x550B6BFF),
       shape: const StadiumBorder(),
@@ -1890,7 +1903,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               style: TextStyle(
                 fontSize: 18 * scale,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: dkOn(Colors.white),
               ),
             ),
           ),
@@ -1900,7 +1913,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 TextStyle _registrationValueStyle(double scale) => TextStyle(
   fontSize: 17 * scale,
   fontWeight: FontWeight.w500,
-  color: const Color(0xFF0B1B3F),
+  color: dkFg(Color(0xFF0B1B3F)),
 );
 
 InputDecoration _registrationInputDecoration(
@@ -1914,7 +1927,7 @@ InputDecoration _registrationInputDecoration(
   hintStyle: TextStyle(
     fontSize: 17 * scale,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFFA9B8D3),
+    color: dkFg(Color(0xFFA9B8D3)),
   ),
   errorStyle: const TextStyle(
     fontSize: 0.01,
@@ -1962,14 +1975,14 @@ class _AuthInput extends StatelessWidget {
       height: height,
       padding: EdgeInsets.only(left: 12 * scale, right: 11 * scale),
       decoration: BoxDecoration(
-        color: hasFocus ? Colors.white : const Color(0xFFF4F8FE),
+        color: dkBg(hasFocus ? Colors.white : const Color(0xFFF4F8FE)),
         borderRadius: BorderRadius.circular(height / 2),
         border: Border.all(
-          color: hasError
+          color: dkLine(hasError
               ? const Color(0xFFE5484D)
               : hasFocus
               ? const Color(0xFF0B6BFF)
-              : const Color(0xFFDCE8F8),
+              : const Color(0xFFDCE8F8)),
           width: hasFocus || hasError ? 2 : 1,
         ),
         boxShadow: hasFocus
@@ -1978,7 +1991,7 @@ class _AuthInput extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 22 * scale),
+          Icon(icon, color: dkFg(color), size: 22 * scale),
           SizedBox(width: 18.5 * scale),
           Expanded(
             child: Column(
@@ -1995,9 +2008,9 @@ class _AuthInput extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12 * scale,
                               fontWeight: FontWeight.w400,
-                              color: hasFocus
+                              color: dkFg(hasFocus
                                   ? const Color(0xFF0B6BFF)
-                                  : const Color(0xFF7C8DB0),
+                                  : const Color(0xFF7C8DB0)),
                             ),
                           )
                         : FittedBox(
@@ -2008,7 +2021,7 @@ class _AuthInput extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12 * scale,
                                 fontWeight: FontWeight.w400,
-                                color: const Color(0xFFE5484D),
+                                color: dkFg(Color(0xFFE5484D)),
                               ),
                             ),
                           ),
@@ -2044,10 +2057,10 @@ class _GenderChoice extends StatelessWidget {
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFFEAF2FF) : Colors.white,
+        color: dkBg(selected ? const Color(0xFFEAF2FF) : Colors.white),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: selected ? const Color(0xFF1769E0) : const Color(0xFFDCE4F0),
+          color: dkLine(selected ? const Color(0xFF1769E0) : const Color(0xFFDCE4F0)),
           width: selected ? 1.6 : 1,
         ),
       ),
@@ -2059,23 +2072,23 @@ class _GenderChoice extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: const Color(0xFF1769E0)),
+              Icon(icon, size: 20, color: dkFg(Color(0xFF1769E0))),
               const SizedBox(width: 7),
               Text(
                 label,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: selected
+                  color: dkFg(selected
                       ? const Color(0xFF1458BD)
-                      : const Color(0xFF46536A),
+                      : const Color(0xFF46536A)),
                 ),
               ),
               if (selected) ...[
                 const SizedBox(width: 6),
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 16,
-                  color: Color(0xFF1769E0),
+                  color: dkFg(Color(0xFF1769E0)),
                 ),
               ],
             ],
@@ -2118,9 +2131,9 @@ class _RegistrationAvatar extends StatelessWidget {
               height: diameter,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFEAF2FD),
+                color: dkBg(Color(0xFFEAF2FD)),
                 border: Border.all(
-                  color: const Color(0xFF0B6BFF),
+                  color: dkLine(Color(0xFF0B6BFF)),
                   width: 2 * scale,
                 ),
                 image: image == null
@@ -2143,13 +2156,13 @@ class _RegistrationAvatar extends StatelessWidget {
                 height: badgeSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF0B6BFF),
-                  border: Border.all(color: Colors.white, width: 3 * scale),
+                  color: dkBg(Color(0xFF0B6BFF)),
+                  border: Border.all(color: dkLine(Colors.white), width: 3 * scale),
                 ),
                 child: Icon(
                   Icons.camera_alt_outlined,
                   size: badgeSize * 0.53,
-                  color: Colors.white,
+                  color: dkOn(Colors.white),
                 ),
               ),
             ),
@@ -2165,7 +2178,7 @@ class _ProfileSilhouettePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFFB4C5E3);
+    final paint = Paint()..color = dkBg(const Color(0xFFB4C5E3));
     canvas.drawCircle(
       Offset(size.width / 2, size.height * 0.25),
       size.width * .19,
@@ -2220,7 +2233,7 @@ class _AuthBackdrop extends StatelessWidget {
 class _AuthBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0xFFDCE9FB).withValues(alpha: .56);
+    final p = Paint()..color = dkBg(const Color(0xFFDCE9FB)).withValues(alpha: .56);
     final top = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width * .43, 0)
@@ -2325,11 +2338,11 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Мусофир'))),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: dkBg(Colors.white),
+        foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
       body: SafeArea(
@@ -2344,13 +2357,13 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: dkFg(Colors.black87),
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 tr('Биёед саёҳати худро оғоз кунем'),
-                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
               ),
               const SizedBox(height: 32),
               _buildLocationCard(
@@ -2404,15 +2417,15 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                       ? null
                       : _handleSearch,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0066FF),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey,
+                    backgroundColor: dkBg(Color(0xFF0066FF)),
+                    foregroundColor: dkOn(Colors.white),
+                    disabledBackgroundColor: dkBg(Colors.grey),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
                   ),
                   child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? CircularProgressIndicator(color: dkOn(Colors.white))
                       : Text(tr('Ҷустуҷӯи мошин')),
                 ),
               ),
@@ -2435,12 +2448,12 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selectedLocation != null
+            color: dkLine(selectedLocation != null
                 ? const Color(0xFF0066FF)
-                : Colors.grey[300]!,
+                : Colors.grey[300]!),
             width: 2,
           ),
         ),
@@ -2449,9 +2462,9 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
             Icon(
               icon,
               size: 32,
-              color: selectedLocation != null
+              color: dkFgN(selectedLocation != null
                   ? const Color(0xFF0066FF)
-                  : Colors.grey[600],
+                  : Colors.grey[600]),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -2460,7 +2473,7 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 12, color: dkFgN(Colors.grey[600])),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -2470,15 +2483,15 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                       fontWeight: selectedLocation != null
                           ? FontWeight.w600
                           : FontWeight.normal,
-                      color: selectedLocation != null
+                      color: dkFgN(selectedLocation != null
                           ? Colors.black87
-                          : Colors.grey[600],
+                          : Colors.grey[600]),
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(AppIcons.arrow_forward_ios, size: 16, color: Colors.grey[600]),
+            Icon(AppIcons.arrow_forward_ios, size: 16, color: dkFgN(Colors.grey[600])),
           ],
         ),
       ),
@@ -2531,10 +2544,10 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFF),
+      backgroundColor: dkPage(Color(0xFFF8FAFF)),
       appBar: AppBar(
         title: Text(widget.title),
-        backgroundColor: const Color(0xFFF8FAFF),
+        backgroundColor: dkBg(Color(0xFFF8FAFF)),
         foregroundColor: Colors.black87,
         elevation: 0,
       ),
@@ -2555,16 +2568,16 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
               style: ButtonStyle(
                 backgroundColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
-                      ? const Color(0xFF1E56EC)
-                      : const Color(0xFFEAF1FF),
+                      ? dkAccent(const Color(0xFF1E56EC))
+                      : dkBg(const Color(0xFFEAF1FF)),
                 ),
                 foregroundColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
-                      ? Colors.white
-                      : const Color(0xFF2452B8),
+                      ? dkOn(Colors.white)
+                      : dkFg(const Color(0xFF2452B8)),
                 ),
                 side: WidgetStateProperty.all(
-                  const BorderSide(color: Color(0xFFD5E2FF)),
+                  BorderSide(color: dkLine(Color(0xFFD5E2FF))),
                 ),
                 shape: WidgetStateProperty.all(
                   RoundedRectangleBorder(
@@ -2594,19 +2607,19 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                         icon: const Icon(AppIcons.close_rounded),
                       ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: dkBg(Colors.white),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFFE4EAF4)),
+                  borderSide: BorderSide(color: dkLine(Color(0xFFE4EAF4))),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF0066FF),
+                  borderSide: BorderSide(
+                    color: dkLine(Color(0xFF0066FF)),
                     width: 1.5,
                   ),
                 ),
@@ -2618,7 +2631,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                 ? Center(
                     child: Text(
                       tr('Шаҳр ёфт нашуд'),
-                      style: TextStyle(color: Colors.grey[600]),
+                      style: TextStyle(color: dkFgN(Colors.grey[600])),
                     ),
                   )
                 : ListView.builder(
@@ -2634,7 +2647,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Material(
-                            color: Colors.white,
+                            color: dkBg(Colors.white),
                             borderRadius: BorderRadius.circular(16),
                             child: InkWell(
                               onTap: () => Navigator.pop(context, location),
@@ -2645,18 +2658,18 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                                   vertical: 15,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: isSelected
+                                  color: dkBg(isSelected
                                       ? const Color(0xFFEAF2FF)
-                                      : Colors.white,
+                                      : Colors.white),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: isSelected
+                                    color: dkLine(isSelected
                                         ? const Color(0xFF0066FF)
-                                        : const Color(0xFFE2E8F2),
+                                        : const Color(0xFFE2E8F2)),
                                   ),
-                                  boxShadow: const [
+                                  boxShadow: [
                                     BoxShadow(
-                                      color: Color(0x0A173B73),
+                                      color: dkShadow(Color(0x0A173B73)),
                                       blurRadius: 12,
                                       offset: Offset(0, 4),
                                     ),
@@ -2668,15 +2681,15 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                                       width: 38,
                                       height: 38,
                                       decoration: BoxDecoration(
-                                        color: const Color(
+                                        color: dkBg(const Color(
                                           0xFF0066FF,
-                                        ).withValues(alpha: 0.1),
+                                        ).withValues(alpha: 0.1)),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         AppIcons.location_on_rounded,
                                         size: 19,
-                                        color: Color(0xFF0066FF),
+                                        color: dkFg(Color(0xFF0066FF)),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -2688,9 +2701,9 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                                           fontWeight: isSelected
                                               ? FontWeight.w700
                                               : FontWeight.w500,
-                                          color: isSelected
+                                          color: dkFg(isSelected
                                               ? const Color(0xFF0066FF)
-                                              : Colors.black87,
+                                              : Colors.black87),
                                         ),
                                       ),
                                     ),
@@ -2698,9 +2711,9 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                                       isSelected
                                           ? AppIcons.check_circle_rounded
                                           : AppIcons.chevron_right_rounded,
-                                      color: isSelected
+                                      color: dkFgN(isSelected
                                           ? const Color(0xFF0066FF)
-                                          : Colors.grey[400],
+                                          : Colors.grey[400]),
                                     ),
                                   ],
                                 ),
@@ -2802,11 +2815,11 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Маркаи мошин'))),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: dkBg(Colors.white),
+        foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
       body: Column(
@@ -2820,7 +2833,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                     tr('Нарх (сомонӣ)'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
-                fillColor: const Color(0xFFF4F6F9),
+                fillColor: dkBg(Color(0xFFF4F6F9)),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -2846,14 +2859,14 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected
+                      color: dkBg(isSelected
                           ? const Color(0xFFEAF2FF)
-                          : Colors.white,
+                          : Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isSelected
+                        color: dkLine(isSelected
                             ? const Color(0xFF0066FF)
-                            : const Color(0xFFE4E8EF),
+                            : const Color(0xFFE4E8EF)),
                       ),
                     ),
                     child: Row(
@@ -2863,7 +2876,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                           height: 48,
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: dkBg(Colors.white),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: _CarBrandLogo(brand: brand),
@@ -2877,14 +2890,14 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                               fontWeight: isSelected
                                   ? FontWeight.w700
                                   : FontWeight.w500,
-                              color: const Color(0xFF1D2735),
+                              color: dkFg(Color(0xFF1D2735)),
                             ),
                           ),
                         ),
                         if (isSelected)
-                          const Icon(
+                          Icon(
                             AppIcons.check_circle,
-                            color: Color(0xFF0066FF),
+                            color: dkFg(Color(0xFF0066FF)),
                             size: 22,
                           ),
                       ],
@@ -2934,8 +2947,8 @@ class _BrandInitials extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: Text(
       name.characters.first.toUpperCase(),
-      style: const TextStyle(
-        color: Color(0xFF0066FF),
+      style: TextStyle(
+        color: dkFg(Color(0xFF0066FF)),
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
@@ -2979,11 +2992,11 @@ class CarColorSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Ранги мошин'))),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: dkBg(Colors.white),
+        foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
       body: ListView.builder(
@@ -3000,12 +3013,12 @@ class CarColorSelectionScreen extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF0066FF) : Colors.white,
+                color: dkBg(isSelected ? const Color(0xFF0066FF) : Colors.white),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isSelected
+                  color: dkLine(isSelected
                       ? const Color(0xFF0066FF)
-                      : Colors.grey[300]!,
+                      : Colors.grey[300]!),
                   width: 2,
                 ),
               ),
@@ -3018,7 +3031,7 @@ class CarColorSelectionScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: colorValue,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.grey[300]!, width: 2),
+                      border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -3030,12 +3043,12 @@ class CarColorSelectionScreen extends StatelessWidget {
                         fontWeight: isSelected
                             ? FontWeight.w600
                             : FontWeight.normal,
-                        color: isSelected ? Colors.white : Colors.black87,
+                        color: dkFg(isSelected ? Colors.white : Colors.black87),
                       ),
                     ),
                   ),
                   if (isSelected)
-                    Icon(AppIcons.check_circle, color: Colors.white, size: 24),
+                    Icon(AppIcons.check_circle, color: dkFg(Colors.white), size: 24),
                 ],
               ),
             ),
@@ -3201,7 +3214,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('Лутфан макони оғоз ва таъинро интихоб кунед')),
-          backgroundColor: Colors.red,
+          backgroundColor: dkBg(Colors.red),
         ),
       );
       return;
@@ -3307,7 +3320,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('Хатогӣ — эълон нигоҳ дошта нашуд')),
-          backgroundColor: Colors.red,
+          backgroundColor: dkBg(Colors.red),
         ),
       );
     } finally {
@@ -3406,12 +3419,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F8FF),
+        backgroundColor: dkPage(Color(0xFFF4F8FF)),
         resizeToAvoidBottomInset: true,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset('assets/backgroundannounce.png', fit: BoxFit.cover),
+            dkBackdrop(Image.asset('assets/backgroundannounce.png', fit: BoxFit.cover)),
             SafeArea(
               child: Form(
                 key: _formKey,
@@ -3435,7 +3448,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0B1B4D),
+                                    color: dkFg(Color(0xFF0B1B4D)),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -3443,7 +3456,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                                   width: 56,
                                   height: 4,
                                   decoration: BoxDecoration(
-                                    color: Color(0xFF0A5CFF),
+                                    color: dkBg(Color(0xFF0A5CFF)),
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
@@ -3465,10 +3478,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             tr('Аз куҷо меравед?'),
                         value: _selectedFromLocation,
                         iconCircleColor: const Color(0xFFE8F5E9),
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.send_rounded,
                           size: 25,
-                          color: Color(0xFF2E7D32),
+                          color: dkFg(Color(0xFF2E7D32)),
                         ),
                         onTap: () async {
                           final selected = await AppRoute.push<String>(
@@ -3491,10 +3504,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             tr('Ба куҷо рафтан мехоҳед?'),
                         value: _selectedToLocation,
                         iconCircleColor: const Color(0xFFFFEBEE),
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.location_on_rounded,
                           size: 29,
-                          color: Color(0xFFC62828),
+                          color: dkFg(Color(0xFFC62828)),
                         ),
                         onTap: () async {
                           final selected = await AppRoute.push<String>(
@@ -3532,7 +3545,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
 
   Widget _circleButton(IconData icon, {required VoidCallback onTap}) =>
       Material(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: const Color(0x22173B73),
@@ -3542,7 +3555,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           child: SizedBox(
             width: 48,
             height: 48,
-            child: Icon(icon, size: 30, color: const Color(0xFF0B1B4D)),
+            child: Icon(icon, size: 30, color: dkFg(Color(0xFF0B1B4D))),
           ),
         ),
       );
@@ -3563,7 +3576,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         height: 68,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(40),
           boxShadow: [
             BoxShadow(
@@ -3579,7 +3592,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: iconCircleColor,
+                color: dkBg(iconCircleColor),
                 shape: BoxShape.circle,
               ),
               child: Center(child: leading),
@@ -3597,15 +3610,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF0B1B4D),
+                    color: dkFg(Color(0xFF0B1B4D)),
                   ),
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 28,
-              color: Color(0xFF0B1B4D),
+              color: dkFg(Color(0xFF0B1B4D)),
             ),
           ],
         ),
@@ -3617,7 +3630,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     height: 68,
     padding: const EdgeInsets.symmetric(horizontal: 14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(40),
       boxShadow: [
         BoxShadow(
@@ -3632,14 +3645,14 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         Container(
           width: 50,
           height: 50,
-          decoration: const BoxDecoration(
-            color: Color(0xFFE6EEFC),
+          decoration: BoxDecoration(
+            color: dkBg(Color(0xFFE6EEFC)),
             shape: BoxShape.circle,
           ),
-          child: const Icon(
+          child: Icon(
             Icons.account_balance_wallet_rounded,
             size: 27,
-            color: Color(0xFF1F6FF2),
+            color: dkFg(Color(0xFF1F6FF2)),
           ),
         ),
         const SizedBox(width: 14),
@@ -3653,16 +3666,16 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               return null;
             },
             keyboardType: TextInputType.number,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF0B1B4D),
+              color: dkFg(Color(0xFF0B1B4D)),
             ),
             decoration: InputDecoration(
               hintText:
                   tr('Нарх (сомонӣ)'),
               hintStyle: TextStyle(
-                color: Color(0xFF0B1B4D),
+                color: dkFg(Color(0xFF0B1B4D)),
                 fontSize: 17,
                 fontWeight: FontWeight.w500,
               ),
@@ -3692,11 +3705,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         height: 68,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(40),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0A5CFF).withValues(alpha: 0.12),
+              color: dkShadow(const Color(0xFF0A5CFF)).withValues(alpha: 0.12),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -3704,10 +3717,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.calendar_month,
               size: 28,
-              color: Color(0xFF1D4ED8),
+              color: dkFg(Color(0xFF1D4ED8)),
             ),
             const SizedBox(width: 20),
             Expanded(
@@ -3718,16 +3731,16 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w500,
-                  color: _departureTime == null
+                  color: dkFg(_departureTime == null
                       ? const Color(0xFF6B7BA8)
-                      : const Color(0xFF0B1B4D),
+                      : const Color(0xFF0B1B4D)),
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 28,
-              color: Color(0xFF0B1B4D),
+              color: dkFg(Color(0xFF0B1B4D)),
             ),
           ],
         ),
@@ -3738,12 +3751,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     clipBehavior: Clip.none,
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: const Color(0xFFE6EDFB),
+      color: dkBg(Color(0xFFE6EDFB)),
       borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+      border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.6))),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF0A5CFF).withValues(alpha: 0.10),
+          color: dkShadow(const Color(0xFF0A5CFF)).withValues(alpha: 0.10),
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),
@@ -3756,14 +3769,14 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           children: [
             Row(
               children: [
-                Icon(Icons.groups_rounded, size: 26, color: Color(0xFF1D4ED8)),
+                Icon(Icons.groups_rounded, size: 26, color: dkFg(Color(0xFF1D4ED8))),
                 SizedBox(width: 10),
                 Text(
                   tr('Ҷойҳои холӣ:'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0B1B4D),
+                    color: dkFg(Color(0xFF0B1B4D)),
                   ),
                 ),
               ],
@@ -3786,10 +3799,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       child: Text(
                         '$_seats',
                         key: ValueKey(_seats),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 30,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0B1B4D),
+                          color: dkFg(Color(0xFF0B1B4D)),
                         ),
                       ),
                     ),
@@ -3819,15 +3832,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         height: 72,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(40),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A5CFF), Color(0xFF0B7BFF)],
+            colors: [dkAccent(Color(0xFF0A5CFF)), dkAccent(Color(0xFF0B7BFF))],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+          border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.5))),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0A5CFF).withValues(alpha: 0.35),
+              color: dkShadow(const Color(0xFF0A5CFF)).withValues(alpha: 0.35),
               blurRadius: 24,
               offset: const Offset(0, 10),
             ),
@@ -3844,7 +3857,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       begin: Alignment.topCenter,
                       end: Alignment.center,
                       colors: [
-                        Colors.white.withValues(alpha: 0.12),
+                        dkAccent(Colors.white.withValues(alpha: 0.12)),
                         Colors.transparent,
                       ],
                     ),
@@ -3854,12 +3867,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             ),
             Center(
               child: _isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 28,
                       height: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 3,
-                        color: Colors.white,
+                        color: dkOn(Colors.white),
                       ),
                     )
                   : Row(
@@ -3881,7 +3894,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: dkOn(Colors.white),
                               ),
                             ),
                           ),
@@ -3903,9 +3916,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     height: 48,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: isAdd ? null : Colors.white,
+      color: dkAccentN(isAdd ? null : Colors.white),
       gradient: isAdd
-          ? const LinearGradient(colors: [Color(0xFF0A5CFF), Color(0xFF2F8CFF)])
+          ? LinearGradient(colors: [dkAccent(Color(0xFF0A5CFF)), dkAccent(Color(0xFF2F8CFF))])
           : null,
       boxShadow: [
         BoxShadow(
@@ -3923,9 +3936,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         customBorder: const CircleBorder(),
         child: Icon(
           icon,
-          color: onTap == null
+          color: dkOnN(onTap == null
               ? Colors.grey[300]
-              : (isAdd ? Colors.white : const Color(0xFF1D4ED8)),
+              : (isAdd ? Colors.white : const Color(0xFF1D4ED8))),
           size: 26,
         ),
       ),
@@ -3956,11 +3969,11 @@ class OrderDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: Text(tr('Тафсилоти заказ')),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: dkBg(Colors.white),
+        foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -3973,18 +3986,18 @@ class OrderDetailsScreen extends StatelessWidget {
               width: double.infinity,
               height: 200,
               decoration: BoxDecoration(
-                color: Colors.grey[200],
+                color: dkBgN(Colors.grey[200]),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[300]!, width: 2),
+                border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(AppIcons.map_rounded, size: 60, color: Colors.grey[400]),
+                  Icon(AppIcons.map_rounded, size: 60, color: dkFgN(Colors.grey[400])),
                   const SizedBox(height: 8),
                   Text(
                     tr('Харита'),
-                    style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 16, color: dkFgN(Colors.grey[600])),
                   ),
                 ],
               ),
@@ -4004,7 +4017,7 @@ class OrderDetailsScreen extends StatelessWidget {
                             width: 12,
                             height: 12,
                             decoration: BoxDecoration(
-                              color: Colors.green,
+                              color: dkBg(Colors.green),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -4013,7 +4026,7 @@ class OrderDetailsScreen extends StatelessWidget {
                             tr('Аз'),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[600],
+                              color: dkFgN(Colors.grey[600]),
                             ),
                           ),
                         ],
@@ -4024,7 +4037,7 @@ class OrderDetailsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black87,
+                          color: dkFg(Colors.black87),
                         ),
                       ),
                     ],
@@ -4034,7 +4047,7 @@ class OrderDetailsScreen extends StatelessWidget {
                 Icon(
                   AppIcons.arrow_forward_rounded,
                   size: 24,
-                  color: Colors.grey[400],
+                  color: dkFgN(Colors.grey[400]),
                 ),
                 // To location
                 Expanded(
@@ -4048,7 +4061,7 @@ class OrderDetailsScreen extends StatelessWidget {
                             tr('Ба'),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[600],
+                              color: dkFgN(Colors.grey[600]),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -4056,7 +4069,7 @@ class OrderDetailsScreen extends StatelessWidget {
                             width: 12,
                             height: 12,
                             decoration: BoxDecoration(
-                              color: Colors.red,
+                              color: dkBg(Colors.red),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -4068,7 +4081,7 @@ class OrderDetailsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black87,
+                          color: dkFg(Colors.black87),
                         ),
                       ),
                     ],
@@ -4078,14 +4091,14 @@ class OrderDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             // Divider
-            Divider(color: Colors.grey[300], height: 1),
+            Divider(color: dkLineN(Colors.grey[300]), height: 1),
             const SizedBox(height: 24),
             // Price
             _buildInfoRow(
-              leading: SomoniLetter(size: 24, color: Colors.green),
+              leading: SomoniLetter(size: 24, color: dkFg(Colors.green)),
               label: tr('Нарх'),
               value: price,
-              iconColor: Colors.green,
+              iconColor: dkFg(Colors.green),
             ),
             const SizedBox(height: 16),
             // Duration
@@ -4093,7 +4106,7 @@ class OrderDetailsScreen extends StatelessWidget {
               icon: AppIcons.access_time_rounded,
               label: tr('Вақт'),
               value: duration,
-              iconColor: Colors.blue,
+              iconColor: dkFg(Colors.blue),
             ),
             const SizedBox(height: 16),
             // Seats
@@ -4101,11 +4114,11 @@ class OrderDetailsScreen extends StatelessWidget {
               icon: AppIcons.airline_seat_recline_normal_rounded,
               label: tr('Ҷойҳои холӣ'),
               value: tr('{seats} ҷой', {'seats': seats}),
-              iconColor: Colors.orange,
+              iconColor: dkFg(Colors.orange),
             ),
             const SizedBox(height: 24),
             // Divider
-            Divider(color: Colors.grey[300], height: 1),
+            Divider(color: dkLineN(Colors.grey[300]), height: 1),
             const SizedBox(height: 24),
             // Passenger info
             Text(
@@ -4113,16 +4126,16 @@ class OrderDetailsScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: dkFg(Colors.black87),
               ),
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: dkBgN(Colors.grey[50]),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[300]!, width: 1),
+                border: Border.all(color: dkLine(Colors.grey[300]!), width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -4132,12 +4145,12 @@ class OrderDetailsScreen extends StatelessWidget {
                       Icon(
                         AppIcons.person_rounded,
                         size: 24,
-                        color: const Color(0xFF0066FF),
+                        color: dkFg(Color(0xFF0066FF)),
                       ),
                       const SizedBox(width: 12),
                       Text(
                         tr('Ном:'),
-                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
                       ),
                     ],
                   ),
@@ -4149,7 +4162,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: dkFg(Colors.black87),
                       ),
                     ),
                   ),
@@ -4159,12 +4172,12 @@ class OrderDetailsScreen extends StatelessWidget {
                       Icon(
                         AppIcons.phone_rounded,
                         size: 24,
-                        color: const Color(0xFF0066FF),
+                        color: dkFg(Color(0xFF0066FF)),
                       ),
                       const SizedBox(width: 12),
                       Text(
                         tr('Телефон:'),
-                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
                       ),
                     ],
                   ),
@@ -4176,7 +4189,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: dkFg(Colors.black87),
                       ),
                     ),
                   ),
@@ -4194,7 +4207,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(tr('Заказ қабул шуд!')),
-                      backgroundColor: Colors.green,
+                      backgroundColor: dkBg(Colors.green),
                     ),
                   );
 
@@ -4212,8 +4225,8 @@ class OrderDetailsScreen extends StatelessWidget {
                   });
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
+                  backgroundColor: dkBg(Colors.green),
+                  foregroundColor: dkFg(Colors.white),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(25),
                   ),
@@ -4240,18 +4253,18 @@ class OrderDetailsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: dkBgN(Colors.grey[50]),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!, width: 1),
+        border: Border.all(color: dkLine(Colors.grey[300]!), width: 1),
       ),
       child: Row(
         children: [
-          leading ?? Icon(icon!, size: 24, color: iconColor),
+          leading ?? Icon(icon!, size: 24, color: dkFg(iconColor)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
             ),
           ),
           Text(
@@ -4259,7 +4272,7 @@ class OrderDetailsScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: dkFg(Colors.black87),
             ),
           ),
         ],
@@ -4657,12 +4670,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE7ECF3)),
-          boxShadow: const [
+          border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x0A173B73),
+              color: dkShadow(Color(0x0A173B73)),
               blurRadius: 16,
               offset: Offset(0, 5),
             ),
@@ -4676,13 +4689,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1D2735),
+                color: dkFg(Color(0xFF1D2735)),
               ),
             ),
             const SizedBox(height: 4),
             Text(
               tr('Аксҳои мошин'),
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[600])),
             ),
             const SizedBox(height: 14),
             Row(
@@ -4699,7 +4712,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               ? () => showDialog<void>(
                                   context: context,
                                   builder: (dialogContext) => Dialog(
-                                    backgroundColor: Colors.black,
+                                    backgroundColor: dkBg(Colors.black),
                                     insetPadding: EdgeInsets.zero,
                                     child: Stack(
                                       children: [
@@ -4709,9 +4722,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                               File(path!),
                                               fit: BoxFit.contain,
                                               errorBuilder: (_, _, _) =>
-                                                  const Icon(
+                                                  Icon(
                                                     Icons.broken_image,
-                                                    color: Colors.white,
+                                                    color: dkFg(Colors.white),
                                                   ),
                                             ),
                                           ),
@@ -4722,9 +4735,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                           child: IconButton(
                                             onPressed: () =>
                                                 Navigator.pop(dialogContext),
-                                            icon: const Icon(
+                                            icon: Icon(
                                               Icons.close,
-                                              color: Colors.white,
+                                              color: dkFg(Colors.white),
                                               size: 30,
                                             ),
                                           ),
@@ -4737,14 +4750,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: dkBg(Colors.white),
                               borderRadius: BorderRadius.circular(15),
                               border: Border.all(
-                                color: const Color(0xFFE8EDF5),
+                                color: dkLine(Color(0xFFE8EDF5)),
                               ),
-                              boxShadow: const [
+                              boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x0C173B73),
+                                  color: dkShadow(Color(0x0C173B73)),
                                   blurRadius: 10,
                                   offset: Offset(0, 3),
                                 ),
@@ -4770,10 +4783,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         const SizedBox(height: 7),
                         Text(
                           tr(labels[index]),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF65738B),
+                            color: dkFg(Color(0xFF65738B)),
                           ),
                         ),
                       ],
@@ -4802,8 +4815,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: Text(tr('Аксҳоро иваз кардан')),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0066FF),
-                  side: const BorderSide(color: Color(0xFFD5E2F5)),
+                  foregroundColor: dkFg(Color(0xFF0066FF)),
+                  side: BorderSide(color: dkLine(Color(0xFFD5E2F5))),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -4818,16 +4831,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   );
 
   Widget _carPhotoPlaceholder() => Container(
-    color: const Color(0xFFF0F4F8),
+    color: dkBg(Color(0xFFF0F4F8)),
     alignment: Alignment.center,
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.image_outlined, color: Color(0xFF91A4C3)),
+        Icon(Icons.image_outlined, color: dkFg(Color(0xFF91A4C3))),
         Text(
           tr('Ҳанӯз илова нашудааст'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 9, color: Colors.black54),
+          style: TextStyle(fontSize: 9, color: dkFg(Colors.black54)),
         ),
       ],
     ),
@@ -5170,7 +5183,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result['error']?.toString() ?? tr('Хатогӣ рӯй дод')),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: dkBg(Colors.redAccent),
       ),
     );
   }
@@ -5322,16 +5335,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       'animationsDisabled=${MediaQuery.of(context).disableAnimations}',
     );
     return SnowOverlay(active: _currentIndex != 1, child: Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBody: true,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
-            child: ColoredBox(color: LightGlassColors.bgLight1),
+          Positioned.fill(
+            child: ColoredBox(color: dkBg(LightGlassColors.bgLight1)),
           ),
           Positioned.fill(
-            child: Image.asset('assets/background.png', fit: BoxFit.cover),
+            child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
           ),
           Positioned.fill(
             child: AnimatedTabBody(
@@ -5341,7 +5354,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 _buildHomeTab(),
                 _routeMapTabMounted
                     ? _buildRouteTab()
-                    : const ColoredBox(color: Color(0xFFE8ECF1)),
+                    : ColoredBox(color: dkBg(Color(0xFFE8ECF1))),
                 _buildMessagesTab(),
                 _buildProfileTab(),
               ],
@@ -5377,8 +5390,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(30),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0A6CFF), Color(0xFF0B7BFF)],
+              gradient: LinearGradient(
+                colors: [dkAccent(Color(0xFF0A6CFF)), dkAccent(Color(0xFF0B7BFF))],
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
               ),
@@ -5419,7 +5432,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: dkAccent(Colors.white.withValues(alpha: 0.2)),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Image.asset(
@@ -5434,7 +5447,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           width: 2,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.6),
+                            color: dkBg(Colors.white.withValues(alpha: 0.6)),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -5455,7 +5468,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   style: TextStyle(
                                     fontSize: 19,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                    color: dkFg(Colors.white),
                                   ),
                                 ),
                               ),
@@ -5467,7 +5480,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 style: TextStyle(
                                   fontSize: 12,
                                   height: 1.15,
-                                  color: Colors.white.withValues(alpha: 0.75),
+                                  color: dkFg(Colors.white.withValues(alpha: 0.75)),
                                 ),
                               ),
                             ],
@@ -5478,13 +5491,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: dkBg(Colors.white.withValues(alpha: 0.2)),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.chevron_right_rounded,
                             size: 28,
-                            color: Colors.white,
+                            color: dkFg(Colors.white),
                           ),
                         ),
                       ],
@@ -5499,10 +5512,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           // Section title: Эълонҳо
           Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.campaign_rounded,
                 size: 20,
-                color: Color(0xFF0066FF),
+                color: dkFg(Color(0xFF0066FF)),
               ),
               const SizedBox(width: 8),
               Text(
@@ -5510,7 +5523,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: dkFg(Colors.black87),
                 ),
               ),
               const Spacer(),
@@ -5521,15 +5534,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0066FF).withValues(alpha: 0.1),
+                    color: dkBg(const Color(0xFF0066FF).withValues(alpha: 0.1)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${_orders.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF0066FF),
+                      color: dkFg(Color(0xFF0066FF)),
                     ),
                   ),
                 ),
@@ -5557,7 +5570,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF24364B),
+                            color: dkFg(Color(0xFF24364B)),
                           ),
                         ),
                       ],
@@ -5599,9 +5612,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey[200]!, width: 1),
+            border: Border.all(color: dkLine(Colors.grey[200]!), width: 1),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.05),
@@ -5622,17 +5635,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
-                          color: Colors.green,
+                        decoration: BoxDecoration(
+                          color: dkBg(Colors.green),
                           shape: BoxShape.circle,
                         ),
                       ),
-                      Container(width: 2, height: 28, color: Colors.grey[300]),
+                      Container(width: 2, height: 28, color: dkBgN(Colors.grey[300])),
                       Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
+                        decoration: BoxDecoration(
+                          color: dkBg(Colors.red),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -5646,19 +5659,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       children: [
                         Text(
                           tr(order.fromLocation),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                            color: dkFg(Colors.black87),
                           ),
                         ),
                         const SizedBox(height: 14),
                         Text(
                           tr(order.toLocation),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                            color: dkFg(Colors.black87),
                           ),
                         ),
                       ],
@@ -5671,17 +5684,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0066FF).withValues(alpha: 0.1),
+                      color: dkBg(const Color(0xFF0066FF).withValues(alpha: 0.1)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       children: [
                         Text(
                           tr('{price} сом', {'price': order.price}),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0066FF),
+                            color: dkFg(Color(0xFF0066FF)),
                           ),
                         ),
                       ],
@@ -5725,13 +5738,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.08),
+                        color: dkBg(Colors.red.withValues(alpha: 0.08)),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         AppIcons.delete_outline_rounded,
                         size: 18,
-                        color: Colors.red,
+                        color: dkFg(Colors.red),
                       ),
                     ),
                   ),
@@ -5783,8 +5796,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0066FF),
-                              foregroundColor: Colors.white,
+                              backgroundColor: dkBg(Color(0xFF0066FF)),
+                              foregroundColor: dkOn(Colors.white),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -5808,7 +5821,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       child: TextButton(
         onPressed: _cancelEndTripCountdown,
         style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFF1456B8),
+          foregroundColor: dkFg(Color(0xFF1456B8)),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           minimumSize: const Size(0, 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -5902,20 +5915,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: dkBg(color.withValues(alpha: 0.08)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 14, color: dkFg(color)),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: color,
+              color: dkFg(color),
             ),
           ),
         ],
@@ -5990,10 +6003,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: dkBg(Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: statusColor.withValues(alpha: 0.2),
+                        color: dkLine(statusColor.withValues(alpha: 0.2)),
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -6008,14 +6021,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         Row(
                           children: [
                             CircleAvatar(
-                              backgroundColor: statusColor.withValues(alpha: 0.1),
+                              backgroundColor: dkBg(statusColor.withValues(alpha: 0.1)),
                               child:
                                   (message['passenger_avatar_url']?.toString() ??
                                           '')
                                       .isEmpty
                                   ? Icon(
                                       AppIcons.person_rounded,
-                                      color: statusColor,
+                                      color: dkFg(statusColor),
                                     )
                                   : ClipOval(
                                       child: Image.network(
@@ -6028,7 +6041,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, _, _) => Icon(
                                           AppIcons.person_rounded,
-                                          color: statusColor,
+                                          color: dkFg(statusColor),
                                         ),
                                       ),
                                     ),
@@ -6040,10 +6053,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 children: [
                                   Text(
                                     tr('{passengerName} ҷойи сафарро брон кард', {'passengerName': passengerName}),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.black87,
+                                      color: dkFg(Colors.black87),
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -6051,7 +6064,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     tr('{requestedSeats} ҷой мехоҳад', {'requestedSeats': requestedSeats}),
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey[600],
+                                      color: dkFgN(Colors.grey[600]),
                                     ),
                                   ),
                                   const SizedBox(height: 5),
@@ -6060,15 +6073,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: statusColor,
+                                      color: dkFg(statusColor),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               AppIcons.chevron_right_rounded,
-                              color: Colors.grey,
+                              color: dkFg(Colors.grey),
                             ),
                           ],
                         ),
@@ -6117,14 +6130,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(LucideIcons.messageCircle, size: 64, color: Colors.grey[400]),
+          Icon(LucideIcons.messageCircle, size: 64, color: dkFgN(Colors.grey[400])),
           const SizedBox(height: 16),
           Text(
             tr('Паёмҳо'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
-              color: Colors.grey[700],
+              color: dkFgN(Colors.grey[700]),
             ),
           ),
           if (_driverBookingsFailed) ...[
@@ -6155,22 +6168,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  AppColors.primaryBlue.withValues(alpha: 0.06),
-                  AppColors.primaryBlue.withValues(alpha: 0.14),
+                  dkCard(AppColors.primaryBlue.withValues(alpha: 0.06)),
+                  dkCard(AppColors.primaryBlue.withValues(alpha: 0.14)),
                 ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
                 width: 1,
               ),
             ),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: dkFg(AppColors.textPrimary),
               ),
             ),
           ),
@@ -6178,9 +6191,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           IconButton(
             onPressed: onClear,
             tooltip: tr('Ҳамаашро тоза кардан'),
-            icon: const Icon(
+            icon: Icon(
               AppIcons.delete_sweep_rounded,
-              color: Color(0xFFD64545),
+              color: dkFg(Color(0xFFD64545)),
             ),
           ),
         ],
@@ -6570,18 +6583,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 constraints: const BoxConstraints(minHeight: 142),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [
-                      Color(0xFF0052CC),
-                      Color(0xFF0066FF),
-                      Color(0xFF4D94FF),
+                      dkCard(Color(0xFF0052CC)),
+                      dkCard(Color(0xFF0066FF)),
+                      dkCard(Color(0xFF4D94FF)),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.24),
+                    color: dkLine(Colors.white.withValues(alpha: 0.24)),
                   ),
                 ),
                 child: Stack(
@@ -6597,12 +6610,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 width: 70,
                                 height: 70,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: dkBg(Colors.white),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: _isOnline
+                                    color: dkLine(_isOnline
                                         ? const Color(0xFF22C55E)
-                                        : Colors.grey,
+                                        : Colors.grey),
                                     width: 3,
                                   ),
                                   image: _profileImage == null
@@ -6613,10 +6626,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                         ),
                                 ),
                                 child: _profileImage == null
-                                    ? const Icon(
+                                    ? Icon(
                                         AppIcons.person_rounded,
                                         size: 36,
-                                        color: const Color(0xFF0066FF),
+                                        color: dkFg(Color(0xFF0066FF)),
                                       )
                                     : null,
                               ),
@@ -6627,17 +6640,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   width: 28,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: dkBg(Colors.white),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: const Color(0xFF0066FF),
+                                      color: dkLine(Color(0xFF0066FF)),
                                       width: 2,
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     AppIcons.photo_camera_rounded,
                                     size: 16,
-                                    color: const Color(0xFF0066FF),
+                                    color: dkFg(Color(0xFF0066FF)),
                                   ),
                                 ),
                               ),
@@ -6653,10 +6666,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               children: [
                                 Text(
                                   data['full_name'] ?? tr('Ронанда'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                    color: dkFg(Colors.white),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -6668,12 +6681,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
+                                    color: dkBg(Colors.white.withValues(alpha: 0.16)),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: Colors.white.withValues(
+                                      color: dkLine(Colors.white.withValues(
                                         alpha: 0.24,
-                                      ),
+                                      )),
                                     ),
                                   ),
                                   child: Text(
@@ -6681,17 +6694,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.white,
+                                      color: dkFg(Colors.white),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       AppIcons.phone_rounded,
                                       size: 14,
-                                      color: Colors.white70,
+                                      color: dkFg(Colors.white70),
                                     ),
                                     const SizedBox(width: 5),
                                     Flexible(
@@ -6699,10 +6712,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                         data['phone'] ?? '—',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w500,
-                                          color: Colors.white70,
+                                          color: dkFg(Colors.white70),
                                         ),
                                       ),
                                     ),
@@ -6718,15 +6731,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       top: 0,
                       right: 0,
                       child: Material(
-                        color: Colors.white.withValues(alpha: 0.16),
+                        color: dkBg(Colors.white.withValues(alpha: 0.16)),
                         shape: const CircleBorder(),
                         child: IconButton(
                           onPressed: _showDriverInfoEditor,
                           tooltip: tr('Таҳрири маълумоти ронанда'),
-                          icon: const Icon(
+                          icon: Icon(
                             AppIcons.edit_rounded,
                             size: 23,
-                            color: Colors.white,
+                            color: dkFg(Colors.white),
                           ),
                         ),
                       ),
@@ -6751,12 +6764,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   Widget _buildProfileActions(Map<String, String> data) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7EBF1)),
-        boxShadow: const [
+        border: Border.all(color: dkLine(Color(0xFFE7EBF1))),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0A173B73),
+            color: dkShadow(Color(0x0A173B73)),
             blurRadius: 16,
             offset: Offset(0, 6),
           ),
@@ -6812,11 +6825,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Widget _buildProfileActionDivider() {
-    return const Divider(
+    return Divider(
       height: 1,
       indent: 72,
       endIndent: 16,
-      color: Color(0xFFF0F2F5),
+      color: dkLine(Color(0xFFF0F2F5)),
     );
   }
 
@@ -6838,25 +6851,25 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
+                  color: dkBg(Color(0xFFEAF2FF)),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(icon, color: const Color(0xFF0066FF), size: 21),
+                child: Icon(icon, color: dkFg(Color(0xFF0066FF)), size: 21),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 AppIcons.chevron_right_rounded,
-                color: Color(0xFF9AA5B5),
+                color: dkFg(Color(0xFF9AA5B5)),
               ),
             ],
           ),
@@ -6888,12 +6901,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5EAF2)),
-        boxShadow: const [
+        border: Border.all(color: dkLine(Color(0xFFE5EAF2))),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0A173B73),
+            color: dkShadow(Color(0x0A173B73)),
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -6906,27 +6919,27 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: dkBg(Color(0xFFEAF2FF)),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(stat.icon, color: const Color(0xFF0066FF), size: 19),
+            child: Icon(stat.icon, color: dkFg(Color(0xFF0066FF)), size: 19),
           ),
           const SizedBox(height: 9),
           Text(
             stat.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 11, color: dkFgN(Colors.grey[600])),
           ),
           const SizedBox(height: 3),
           Text(
             stat.value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Colors.black87,
+              color: dkFg(Colors.black87),
             ),
           ),
         ],
@@ -7013,7 +7026,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result['error']?.toString() ?? tr('Хатогӣ рӯй дод')),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: dkBg(Colors.redAccent),
       ),
     );
   }
@@ -7030,17 +7043,17 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
         int.tryParse(widget.booking['requested_seats']?.toString() ?? '') ?? 1;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       appBar: AppBar(title: Text(tr('Дархости брон'))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(
+            Icon(
               AppIcons.person_pin_circle_rounded,
               size: 72,
-              color: Color(0xFF0066FF),
+              color: dkFg(Color(0xFF0066FF)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -7101,7 +7114,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   ? tr('Рӯз ва вақти рафтанро интихоб кунед')
                   : tr('Ин дархост аллакай ҷавоб гирифтааст.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[700]),
+              style: TextStyle(color: dkFgN(Colors.grey[700])),
             ),
             const Spacer(),
             ElevatedButton(
@@ -7603,7 +7616,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
         constraints: const BoxConstraints(maxWidth: 220),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -7620,10 +7633,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.12),
+                color: dkBg(primary.withOpacity(0.12)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.speed_rounded, size: 18, color: primary),
+              child: Icon(Icons.speed_rounded, size: 18, color: dkFg(primary)),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -7635,7 +7648,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                     tr('Суръат'),
                     style: TextStyle(
                       fontSize: 10,
-                      color: Colors.black54,
+                      color: dkFg(Colors.black54),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -7650,9 +7663,9 @@ class _RouteMapTabState extends State<_RouteMapTab>
                           alignment: Alignment.centerLeft,
                           child: Text(
                             speedText,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 23,
-                              color: Colors.black87,
+                              color: dkFg(Colors.black87),
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -7663,7 +7676,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                         tr('км/ч'),
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.black54,
+                          color: dkFg(Colors.black54),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -7919,12 +7932,12 @@ class _RouteMapTabState extends State<_RouteMapTab>
           builder: (context, snapshot) {
             final cacheStore = snapshot.data;
             if (cacheStore == null) {
-              return const ColoredBox(color: Color(0xFFE8ECF1));
+              return ColoredBox(color: dkBg(Color(0xFFE8ECF1)));
             }
             return FlutterMap(
               mapController: _mapController,
               options: MapOptions(
-                backgroundColor: const Color(0xFFE8ECF1),
+                backgroundColor: dkBg(Color(0xFFE8ECF1)),
                 initialCenter: _initialLocation,
                 initialZoom: 13,
                 maxZoom: 18,
@@ -7960,7 +7973,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                             points: visiblePoints,
                             color: const Color(0xFF0066FF),
                             strokeWidth: 6,
-                            borderColor: Colors.white,
+                            borderColor: dkLine(Colors.white),
                             borderStrokeWidth: 2,
                           ),
                         ],
@@ -7981,10 +7994,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                 height: 48,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF0066FF),
+                                    color: dkBg(Color(0xFF0066FF)),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: Colors.white,
+                                      color: dkLine(Colors.white),
                                       width: 3,
                                     ),
                                     boxShadow: const [
@@ -7994,10 +8007,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                       ),
                                     ],
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     AppIcons.local_taxi_rounded,
                                     size: 28,
-                                    color: Colors.white,
+                                    color: dkOn(Colors.white),
                                   ),
                                 ),
                               ),
@@ -8007,10 +8020,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                               point: _selectedLocation,
                               width: 54,
                               height: 54,
-                              child: const Icon(
+                              child: Icon(
                                 AppIcons.location_on_rounded,
                                 size: 54,
-                                color: Color(0xFF0066FF),
+                                color: dkFg(Color(0xFF0066FF)),
                                 shadows: [
                                   Shadow(color: Colors.black38, blurRadius: 5),
                                 ],
@@ -8024,14 +8037,14 @@ class _RouteMapTabState extends State<_RouteMapTab>
                   bottom: navClearance,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: dkBg(Colors.white.withValues(alpha: 0.8)),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                       child: Text(
                         'В© OpenStreetMap contributors',
-                        style: TextStyle(fontSize: 9, color: Colors.black87),
+                        style: TextStyle(fontSize: 9, color: dkFg(Colors.black87)),
                       ),
                     ),
                   ),
@@ -8047,7 +8060,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
             left: 16,
             right: 16,
             child: Material(
-              color: Colors.white,
+              color: dkBg(Colors.white),
               borderRadius: BorderRadius.circular(14),
               elevation: 5,
               child: _searchError != null
@@ -8055,7 +8068,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                       padding: const EdgeInsets.all(16),
                       child: Text(
                         _searchError!,
-                        style: const TextStyle(color: Colors.redAccent),
+                        style: TextStyle(color: dkFg(Colors.redAccent)),
                       ),
                     )
                   : ListView.separated(
@@ -8066,9 +8079,9 @@ class _RouteMapTabState extends State<_RouteMapTab>
                       itemBuilder: (context, index) {
                         final result = _searchResults[index];
                         return ListTile(
-                          leading: const Icon(
+                          leading: Icon(
                             AppIcons.location_on_outlined,
-                            color: Color(0xFF0066FF),
+                            color: dkFg(Color(0xFF0066FF)),
                           ),
                           title: Text(
                             result.name,
@@ -8104,7 +8117,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(color: Colors.black26, blurRadius: 8),
@@ -8116,10 +8129,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                           if (_routeStartName != null && _routeEndName != null)
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   AppIcons.trip_origin,
                                   size: 16,
-                                  color: Colors.green,
+                                  color: dkFg(Colors.green),
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -8140,10 +8153,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                     size: 16,
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   AppIcons.location_on_rounded,
                                   size: 17,
-                                  color: Colors.red,
+                                  color: dkFg(Colors.red),
                                 ),
                                 const SizedBox(width: 5),
                                 Expanded(
@@ -8183,15 +8196,15 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                           width: 36,
                                           height: 36,
                                           decoration: BoxDecoration(
-                                            color: const Color(
+                                            color: dkBg(const Color(
                                               0xFF0066FF,
-                                            ).withValues(alpha: 0.1),
+                                            ).withValues(alpha: 0.1)),
                                             shape: BoxShape.circle,
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             AppIcons.straighten_rounded,
                                             size: 20,
-                                            color: Color(0xFF0066FF),
+                                            color: dkFg(Color(0xFF0066FF)),
                                           ),
                                         ),
                                         const SizedBox(width: 8),
@@ -8206,17 +8219,17 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                   fontSize: 10,
-                                                  color: Colors.grey[600],
+                                                  color: dkFgN(Colors.grey[600]),
                                                 ),
                                               ),
                                               Text(
                                                 _routeDistance!,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Colors.black87,
+                                                  color: dkFg(Colors.black87),
                                                 ),
                                               ),
                                             ],
@@ -8229,7 +8242,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                   Container(
                                     width: 1,
                                     height: 32,
-                                    color: Colors.grey[300],
+                                    color: dkBgN(Colors.grey[300]),
                                   ),
                                   const SizedBox(width: 12),
                                   // Duration
@@ -8240,15 +8253,15 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                           width: 36,
                                           height: 36,
                                           decoration: BoxDecoration(
-                                            color: Colors.blue.withValues(
+                                            color: dkBg(Colors.blue.withValues(
                                               alpha: 0.1,
-                                            ),
+                                            )),
                                             shape: BoxShape.circle,
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             AppIcons.access_time_rounded,
                                             size: 20,
-                                            color: Colors.blue,
+                                            color: dkFg(Colors.blue),
                                           ),
                                         ),
                                         const SizedBox(width: 8),
@@ -8263,7 +8276,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                   fontSize: 10,
-                                                  color: Colors.grey[600],
+                                                  color: dkFgN(Colors.grey[600]),
                                                 ),
                                               ),
                                               Text(
@@ -8272,10 +8285,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                                 ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Colors.black87,
+                                                  color: dkFg(Colors.black87),
                                                 ),
                                               ),
                                             ],
@@ -8326,15 +8339,15 @@ class _RouteMapTabState extends State<_RouteMapTab>
       child: Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color,
+          color: dkBg(color),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
+          border: Border.all(color: dkLine(Colors.white), width: 3),
           boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 5)],
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: dkFg(Colors.white),
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
@@ -8374,7 +8387,7 @@ class _MapControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(12),
       elevation: 4,
       child: InkWell(
@@ -8383,7 +8396,7 @@ class _MapControlButton extends StatelessWidget {
         child: SizedBox(
           width: 48,
           height: 48,
-          child: Icon(icon, color: const Color(0xFF0066FF)),
+          child: Icon(icon, color: dkFg(Color(0xFF0066FF))),
         ),
       ),
     );
@@ -8452,7 +8465,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Маълумоти мошин'))),
@@ -8463,7 +8476,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8475,9 +8488,9 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE7ECF3)),
+                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
                 ),
                 child: Row(
                   children: [
@@ -8486,7 +8499,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                       height: 58,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF2FF),
+                        color: dkBg(Color(0xFFEAF2FF)),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: _BrandMark(brand: brand),
@@ -8500,16 +8513,16 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                             tr('Маркаи мошин'),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[600],
+                              color: dkFgN(Colors.grey[600]),
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             brand.isNotEmpty ? brand : tr('Интихоб нашудааст'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1D2735),
+                              color: dkFg(Color(0xFF1D2735)),
                             ),
                           ),
                         ],
@@ -8522,27 +8535,27 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE7ECF3)),
+                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
                 ),
                 child: Column(
                   children: [
                     for (var index = 0; index < details.length; index++) ...[
                       if (index > 0)
-                        const Divider(height: 22, color: Color(0xFFEFF2F7)),
+                        Divider(height: 22, color: dkLine(Color(0xFFEFF2F7))),
                       Row(
                         children: [
                           Container(
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEAF2FF),
+                              color: dkBg(Color(0xFFEAF2FF)),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
                               details[index].$3,
-                              color: const Color(0xFF0066FF),
+                              color: dkFg(Color(0xFF0066FF)),
                               size: 20,
                             ),
                           ),
@@ -8555,16 +8568,16 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                                   details[index].$1,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey[600],
+                                    color: dkFgN(Colors.grey[600]),
                                   ),
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
                                   details[index].$2,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1D2735),
+                                    color: dkFg(Color(0xFF1D2735)),
                                   ),
                                 ),
                               ],
@@ -8584,8 +8597,8 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                   icon: const Icon(AppIcons.edit_rounded, size: 18),
                   label: Text(tr('Таҳрир кардан')),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0066FF),
-                    side: const BorderSide(color: Color(0xFF0066FF)),
+                    foregroundColor: dkFg(Color(0xFF0066FF)),
+                    side: BorderSide(color: Color(0xFF0066FF)),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -8658,7 +8671,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
     final result = await AppRoute.push<String>(
       context,
       CarColorSelectionScreen(
-        colors: const [
+        colors: [
           'Сафед',
           'Сиёҳ',
           'Нуқрагӣ',
@@ -8687,23 +8700,23 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
 
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     labelText: label,
-    prefixIcon: Icon(icon, color: const Color(0xFF3978D4)),
+    prefixIcon: Icon(icon, color: dkFg(Color(0xFF3978D4))),
     filled: true,
-    fillColor: const Color(0xFFF8FAFF),
+    fillColor: dkBg(Color(0xFFF8FAFF)),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE3EAF4)),
+      borderSide: BorderSide(color: dkLine(Color(0xFFE3EAF4))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE3EAF4)),
+      borderSide: BorderSide(color: dkLine(Color(0xFFE3EAF4))),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Таҳрири маълумоти мошин'))),
@@ -8714,7 +8727,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8726,12 +8739,12 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFE7ECF3)),
-                  boxShadow: const [
+                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x0A173B73),
+                      color: dkShadow(Color(0x0A173B73)),
                       blurRadius: 18,
                       offset: Offset(0, 6),
                     ),
@@ -8771,9 +8784,9 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFF),
+                          color: dkBg(Color(0xFFF8FAFF)),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE3EAF4)),
+                          border: Border.all(color: dkLine(Color(0xFFE3EAF4))),
                         ),
                         child: Row(
                           children: [
@@ -8788,16 +8801,16 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                                 _brand.isEmpty ? tr('Маркаи мошин') : _brand,
                                 style: TextStyle(
                                   fontSize: 15,
-                                  color: _brand.isEmpty
+                                  color: dkFgN(_brand.isEmpty
                                       ? Colors.grey[600]
-                                      : const Color(0xFF1D2735),
+                                      : const Color(0xFF1D2735)),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               AppIcons.chevron_right_rounded,
-                              color: Color(0xFF9AA5B5),
+                              color: dkFg(Color(0xFF9AA5B5)),
                             ),
                           ],
                         ),
@@ -8822,7 +8835,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                         ),
                         child: Text(
                           _color.isEmpty ? tr('Интихоби ранг') : tr(_color),
-                          style: const TextStyle(color: Color(0xFF1D2735)),
+                          style: TextStyle(color: dkFg(Color(0xFF1D2735))),
                         ),
                       ),
                     ),
@@ -8846,8 +8859,8 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                   icon: const Icon(AppIcons.check_rounded),
                   label: Text(tr('Сабт кардан')),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1769E0),
-                    foregroundColor: Colors.white,
+                    backgroundColor: dkBg(Color(0xFF1769E0)),
+                    foregroundColor: dkOn(Colors.white),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -8926,23 +8939,23 @@ class _DriverPersonalInfoEditPageState
 
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
     labelText: label,
-    prefixIcon: Icon(icon, color: const Color(0xFF3978D4)),
+    prefixIcon: Icon(icon, color: dkFg(Color(0xFF3978D4))),
     filled: true,
-    fillColor: const Color(0xFFF8FAFF),
+    fillColor: dkBg(Color(0xFFF8FAFF)),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE3EAF4)),
+      borderSide: BorderSide(color: dkLine(Color(0xFFE3EAF4))),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE3EAF4)),
+      borderSide: BorderSide(color: dkLine(Color(0xFFE3EAF4))),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: _sectionTitlePill(Text(tr('Маълумоти ронанда'))),
@@ -8953,7 +8966,7 @@ class _DriverPersonalInfoEditPageState
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/background all.png', fit: BoxFit.cover),
+          dkBackdrop(Image.asset('assets/background all.png', fit: BoxFit.cover)),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8965,12 +8978,12 @@ class _DriverPersonalInfoEditPageState
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFE7ECF3)),
-                  boxShadow: const [
+                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x0A173B73),
+                      color: dkShadow(Color(0x0A173B73)),
                       blurRadius: 18,
                       offset: Offset(0, 6),
                     ),
@@ -9019,8 +9032,8 @@ class _DriverPersonalInfoEditPageState
                   icon: const Icon(AppIcons.check_rounded),
                   label: Text(tr('Сабт кардан')),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1769E0),
-                    foregroundColor: Colors.white,
+                    backgroundColor: dkBg(Color(0xFF1769E0)),
+                    foregroundColor: dkOn(Colors.white),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -9049,20 +9062,20 @@ class _ProfileRatingBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: dkBg(Colors.white.withValues(alpha: 0.16)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+        border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.28))),
       ),
       child: Row(
         children: [
-          const Icon(AppIcons.star_rounded, color: Color(0xFFFFD166), size: 19),
+          Icon(AppIcons.star_rounded, color: dkFg(Color(0xFFFFD166)), size: 19),
           const SizedBox(width: 4),
           Text(
             rating == 0 ? '—' : rating.toStringAsFixed(1),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: dkFg(Colors.white),
             ),
           ),
         ],
@@ -9081,8 +9094,8 @@ class _DriverAboutSheet extends StatelessWidget {
         maxHeight: MediaQuery.of(context).size.height * 0.82,
       ),
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -9093,7 +9106,7 @@ class _DriverAboutSheet extends StatelessWidget {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: Color(0xFFD5DCE7),
+                color: dkBg(Color(0xFFD5DCE7)),
                 borderRadius: BorderRadius.all(Radius.circular(4)),
               ),
             ),
@@ -9110,13 +9123,13 @@ class _DriverAboutSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: dkBg(Color(0xFFEAF2FF)),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text(
+              child: Text(
                 'v1.0.0',
                 style: TextStyle(
-                  color: Color(0xFF1565C0),
+                  color: dkFg(Color(0xFF1565C0)),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -9127,7 +9140,7 @@ class _DriverAboutSheet extends StatelessWidget {
               tr('InterTaxi — Барномаи муосири такси ва сафарҳои байнишаҳрӣ дар Тоҷикистон.'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFF1D2735),
+                color: dkFg(Color(0xFF1D2735)),
                 fontSize: 15,
                 height: 1.45,
                 fontWeight: FontWeight.w600,
@@ -9153,8 +9166,8 @@ class _DriverAboutSheet extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1565C0),
-                  side: const BorderSide(color: Color(0xFF1565C0)),
+                  foregroundColor: dkFg(Color(0xFF1565C0)),
+                  side: BorderSide(color: dkLine(Color(0xFF1565C0))),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -9185,17 +9198,17 @@ class _AboutFeature extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: dkBg(Color(0xFFEAF2FF)),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: const Color(0xFF1565C0), size: 19),
+            child: Icon(icon, color: dkFg(Color(0xFF1565C0)), size: 19),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: Color(0xFF4F5D6F),
+              style: TextStyle(
+                color: dkFg(Color(0xFF4F5D6F)),
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -9289,8 +9302,8 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.78,
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF8F9FA),
+      decoration: BoxDecoration(
+        color: dkBg(Color(0xFFF8F9FA)),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -9302,7 +9315,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: Color(0xFFD5DCE7),
+                color: dkBg(Color(0xFFD5DCE7)),
                 borderRadius: BorderRadius.all(Radius.circular(4)),
               ),
             ),
@@ -9316,7 +9329,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF172235),
+                    color: dkFg(Color(0xFF172235)),
                   ),
                 ),
               ),
@@ -9327,9 +9340,9 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                     ? IconButton(
                         onPressed: _clearHistory,
                         tooltip: tr('Тоза кардани таърих'),
-                        icon: const Icon(
+                        icon: Icon(
                           AppIcons.delete_outline_rounded,
-                          color: Colors.red,
+                          color: dkFg(Colors.red),
                         ),
                       )
                     : const SizedBox.shrink(),
@@ -9354,12 +9367,12 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                         Icon(
                           AppIcons.route_rounded,
                           size: 52,
-                          color: Colors.grey[350],
+                          color: dkFgN(Colors.grey[350]),
                         ),
                         const SizedBox(height: 10),
                         Text(
                           tr('Ҳанӯз сафар сабт нашудааст'),
-                          style: TextStyle(color: Colors.grey[600]),
+                          style: TextStyle(color: dkFgN(Colors.grey[600])),
                         ),
                       ],
                     ),
@@ -9373,12 +9386,12 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE5EAF1)),
-                        boxShadow: const [
+                        border: Border.all(color: dkLine(Color(0xFFE5EAF1))),
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x0A173B73),
+                            color: dkShadow(Color(0x0A173B73)),
                             blurRadius: 12,
                             offset: Offset(0, 4),
                           ),
@@ -9390,12 +9403,12 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEAF2FF),
+                              color: dkBg(Color(0xFFEAF2FF)),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               AppIcons.route_rounded,
-                              color: Color(0xFF1565C0),
+                              color: dkFg(Color(0xFF1565C0)),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -9407,9 +9420,9 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                   tr(order.fromLocation),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1D2735),
+                                    color: dkFg(Color(0xFF1D2735)),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -9417,9 +9430,9 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                   tr(order.toLocation),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1D2735),
+                                    color: dkFg(Color(0xFF1D2735)),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -9427,7 +9440,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                   _historySummary(order),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey[600],
+                                    color: dkFgN(Colors.grey[600]),
                                   ),
                                 ),
                               ],
@@ -9439,9 +9452,9 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                               _reload();
                             },
                             tooltip: tr('Нест кардани сафар'),
-                            icon: const Icon(
+                            icon: Icon(
                               AppIcons.delete_outline_rounded,
-                              color: Colors.red,
+                              color: dkFg(Colors.red),
                               size: 19,
                             ),
                           ),
@@ -9499,7 +9512,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Container(
@@ -9509,13 +9522,13 @@ class SettingsScreen extends StatelessWidget {
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
               colors: [
-                AppColors.primaryBlue.withValues(alpha: 0.06),
-                AppColors.primaryBlue.withValues(alpha: 0.14),
+                dkCard(AppColors.primaryBlue.withValues(alpha: 0.06)),
+                dkCard(AppColors.primaryBlue.withValues(alpha: 0.14)),
               ],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppColors.primaryBlue.withValues(alpha: 0.18),
+              color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
               width: 1,
             ),
           ),
@@ -9524,19 +9537,19 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: dkFg(AppColors.textPrimary),
             ),
           ),
         ),
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.black87,
+        foregroundColor: dkFg(Colors.black87),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/background.png', fit: BoxFit.cover),
+          dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
           Padding(
             padding: EdgeInsets.fromLTRB(
               24,
@@ -9555,13 +9568,13 @@ class SettingsScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   tr('Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.'),
-                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -9569,7 +9582,7 @@ class SettingsScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textTertiary,
+                    color: dkFg(AppColors.textTertiary),
                   ),
                 ),
                 const Material(
@@ -9580,6 +9593,10 @@ class SettingsScreen extends StatelessWidget {
                   type: MaterialType.transparency,
                   child: SnowSwitch(),
                 ),
+                const Material(
+                  type: MaterialType.transparency,
+                  child: ThemeSwitch(),
+                ),
                 const SizedBox(height: 28),
                 SizedBox(
                   width: double.infinity,
@@ -9588,8 +9605,8 @@ class SettingsScreen extends StatelessWidget {
                     icon: const Icon(AppIcons.restart_alt_rounded),
                     label: Text(tr('Аз нав оғоз кардан')),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0066FF),
-                      foregroundColor: Colors.white,
+                      backgroundColor: dkBg(Color(0xFF0066FF)),
+                      foregroundColor: dkOn(Colors.white),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -9660,7 +9677,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     return Container(
       height: 50,
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[300]!, width: 2),
+        border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
         borderRadius: BorderRadius.circular(8),
       ),
       child: TextField(
@@ -9796,7 +9813,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         RegExp(r'^\d{4}[A-Z]{2}\d{2}$').hasMatch(_licensePlateController.text);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       resizeToAvoidBottomInset: false,
       extendBody: true,
       body: TweenAnimationBuilder<double>(
@@ -9815,10 +9832,12 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             fit: StackFit.expand,
             children: [
               Positioned.fill(
-                child: Image.asset(
+                child: dkArt(
+                  Image.asset(
                   'assets/informationcar.png',
                   fit: BoxFit.cover,
                   alignment: Alignment.bottomCenter,
+                ),
                 ),
               ),
               SafeArea(
@@ -9843,7 +9862,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F1B3D),
+                                color: dkFg(Color(0xFF0F1B3D)),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -9851,7 +9870,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                               tr('Маълумоти мошини худро ворид кунед'),
                               style: TextStyle(
                                 fontSize: 15,
-                                color: Color(0xFF4B5B7C),
+                                color: dkFg(Color(0xFF4B5B7C)),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -9867,7 +9886,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                         tr('Маркаи мошин'),
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Color(0xFF6B7690),
+                                          color: dkFg(Color(0xFF6B7690)),
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -9919,7 +9938,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                         tr('Модел'),
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Color(0xFF6B7690),
+                                          color: dkFg(Color(0xFF6B7690)),
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -9930,12 +9949,12 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                           horizontal: 14,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(.97),
+                                          color: dkBg(Colors.white.withOpacity(.97)),
                                           borderRadius: BorderRadius.circular(
                                             18,
                                           ),
                                           border: Border.all(
-                                            color: const Color(0xFFDCE6F5),
+                                            color: dkLine(Color(0xFFDCE6F5)),
                                           ),
                                         ),
                                         child: TextFormField(
@@ -9954,10 +9973,10 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                           autocorrect: false,
                                           enableSuggestions: false,
                                           maxLines: 1,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(0xFF0F1B3D),
+                                            color: dkFg(Color(0xFF0F1B3D)),
                                           ),
                                           decoration: InputDecoration(
                                             isDense: true,
@@ -9988,7 +10007,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                               tr('Рақами давлатӣ'),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF6B7690),
+                                color: dkFg(Color(0xFF6B7690)),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -10434,7 +10453,7 @@ class _DriverPhotoCollectionScreenState
           return SafeArea(
             child: Container(
               height: MediaQuery.sizeOf(context).height,
-              decoration: const BoxDecoration(color: Color(0xFFF7F9FC)),
+              decoration: BoxDecoration(color: dkBg(Color(0xFFF7F9FC))),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
                 child: Column(
@@ -10450,7 +10469,7 @@ class _DriverPhotoCollectionScreenState
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF15223A),
+                              color: dkFg(Color(0xFF15223A)),
                             ),
                           ),
                           Align(
@@ -10458,7 +10477,7 @@ class _DriverPhotoCollectionScreenState
                             child: IconButton(
                               onPressed: () => Navigator.pop(sheetContext),
                               icon: const Icon(Icons.arrow_back_rounded),
-                              color: const Color(0xFF596A83),
+                              color: dkFg(const Color(0xFF596A83)),
                               padding: EdgeInsets.zero,
                             ),
                           ),
@@ -10471,7 +10490,7 @@ class _DriverPhotoCollectionScreenState
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF15223A),
+                        color: dkFg(Color(0xFF15223A)),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -10479,15 +10498,15 @@ class _DriverPhotoCollectionScreenState
                       height: 58,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE0E5ED)),
+                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.colorize_rounded,
-                            color: Color(0xFF526681),
+                            color: dkFg(Color(0xFF526681)),
                           ),
                           SizedBox(width: 12),
                           Expanded(
@@ -10495,7 +10514,7 @@ class _DriverPhotoCollectionScreenState
                               tr('Рангро аз акс ё аз рӯйхат интихоб кунед'),
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Color(0xFF26354C),
+                                color: dkFg(Color(0xFF26354C)),
                               ),
                             ),
                           ),
@@ -10505,9 +10524,9 @@ class _DriverPhotoCollectionScreenState
                     const SizedBox(height: 16),
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE0E5ED)),
+                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x120D2445),
@@ -10543,11 +10562,11 @@ class _DriverPhotoCollectionScreenState
                                                   CircularProgressIndicator(),
                                             )
                                           : selectedPreview == null
-                                          ? const Center(
+                                          ? Center(
                                               child: Icon(
                                                 Icons.broken_image_outlined,
                                                 size: 54,
-                                                color: Color(0xFF91A4C3),
+                                                color: dkFg(Color(0xFF91A4C3)),
                                               ),
                                             )
                                           : Image.memory(
@@ -10566,9 +10585,9 @@ class _DriverPhotoCollectionScreenState
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             border: Border.all(
-                                              color: Colors.black.withValues(
+                                              color: dkLine(Colors.black.withValues(
                                                 alpha: 0.38,
-                                              ),
+                                              )),
                                               width: 5,
                                             ),
                                           ),
@@ -10577,7 +10596,7 @@ class _DriverPhotoCollectionScreenState
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: Colors.white,
+                                                color: dkLine(Colors.white),
                                                 width: 2,
                                               ),
                                             ),
@@ -10601,7 +10620,7 @@ class _DriverPhotoCollectionScreenState
                                             height: 72,
                                             padding: const EdgeInsets.all(3),
                                             decoration: BoxDecoration(
-                                              color: Colors.white,
+                                              color: dkBg(Colors.white),
                                               shape: BoxShape.circle,
                                               boxShadow: [
                                                 BoxShadow(
@@ -10633,9 +10652,9 @@ class _DriverPhotoCollectionScreenState
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0F3F8),
+                        color: dkBg(Color(0xFFF0F3F8)),
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: const Color(0xFFDCE2EB)),
+                        border: Border.all(color: dkLine(Color(0xFFDCE2EB))),
                       ),
                       child: Row(
                         children: List<Widget>.generate(3, (index) {
@@ -10653,18 +10672,18 @@ class _DriverPhotoCollectionScreenState
                                   vertical: 11,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: selected
+                                  color: dkBg(selected
                                       ? const Color(0xFF2454D8)
-                                      : Colors.transparent,
+                                      : Colors.transparent),
                                   borderRadius: BorderRadius.circular(24),
                                 ),
                                 child: Center(
                                   child: Text(
                                     tr(labels[index]),
                                     style: TextStyle(
-                                      color: selected
+                                      color: dkFg(selected
                                           ? Colors.white
-                                          : const Color(0xFF53627A),
+                                          : const Color(0xFF53627A)),
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -10684,9 +10703,9 @@ class _DriverPhotoCollectionScreenState
                         vertical: 14,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE0E5ED)),
+                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0F000000),
@@ -10709,7 +10728,7 @@ class _DriverPhotoCollectionScreenState
                                   ? sampledColor!
                                   : _colorValue(selectedColor!),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: dkLine(Colors.grey.shade300)),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -10721,15 +10740,15 @@ class _DriverPhotoCollectionScreenState
                                   tr('Ранги мошин'),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF6B7690),
+                                    color: dkFg(Color(0xFF6B7690)),
                                   ),
                                 ),
                                 Text(
                                   selectedColor ?? '—',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF15223A),
+                                    color: dkFg(Color(0xFF15223A)),
                                   ),
                                 ),
                                 if (sampledName == selectedColor &&
@@ -10739,7 +10758,7 @@ class _DriverPhotoCollectionScreenState
                                     tr('Ҷои ҳамвортарро интихоб кунед'),
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: Color(0xFF8994A6),
+                                      color: dkFg(Color(0xFF8994A6)),
                                     ),
                                   ),
                               ],
@@ -10773,7 +10792,7 @@ class _DriverPhotoCollectionScreenState
                                     shape: BoxShape.circle,
                                     border: selected
                                         ? Border.all(
-                                            color: const Color(0xFF0066FF),
+                                            color: dkLine(Color(0xFF0066FF)),
                                             width: 2.5,
                                           )
                                         : null,
@@ -10788,16 +10807,16 @@ class _DriverPhotoCollectionScreenState
                                           color: _colorValue(color),
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: Colors.grey.shade400,
+                                            color: dkLine(Colors.grey.shade400),
                                             width: selected ? 0.5 : 0.75,
                                           ),
                                         ),
                                       ),
                                       if (selected)
-                                        const Icon(
+                                        Icon(
                                           Icons.check_rounded,
                                           size: 20,
-                                          color: Color(0xFF0066FF),
+                                          color: dkFg(Color(0xFF0066FF)),
                                         ),
                                     ],
                                   ),
@@ -10807,9 +10826,9 @@ class _DriverPhotoCollectionScreenState
                                   tr(color),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF26354C),
+                                    color: dkFg(Color(0xFF26354C)),
                                   ),
                                 ),
                               ],
@@ -10826,10 +10845,10 @@ class _DriverPhotoCollectionScreenState
                             ? null
                             : () => Navigator.pop(sheetContext, selectedColor),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2454D8),
-                          disabledBackgroundColor: const Color(0xFFD7DEE9),
-                          foregroundColor: Colors.white,
-                          disabledForegroundColor: Colors.white,
+                          backgroundColor: dkBg(Color(0xFF2454D8)),
+                          disabledBackgroundColor: dkBg(Color(0xFFD7DEE9)),
+                          foregroundColor: dkOn(Colors.white),
+                          disabledForegroundColor: dkOn(Colors.white),
                           elevation: 6,
                           shadowColor: const Color(0x552454D8),
                           shape: RoundedRectangleBorder(
@@ -10859,7 +10878,7 @@ class _DriverPhotoCollectionScreenState
     try {
       final source = await showModalBottomSheet<ImageSource>(
         context: context,
-        backgroundColor: Colors.white,
+        backgroundColor: dkBg(Colors.white),
         builder: (context) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -10972,13 +10991,13 @@ class _DriverPhotoCollectionScreenState
   Widget build(BuildContext context) {
     final allPhotosTaken = _photoPaths.every((path) => path != null);
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFF8FBFF), Color(0xFFEAF4FF)],
+            colors: [dkCard(Color(0xFFF8FBFF)), dkCard(Color(0xFFEAF4FF))],
           ),
         ),
         child: Stack(
@@ -10989,8 +11008,8 @@ class _DriverPhotoCollectionScreenState
               child: Container(
                 width: 250,
                 height: 250,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFDCEBFF),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFFDCEBFF)),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -11001,8 +11020,8 @@ class _DriverPhotoCollectionScreenState
               child: Container(
                 width: 260,
                 height: 260,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFDCEBFF),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFFDCEBFF)),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -11022,7 +11041,7 @@ class _DriverPhotoCollectionScreenState
                             fontSize: 22,
                             height: 1.12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F1B3D),
+                            color: dkFg(Color(0xFF0F1B3D)),
                           ),
                         ),
                         const SizedBox(height: 7),
@@ -11089,9 +11108,9 @@ class _DriverPhotoCollectionScreenState
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.94),
+          color: dkBg(Colors.white.withOpacity(.94)),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white, width: 1.5),
+          border: Border.all(color: dkLine(Colors.white), width: 1.5),
           boxShadow: const [
             BoxShadow(
               color: Color(0x1C6A9DD9),
@@ -11108,8 +11127,8 @@ class _DriverPhotoCollectionScreenState
               child: Container(
                 width: 140,
                 height: 140,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEFF6FF),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFFEFF6FF)),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -11120,8 +11139,8 @@ class _DriverPhotoCollectionScreenState
               child: Container(
                 width: 140,
                 height: 140,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF0F7FF),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFFF0F7FF)),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -11137,16 +11156,16 @@ class _DriverPhotoCollectionScreenState
                         width: 36,
                         height: 36,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [Color(0xFF42B5FF), Color(0xFF1674F5)],
+                            colors: [dkCard(Color(0xFF42B5FF)), dkCard(Color(0xFF1674F5))],
                           ),
                           shape: BoxShape.circle,
                         ),
                         child: Text(
                           '${index + 1}',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: dkFg(Colors.white),
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -11156,10 +11175,10 @@ class _DriverPhotoCollectionScreenState
                       Expanded(
                         child: Text(
                           tr(_photoLabels[index]),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF10264F),
+                            color: dkFg(Color(0xFF10264F)),
                           ),
                         ),
                       ),
@@ -11175,10 +11194,10 @@ class _DriverPhotoCollectionScreenState
                               ? Image.asset(
                                   'assets/position${index + 1}.png',
                                   fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(
+                                  errorBuilder: (_, __, ___) => Icon(
                                     Icons.directions_car_filled_rounded,
                                     size: 76,
-                                    color: Color(0xFFB8C2D1),
+                                    color: dkFg(Color(0xFFB8C2D1)),
                                   ),
                                 )
                               : SizedBox.expand(
@@ -11191,31 +11210,31 @@ class _DriverPhotoCollectionScreenState
                                             18,
                                           ),
                                           child: ColoredBox(
-                                            color: Colors.white,
+                                            color: dkBg(Colors.white),
                                             child: Image.file(
                                               File(path),
                                               fit: BoxFit.contain,
                                               alignment: Alignment.center,
                                               errorBuilder: (_, __, ___) =>
-                                                  const Center(
+                                                  Center(
                                                     child: Icon(
                                                       Icons
                                                           .broken_image_outlined,
-                                                      color: Colors.black38,
+                                                      color: dkFg(Colors.black38),
                                                     ),
                                                   ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                      const Padding(
+                                      Padding(
                                         padding: EdgeInsets.all(6),
                                         child: CircleAvatar(
                                           radius: 14,
-                                          backgroundColor: Color(0xFF16A34A),
+                                          backgroundColor: dkBg(Color(0xFF16A34A)),
                                           child: Icon(
                                             Icons.check,
-                                            color: Colors.white,
+                                            color: dkFg(Colors.white),
                                             size: 18,
                                           ),
                                         ),
@@ -11236,7 +11255,7 @@ class _DriverPhotoCollectionScreenState
                                 horizontal: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0F7FF),
+                                color: dkBg(Color(0xFFF0F7FF)),
                                 borderRadius: BorderRadius.circular(40),
                               ),
                               child: Row(
@@ -11245,8 +11264,8 @@ class _DriverPhotoCollectionScreenState
                                     width: 32,
                                     height: 32,
                                     alignment: Alignment.center,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFDDEEFF),
+                                    decoration: BoxDecoration(
+                                      color: dkBg(Color(0xFFDDEEFF)),
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
@@ -11254,7 +11273,7 @@ class _DriverPhotoCollectionScreenState
                                           ? Icons.photo_camera_outlined
                                           : Icons.refresh_rounded,
                                       size: 19,
-                                      color: const Color(0xFF0878FF),
+                                      color: dkFg(Color(0xFF0878FF)),
                                     ),
                                   ),
                                   const SizedBox(width: 5),
@@ -11265,17 +11284,17 @@ class _DriverPhotoCollectionScreenState
                                           : tr('Иваз кардан'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF0878FF),
+                                        color: dkFg(Color(0xFF0878FF)),
                                       ),
                                     ),
                                   ),
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_right_rounded,
                                     size: 20,
-                                    color: Color(0xFF91A4C3),
+                                    color: dkFg(Color(0xFF91A4C3)),
                                   ),
                                 ],
                               ),
@@ -11517,8 +11536,8 @@ class _PickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: MediaQuery.sizeOf(context).height * .82,
-    decoration: const BoxDecoration(
-      color: Colors.white,
+    decoration: BoxDecoration(
+      color: dkBg(Colors.white),
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     clipBehavior: Clip.antiAlias,
@@ -11529,7 +11548,7 @@ class _PickerSheet extends StatelessWidget {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: const Color(0xFFC7CEDB),
+            color: dkBg(Color(0xFFC7CEDB)),
             borderRadius: BorderRadius.circular(4),
           ),
         ),
@@ -11627,10 +11646,10 @@ class _AppFieldState extends State<AppField> {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.97),
+          color: dkBg(Colors.white.withOpacity(.97)),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: active ? blue : const Color(0xFFDCE6F5),
+            color: dkLine(active ? blue : const Color(0xFFDCE6F5)),
             width: 1,
           ),
           boxShadow: active
@@ -11644,7 +11663,7 @@ class _AppFieldState extends State<AppField> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF0FE),
+                  color: dkBg(Color(0xFFEAF0FE)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: widget.logoBrand == null
@@ -11669,9 +11688,9 @@ class _AppFieldState extends State<AppField> {
                           if (_filled && widget.hint.isNotEmpty)
                             Text(
                               widget.hint,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF6B7280),
+                                color: dkFg(Color(0xFF6B7280)),
                               ),
                             ),
                           FittedBox(
@@ -11685,9 +11704,9 @@ class _AppFieldState extends State<AppField> {
                                 fontWeight: _filled
                                     ? FontWeight.w500
                                     : FontWeight.w400,
-                                color: _filled
+                                color: dkFg(_filled
                                     ? const Color(0xFF0F1B3D)
-                                    : const Color(0xFF9AA3B5),
+                                    : const Color(0xFF9AA3B5)),
                               ),
                             ),
                           ),
@@ -11701,9 +11720,9 @@ class _AppFieldState extends State<AppField> {
                         if (_filled || active)
                           Text(
                             widget.hint,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF6B7280),
+                              color: dkFg(Color(0xFF6B7280)),
                             ),
                           ),
                         SizedBox(
@@ -11714,9 +11733,9 @@ class _AppFieldState extends State<AppField> {
                               if (!_filled && !active)
                                 Text(
                                   widget.hint,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
-                                    color: Color(0xFF9AA3B5),
+                                    color: dkFg(Color(0xFF9AA3B5)),
                                   ),
                                 ),
                               Positioned.fill(
@@ -11733,10 +11752,10 @@ class _AppFieldState extends State<AppField> {
                                     textInputAction: widget.action,
                                     textCapitalization: widget.capitalization,
                                     onChanged: widget.onChanged,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF0F1B3D),
+                                      color: dkFg(Color(0xFF0F1B3D)),
                                     ),
                                     decoration: const InputDecoration(
                                       isCollapsed: true,
@@ -11760,9 +11779,9 @@ class _AppFieldState extends State<AppField> {
                     ),
             ),
             if (widget.isPicker || widget.showChevron)
-              const Icon(
+              Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: Color(0xFF9AA3B5),
+                color: dkFg(Color(0xFF9AA3B5)),
               ),
           ],
         ),
@@ -11791,7 +11810,7 @@ class AppButton extends StatelessWidget {
       width: double.infinity,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: enabled ? const Color(0xFF2563EB) : const Color(0xFFC7CEDB),
+        color: dkBg(enabled ? const Color(0xFF2563EB) : const Color(0xFFC7CEDB)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: enabled
             ? [
@@ -11805,8 +11824,8 @@ class AppButton extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: dkFg(Colors.white),
           fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
@@ -11819,9 +11838,9 @@ Widget _sectionTitlePill(Widget title) => Container(
   constraints: const BoxConstraints(maxWidth: 280),
   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
   decoration: BoxDecoration(
-    color: LightGlassColors.surface,
+    color: dkBg(LightGlassColors.surface),
     borderRadius: BorderRadius.circular(LightGlassRadius.card),
-    border: Border.all(color: LightGlassColors.glassBorderSubtle),
+    border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
   ),
   child: DefaultTextStyle.merge(
     maxLines: 1,

@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -50,7 +51,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red.shade700,
+        backgroundColor: dkBg(Colors.red.shade700),
       ),
     );
   }
@@ -58,26 +59,26 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   @override
   Widget build(BuildContext context) {
     return SnowOverlay(child: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: dkIconBrightness,
         statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: dkIconBrightness,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F8FF),
+        backgroundColor: dkPage(Color(0xFFF3F8FF)),
         body: LayoutBuilder(
           builder: (context, constraints) {
             final size = constraints.biggest;
             final compact = size.height < 700;
             final logoSize = compact ? 122.0 : 144.0;
             return Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFFFFF), Color(0xFFF3F8FF)],
+                  colors: [dkPage(Color(0xFFFFFFFF)), dkPage(Color(0xFFF3F8FF))],
                 ),
               ),
               child: Stack(
@@ -97,7 +98,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                             maxWidth: size.width * 1.15,
                             minHeight: size.width * 1.15 * (369 / 852),
                             maxHeight: size.width * 1.15 * (369 / 852),
-                            child: Image.asset(
+                            child: dkArt(Image.asset(
                               'assets/images/skyline.png',
                               width: size.width * 1.15,
                               height: size.width * 1.15 * (369 / 852),
@@ -108,7 +109,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                     width: size.width * 1.15,
                                     height: size.width * 1.15 * (369 / 852),
                                   ),
-                            ),
+                            )),
                           ),
                         ),
                       ),
@@ -145,10 +146,10 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                 fit: BoxFit.cover,
                                 filterQuality: FilterQuality.high,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_taxi_rounded,
                                       size: 72,
-                                      color: Color(0xFF1769E0),
+                                      color: dkFg(Color(0xFF1769E0)),
                                     ),
                               ),
                             ),
@@ -159,11 +160,11 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                               children: [
                                 TextSpan(
                                   text: tr('Хуш омадед ба\n'),
-                                  style: TextStyle(color: Color(0xFF0B1B3F)),
+                                  style: TextStyle(color: dkFg(Color(0xFF0B1B3F))),
                                 ),
                                 TextSpan(
                                   text: 'InterTaxi',
-                                  style: TextStyle(color: Color(0xFF0A6CFF)),
+                                  style: TextStyle(color: dkFg(Color(0xFF0A6CFF))),
                                 ),
                               ],
                             ),
@@ -179,7 +180,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                             tr('Бо Google ворид шавед,\nто идома дихед'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: const Color(0xFF5B6B8C),
+                              color: dkFg(Color(0xFF5B6B8C)),
                               fontSize: compact ? 15 : 16,
                               fontWeight: FontWeight.w400,
                               height: 1.4,
@@ -192,11 +193,11 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                             child: ElevatedButton(
                               onPressed: _isSigningIn ? null : _signIn,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0B6BFF),
-                                disabledBackgroundColor: const Color(
+                                backgroundColor: dkBg(Color(0xFF0B6BFF)),
+                                disabledBackgroundColor: dkBg(Color(
                                   0xFF0B6BFF,
-                                ),
-                                foregroundColor: Colors.white,
+                                )),
+                                foregroundColor: dkOn(Colors.white),
                                 elevation: 12,
                                 shadowColor: const Color(0x400B6BFF),
                                 shape: const StadiumBorder(),
@@ -205,12 +206,12 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                 ),
                               ),
                               child: _isSigningIn
-                                  ? const SizedBox(
+                                  ? SizedBox(
                                       width: 24,
                                       height: 24,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2.4,
-                                        color: Colors.white,
+                                        color: dkOn(Colors.white),
                                       ),
                                     )
                                   : Row(
@@ -220,8 +221,8 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                         Container(
                                           width: 44,
                                           height: 44,
-                                          decoration: const BoxDecoration(
-                                            color: Colors.white,
+                                          decoration: BoxDecoration(
+                                            color: dkBg(Colors.white),
                                             shape: BoxShape.circle,
                                           ),
                                           alignment: Alignment.center,
@@ -235,10 +236,10 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                                 context,
                                                 error,
                                                 stackTrace,
-                                              ) => const Text(
+                                              ) => Text(
                                                 'G',
                                                 style: TextStyle(
-                                                  color: Color(0xFF4285F4),
+                                                  color: dkOn(Color(0xFF4285F4)),
                                                   fontSize: 28,
                                                   fontWeight: FontWeight.w700,
                                                 ),
@@ -252,9 +253,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                           margin: const EdgeInsets.symmetric(
                                             horizontal: 16,
                                           ),
-                                          color: Colors.white.withValues(
+                                          color: dkBg(Colors.white.withValues(
                                             alpha: .4,
-                                          ),
+                                          )),
                                         ),
                                         Flexible(
                                           child: FittedBox(
@@ -292,7 +293,7 @@ class _TopWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFDCE9FB).withValues(alpha: .55);
+      ..color = dkBg(const Color(0xFFDCE9FB)).withValues(alpha: .55);
     final path = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width * .43, 0)

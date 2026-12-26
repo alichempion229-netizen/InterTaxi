@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:io';
 
@@ -75,7 +76,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
             child: Material(
-              color: Colors.white,
+              color: dkBg(Colors.white),
               borderRadius: BorderRadius.circular(24),
               child: InkWell(
                 onTap: () {
@@ -88,10 +89,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: dkBg(Colors.white),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: LightGlassColors.glassBorderSubtle,
+                      color: dkLine(LightGlassColors.glassBorderSubtle),
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -150,7 +151,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
             left: 5.5,
             top: 13,
             bottom: 13,
-            child: Container(width: 1, color: LightGlassColors.divider),
+            child: Container(width: 1, color: dkBg(LightGlassColors.divider)),
           ),
           _routeRow(from, LightGlassColors.success, 0),
           _routeRow(to, LightGlassColors.warning, 32),
@@ -161,12 +162,12 @@ class _DriverRideCardState extends State<DriverRideCard> {
             height: 16,
             child: Row(
               children: [
-                const Expanded(child: Divider(height: 1, color: LightGlassColors.divider)),
-                const Padding(
+                Expanded(child: Divider(height: 1, color: dkLine(LightGlassColors.divider))),
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5),
-                  child: Icon(Icons.directions_car_outlined, size: 16, color: LightGlassColors.textMuted),
+                  child: Icon(Icons.directions_car_outlined, size: 16, color: dkFg(LightGlassColors.textMuted)),
                 ),
-                const Expanded(child: Divider(height: 1, color: LightGlassColors.divider)),
+                Expanded(child: Divider(height: 1, color: dkLine(LightGlassColors.divider))),
               ],
             ),
           ),
@@ -196,7 +197,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
               child: Text(
                 tr(city),
                 maxLines: 1,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: LightGlassColors.textPrimary),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: dkFg(LightGlassColors.textPrimary)),
               ),
             ),
           ),
@@ -209,7 +210,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
       width: 12,
       height: 12,
       decoration: BoxDecoration(
-        color: color,
+        color: dkBg(color),
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
@@ -235,7 +236,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
     return Container(
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: LightGlassColors.surfaceTint, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: dkBg(LightGlassColors.surfaceTint), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -243,7 +244,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 11, color: LightGlassColors.textMuted)),
+            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 11, color: dkFg(LightGlassColors.textMuted))),
           ),
           const SizedBox(height: 1),
           Expanded(
@@ -253,9 +254,9 @@ class _DriverRideCardState extends State<DriverRideCard> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16, color: LightGlassColors.primaryBlue),
+                  Icon(icon, size: 16, color: dkFg(LightGlassColors.primaryBlue)),
                   const SizedBox(width: 4),
-                  Text(value, maxLines: 1, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: LightGlassColors.textPrimary)),
+                  Text(value, maxLines: 1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: dkFg(LightGlassColors.textPrimary))),
                 ],
               ),
             ),
@@ -277,7 +278,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
         Container(
           width: 36,
           height: 36,
-          decoration: const BoxDecoration(color: LightGlassColors.lightBlue, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: dkBg(LightGlassColors.lightBlue), shape: BoxShape.circle),
           child: carPhoto.isNotEmpty
               ? ClipOval(
                   child: Image.network(
@@ -285,21 +286,21 @@ class _DriverRideCardState extends State<DriverRideCard> {
                     width: 36,
                     height: 36,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Icon(
+                    errorBuilder: (_, _, _) => Icon(
                       AppIcons.directions_car_rounded,
                       size: 20,
-                      color: LightGlassColors.primaryBlue,
+                      color: dkFg(LightGlassColors.primaryBlue),
                     ),
                   ),
                 )
               : widget.ride.driverAvatarUrl.isEmpty
-              ? const Icon(AppIcons.person_rounded, size: 20, color: LightGlassColors.primaryBlue)
+              ? Icon(AppIcons.person_rounded, size: 20, color: dkFg(LightGlassColors.primaryBlue))
               : ClipOval(
                   child: Image.network(
                     ApiService.resolvePhotoUrl(widget.ride.driverAvatarUrl),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => _localAvatarPath == null
-                        ? const Icon(AppIcons.person_rounded, size: 20, color: LightGlassColors.primaryBlue)
+                        ? Icon(AppIcons.person_rounded, size: 20, color: dkFg(LightGlassColors.primaryBlue))
                         : Image.file(File(_localAvatarPath!), width: 36, height: 36, fit: BoxFit.cover),
                   ),
                 ),
@@ -313,13 +314,13 @@ class _DriverRideCardState extends State<DriverRideCard> {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(widget.ride.driverName.isEmpty ? tr('Ронанда') : widget.ride.driverName, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: LightGlassColors.textPrimary)),
+                child: Text(widget.ride.driverName.isEmpty ? tr('Ронанда') : widget.ride.driverName, maxLines: 1, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: dkFg(LightGlassColors.textPrimary))),
               ),
               const SizedBox(height: 1),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(tr('тел: {driverPhone}', {'driverPhone': widget.ride.driverPhone.isEmpty ? '—' : widget.ride.driverPhone}), maxLines: 1, style: const TextStyle(fontSize: 13, color: LightGlassColors.textSecondary)),
+                child: Text(tr('тел: {driverPhone}', {'driverPhone': widget.ride.driverPhone.isEmpty ? '—' : widget.ride.driverPhone}), maxLines: 1, style: TextStyle(fontSize: 13, color: dkFg(LightGlassColors.textSecondary))),
               ),
             ],
           ),
@@ -333,17 +334,17 @@ class _DriverRideCardState extends State<DriverRideCard> {
       height: 76,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: LightGlassColors.lightBlue,
+        color: dkBg(LightGlassColors.lightBlue),
         shape: BoxShape.circle,
-        border: Border.all(color: LightGlassColors.glassBorderSubtle, width: 2),
+        border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle), width: 2),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
+          Icon(
             AppIcons.schedule_rounded,
             size: 16,
-            color: LightGlassColors.primaryBlue,
+            color: dkFg(LightGlassColors.primaryBlue),
           ),
           const SizedBox(height: 3),
           FittedBox(
@@ -352,7 +353,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
               tr('Давомнокӣ:'),
               style: TextStyle(
                 fontSize: 9,
-                color: LightGlassColors.textMuted,
+                color: dkFg(LightGlassColors.textMuted),
               ),
             ),
           ),
@@ -363,10 +364,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
               widget.ride.durationLabel,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: LightGlassColors.textPrimary,
+                color: dkFg(LightGlassColors.textPrimary),
               ),
             ),
           ),
@@ -391,11 +392,11 @@ class _DriverRideCardState extends State<DriverRideCard> {
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                color: LightGlassColors.primaryBlue,
+                color: dkBg(LightGlassColors.primaryBlue),
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: LightGlassColors.primaryBlue.withValues(alpha: 0.30),
+                    color: dkShadow(LightGlassColors.primaryBlue.withValues(alpha: 0.30)),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -406,7 +407,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
                   offset: _selectPressed ? const Offset(0.05, 0) : Offset.zero,
                   duration: const Duration(milliseconds: 90),
                   curve: Curves.easeOut,
-                  child: const Icon(AppIcons.arrow_forward_rounded, size: 26, color: Colors.white),
+                  child: Icon(AppIcons.arrow_forward_rounded, size: 26, color: dkOn(Colors.white)),
                 ),
               ),
             ),
@@ -418,7 +419,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
               tr('ИНТИХОБ КАРДАН'),
               textAlign: TextAlign.center,
               maxLines: 1,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: LightGlassColors.primaryBlue),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: dkFg(LightGlassColors.primaryBlue)),
             ),
           ),
         ],
@@ -521,9 +522,9 @@ class DriverRideCardSkeleton extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: LightGlassColors.glassBorderSubtle),
+        border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -630,7 +631,7 @@ class _SkeletonRoute extends StatelessWidget {
           left: 5.5,
           top: 13,
           bottom: 13,
-          child: Container(width: 1, color: LightGlassColors.divider),
+          child: Container(width: 1, color: dkBg(LightGlassColors.divider)),
         ),
         _row(top: 0, width: 92),
         _row(top: 32, width: 72),
@@ -641,8 +642,8 @@ class _SkeletonRoute extends StatelessWidget {
           height: 16,
           child: Row(
             children: [
-              const Expanded(
-                child: Divider(height: 1, color: LightGlassColors.divider),
+              Expanded(
+                child: Divider(height: 1, color: dkLine(LightGlassColors.divider)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -653,8 +654,8 @@ class _SkeletonRoute extends StatelessWidget {
                   radius: 8,
                 ),
               ),
-              const Expanded(
-                child: Divider(height: 1, color: LightGlassColors.divider),
+              Expanded(
+                child: Divider(height: 1, color: dkLine(LightGlassColors.divider)),
               ),
             ],
           ),
@@ -698,7 +699,7 @@ class _SkeletonInfo extends StatelessWidget {
     height: 50,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: LightGlassColors.surfaceTint,
+      color: dkBg(LightGlassColors.surfaceTint),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
@@ -744,9 +745,9 @@ class _SkeletonDuration extends StatelessWidget {
     width: 76,
     height: 76,
     decoration: BoxDecoration(
-      color: LightGlassColors.lightBlue,
+      color: dkBg(LightGlassColors.lightBlue),
       shape: BoxShape.circle,
-      border: Border.all(color: LightGlassColors.glassBorderSubtle, width: 2),
+      border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle), width: 2),
     ),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -795,7 +796,7 @@ class _SkeletonBlock extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EDF3),
+        color: dkBg(Color(0xFFE8EDF3)),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -806,10 +807,10 @@ class _SkeletonBlock extends StatelessWidget {
       shaderCallback: (bounds) => LinearGradient(
         begin: Alignment(shift, 0),
         end: Alignment(shift + 1.2, 0),
-        colors: const [
-          Color(0xFFE8EDF3),
-          Color(0xFFF8FAFC),
-          Color(0xFFE8EDF3),
+        colors: [
+          dkCard(Color(0xFFE8EDF3)),
+          dkCard(Color(0xFFF8FAFC)),
+          dkCard(Color(0xFFE8EDF3)),
         ],
         stops: const [0.2, 0.5, 0.8],
       ).createShader(bounds),

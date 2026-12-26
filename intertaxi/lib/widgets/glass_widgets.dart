@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -36,7 +37,7 @@ class GlassBackground extends StatelessWidget {
             decoration: BoxDecoration(
               gradient:
                   gradient ??
-                  const LinearGradient(colors: [Colors.white, Colors.white]),
+                  LinearGradient(colors: [dkCard(Colors.white), dkCard(Colors.white)]),
             ),
           ),
         ),
@@ -85,12 +86,13 @@ class GlowBlob extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ThemeSetting.dark.value) return const SizedBox.shrink();
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: opacity),
+        color: dkBg(color.withValues(alpha: opacity)),
       ),
     );
   }
@@ -151,17 +153,17 @@ class GlassCard extends StatelessWidget {
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient != null
+        color: dkBgN(gradient != null
             ? null
             : Color.lerp(
                 GlassColors.bgMid,
                 fillColor ?? Colors.white,
                 fillColor?.opacity ?? fillOpacity,
-              ),
+              )),
         gradient: gradient,
         borderRadius: br,
         border: Border.all(
-          color: Colors.white.withValues(alpha: borderOpacity * 0.55),
+          color: dkLine(Colors.white.withValues(alpha: borderOpacity * 0.55)),
           width: 1.2,
         ),
         boxShadow:
@@ -250,13 +252,13 @@ class GlassSurface extends StatelessWidget {
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient != null
+        color: dkBgN(gradient != null
             ? null
-            : (fillColor ?? Colors.white.withValues(alpha: fillOpacity)),
+            : (fillColor ?? Colors.white.withValues(alpha: fillOpacity))),
         gradient: gradient,
         borderRadius: br,
         border: Border.all(
-          color: Colors.white.withValues(alpha: borderOpacity),
+          color: dkLine(Colors.white.withValues(alpha: borderOpacity)),
           width: 1.2,
         ),
         boxShadow: boxShadow,
@@ -312,10 +314,10 @@ class GlassButton extends StatelessWidget {
 
     final Gradient? gradient = outlined || !isActive
         ? null
-        : const LinearGradient(
+        : LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF2563D9), Color(0xFF3478E5)],
+            colors: [dkAccent(Color(0xFF2563D9)), dkAccent(Color(0xFF3478E5))],
           );
     final Color fill = outlined
         ? const Color(0xFF17385F)
@@ -330,10 +332,10 @@ class GlassButton extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               gradient: gradient,
-              color: gradient == null ? fill : null,
+              color: dkAccentN(gradient == null ? fill : null),
               borderRadius: br,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: dkLine(Colors.white.withValues(alpha: 0.12)),
                 width: 1,
               ),
               boxShadow: isActive
@@ -376,9 +378,9 @@ class GlassButton extends StatelessWidget {
                                 Icon(
                                   icon,
                                   size: 20,
-                                  color: isActive
+                                  color: dkFg(isActive
                                       ? GlassColors.textPrimary
-                                      : GlassColors.textMuted,
+                                      : GlassColors.textMuted),
                                 ),
                                 const SizedBox(width: 10),
                               ],
@@ -386,9 +388,9 @@ class GlassButton extends StatelessWidget {
                                 AppLocalizations.translate(text),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: isActive
+                                  color: dkFg(isActive
                                       ? GlassColors.textPrimary
-                                      : GlassColors.textMuted,
+                                      : GlassColors.textMuted),
                                   fontSize: fontSize ?? 16,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.2,
@@ -435,7 +437,7 @@ class GlassIconButton extends StatelessWidget {
     return ClipRRect(
       borderRadius: br,
       child: Material(
-        color: GlassColors.bgMid,
+        color: dkBg(GlassColors.bgMid),
         child: InkWell(
           onTap: onPressed,
           child: Container(
@@ -443,7 +445,7 @@ class GlassIconButton extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.28),
+                color: dkLine(Colors.white.withValues(alpha: 0.28)),
                 width: 1.2,
               ),
               borderRadius: br,
@@ -451,7 +453,7 @@ class GlassIconButton extends StatelessWidget {
             child: Icon(
               icon,
               size: iconSize,
-              color: iconColor ?? GlassColors.textPrimary,
+              color: dkFg(iconColor ?? GlassColors.textPrimary),
             ),
           ),
         ),
@@ -482,21 +484,21 @@ class GlassChip extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.18),
+        color: dkBg(accent.withValues(alpha: 0.18)),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1),
+        border: Border.all(color: dkLine(accent.withValues(alpha: 0.45)), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: fontSize + 3, color: accent),
+            Icon(icon, size: fontSize + 3, color: dkFg(accent)),
             const SizedBox(width: 6),
           ],
           Text(
             label,
             style: TextStyle(
-              color: GlassColors.textPrimary,
+              color: dkFg(GlassColors.textPrimary),
               fontSize: fontSize,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
@@ -579,11 +581,11 @@ class GlassTextField extends StatelessWidget {
       inputFormatters: inputFormatters,
       style: TextStyle(
         fontSize: dense ? 14 : 15,
-        color: GlassColors.textPrimary,
+        color: dkFg(GlassColors.textPrimary),
         fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
       ),
-      cursorColor: GlassColors.accentSky,
+      cursorColor: dkFg(GlassColors.accentSky),
       decoration: glassInputDecoration(
         hintText: hintText,
         borderless: borderless,
@@ -602,10 +604,10 @@ class GlassTextField extends StatelessWidget {
       children: [
         Text(
           label!,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: GlassColors.textSecondary,
+            color: dkFg(GlassColors.textSecondary),
             letterSpacing: 0.2,
           ),
         ),

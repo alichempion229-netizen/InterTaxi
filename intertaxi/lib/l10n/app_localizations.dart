@@ -71,13 +71,15 @@ class AppLocalizations {
     await prefs.setString(languageKey, code);
   }
 
-  /// Clears stored data but keeps the chosen language and snow setting.
+  /// Clears stored data but keeps the language, snow and theme settings.
   static Future<void> clearPreferences(SharedPreferences prefs) async {
     final saved = prefs.getString(languageKey);
     final snow = prefs.getBool('snow_enabled');
+    final dark = prefs.getBool('dark_theme');
     await prefs.clear();
     if (saved != null) await prefs.setString(languageKey, saved);
     if (snow != null) await prefs.setBool('snow_enabled', snow);
+    if (dark != null) await prefs.setBool('dark_theme', dark);
   }
 
   static String translate(

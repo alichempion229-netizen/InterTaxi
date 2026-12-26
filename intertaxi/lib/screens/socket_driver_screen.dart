@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:async';
@@ -91,7 +92,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     _errSub = SocketService.instance.onError.listen((msg) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: GlassColors.danger),
+        SnackBar(content: Text(msg), backgroundColor: dkBg(GlassColors.danger)),
       );
     });
   }
@@ -105,7 +106,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('Пайваст нест')),
-          backgroundColor: GlassColors.danger,
+          backgroundColor: dkBg(GlassColors.danger),
         ),
       );
       return;
@@ -118,7 +119,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('Ҳамаи майдонҳоро пур кунед')),
-          backgroundColor: GlassColors.warning,
+          backgroundColor: dkBg(GlassColors.warning),
         ),
       );
       return;
@@ -149,7 +150,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(tr('Ба сервер пайваст шуда нашуд')),
-            backgroundColor: GlassColors.danger,
+            backgroundColor: dkBg(GlassColors.danger),
           ),
         );
         return;
@@ -174,7 +175,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(tr('Эълон нашр шуд!')),
-        backgroundColor: GlassColors.success,
+        backgroundColor: dkBg(GlassColors.success),
       ),
     );
   }
@@ -222,18 +223,18 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: Text('Driver - ${widget.driverName}'),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: GlassColors.textPrimary,
+        foregroundColor: dkFg(GlassColors.textPrimary),
         elevation: 0,
         scrolledUnderElevation: 0,
         flexibleSpace: ClipRect(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-            child: Container(color: Colors.white.withValues(alpha: 0.06)),
+            child: Container(color: dkBg(Colors.white.withValues(alpha: 0.06))),
           ),
         ),
         actions: [
@@ -241,11 +242,11 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
             padding: const EdgeInsets.only(right: 16),
             child: Row(
               children: [
-                Icon(AppIcons.circle, size: 10, color: _statusColor),
+                Icon(AppIcons.circle, size: 10, color: dkFg(_statusColor)),
                 const SizedBox(width: 4),
                 Text(
                   _status,
-                  style: TextStyle(fontSize: 12, color: _statusColor),
+                  style: TextStyle(fontSize: 12, color: dkFg(_statusColor)),
                 ),
               ],
             ),
@@ -262,10 +263,10 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                 const SizedBox(height: 24),
                 Text(
                   'My Trips (${_myTrips.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: GlassColors.textPrimary,
+                    color: dkFg(GlassColors.textPrimary),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -284,12 +285,12 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          const Text(
+          Text(
             'Post New Trip',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: GlassColors.textPrimary,
+              color: dkFg(GlassColors.textPrimary),
             ),
           ),
           const SizedBox(height: 16),
@@ -315,9 +316,9 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                   'Price (Somoni)',
                   null,
                   GlassColors.accentLight,
-                  leading: const SomoniLetter(
+                  leading: SomoniLetter(
                     size: 20,
-                    color: GlassColors.accentLight,
+                    color: dkFg(GlassColors.accentLight),
                   ),
                 ),
               ),
@@ -386,13 +387,13 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
   ) {
     return TextField(
       controller: c,
-      style: const TextStyle(fontSize: 14, color: GlassColors.textPrimary),
-      cursorColor: GlassColors.accentSky,
+      style: TextStyle(fontSize: 14, color: dkFg(GlassColors.textPrimary)),
+      cursorColor: dkFg(GlassColors.accentSky),
       decoration: glassInputDecoration(
         hintText: label,
         dense: true,
         radius: 12,
-        prefixIcon: leading ?? Icon(icon!, color: color, size: 20),
+        prefixIcon: leading ?? Icon(icon!, color: dkFg(color), size: 20),
       ),
     );
   }
@@ -407,12 +408,12 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
             Icon(
               AppIcons.directions_car,
               size: 48,
-              color: Colors.white.withValues(alpha: 0.4),
+              color: dkFg(Colors.white.withValues(alpha: 0.4)),
             ),
             const SizedBox(height: 12),
             Text(
               tr('Эълоне нест'),
-              style: TextStyle(color: GlassColors.textSecondary),
+              style: TextStyle(color: dkFg(GlassColors.textSecondary)),
             ),
           ],
         ),
@@ -455,9 +456,9 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
+            child: Text(
               'Delete',
-              style: TextStyle(color: GlassColors.danger),
+              style: TextStyle(color: dkFg(GlassColors.danger)),
             ),
           ),
         ],
@@ -498,7 +499,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                   'Нест карда нашуд (delete failed)',
                 ),
               ),
-              backgroundColor: GlassColors.danger,
+              backgroundColor: dkBg(GlassColors.danger),
             ),
           );
         }
@@ -512,7 +513,7 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
               'Сервер дастрас нест (server unreachable)',
             ),
           ),
-          backgroundColor: Colors.red,
+          backgroundColor: dkBg(Colors.red),
         ),
       );
     }
@@ -541,9 +542,9 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: active
+                    color: dkBg(active
                         ? Colors.green.withOpacity(0.1)
-                        : Colors.grey.withOpacity(0.1),
+                        : Colors.grey.withOpacity(0.1)),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -551,27 +552,27 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: active ? Colors.green : Colors.grey,
+                      color: dkFg(active ? Colors.green : Colors.grey),
                     ),
                   ),
                 ),
                 const Spacer(),
                 Text(
                   '$price Somoni',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0066FF),
+                    color: dkFg(Color(0xFF0066FF)),
                   ),
                 ),
                 const SizedBox(width: 4),
                 // Delete this trip (broadcasts trip_deleted to all users)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(
+                  icon: Icon(
                     AppIcons.delete_outline,
                     size: 20,
-                    color: Colors.red,
+                    color: dkFg(Colors.red),
                   ),
                   tooltip: AppLocalizations.translate('Нест кардан'),
                   onPressed: () => _deleteTrip(t),
@@ -581,14 +582,14 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(AppIcons.my_location, size: 18, color: Colors.green),
+                Icon(AppIcons.my_location, size: 18, color: dkFg(Colors.green)),
                 const SizedBox(width: 8),
                 Text(AppLocalizations.translate(from)),
               ],
             ),
             Row(
               children: [
-                const Icon(AppIcons.location_on, size: 18, color: Colors.red),
+                Icon(AppIcons.location_on, size: 18, color: dkFg(Colors.red)),
                 const SizedBox(width: 8),
                 Text(AppLocalizations.translate(to)),
               ],
@@ -596,11 +597,11 @@ class _SocketDriverScreenState extends State<SocketDriverScreen> {
             const SizedBox(height: 4),
             Row(
               children: [
-                Icon(AppIcons.event_seat, size: 14, color: Colors.grey[600]),
+                Icon(AppIcons.event_seat, size: 14, color: dkFgN(Colors.grey[600])),
                 const SizedBox(width: 4),
                 Text(
                   '$seats seats',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 12, color: dkFgN(Colors.grey[600])),
                 ),
               ],
             ),

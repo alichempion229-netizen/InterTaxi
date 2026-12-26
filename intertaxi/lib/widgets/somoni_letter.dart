@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -18,7 +19,7 @@ class SomoniLetter extends StatelessWidget {
           style: TextStyle(
             fontSize: size,
             fontWeight: FontWeight.w800,
-            color: color,
+            color: dkFg(color),
             height: 1,
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_colors.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
 
 /// The winter snow on/off setting. On by default.
 class SnowSetting {
@@ -194,13 +195,16 @@ class SnowSwitch extends StatelessWidget {
       builder: (context, enabled, _) => SwitchListTile(
         value: enabled,
         onChanged: SnowSetting.set,
-        secondary: const Icon(LucideIcons.snowflake, color: AppColors.primaryBlue),
+        secondary: Icon(
+          LucideIcons.snowflake,
+          color: dkFg(AppColors.primaryBlue),
+        ),
         title: Text(
           tr('Барфи зимистона'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
+            color: dkFg(AppColors.textPrimary),
           ),
         ),
       ),

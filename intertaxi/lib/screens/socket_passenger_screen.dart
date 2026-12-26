@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:async';
@@ -109,7 +110,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('Брон тасдиқ шуд!')),
-          backgroundColor: Colors.green,
+          backgroundColor: dkBg(Colors.green),
         ),
       );
     });
@@ -118,7 +119,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
+      ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: dkBg(Colors.red)));
     });
   }
 
@@ -163,7 +164,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error: $e'), backgroundColor: dkBg(Colors.red)),
         );
       }
     }
@@ -186,18 +187,18 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: dkPage(Colors.white),
       appBar: AppBar(
         title: Text('Musofir - ${widget.passengerName}'),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: GlassColors.textPrimary,
+        foregroundColor: dkFg(GlassColors.textPrimary),
         elevation: 0,
         scrolledUnderElevation: 0,
         flexibleSpace: ClipRect(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-            child: Container(color: Colors.white.withValues(alpha: 0.06)),
+            child: Container(color: dkBg(Colors.white.withValues(alpha: 0.06))),
           ),
         ),
         actions: [
@@ -205,11 +206,11 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
             padding: const EdgeInsets.only(right: 16),
             child: Row(
               children: [
-                Icon(AppIcons.circle, size: 10, color: _statusColor),
+                Icon(AppIcons.circle, size: 10, color: dkFg(_statusColor)),
                 const SizedBox(width: 4),
                 Text(
                   _status,
-                  style: TextStyle(fontSize: 12, color: _statusColor),
+                  style: TextStyle(fontSize: 12, color: dkFg(_statusColor)),
                 ),
               ],
             ),
@@ -238,24 +239,24 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
       radius: 18,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       padding: const EdgeInsets.all(14),
-      fillColor: GlassColors.warning.withValues(alpha: 0.16),
+      fillColor: dkBg(GlassColors.warning.withValues(alpha: 0.16)),
       borderOpacity: 0.45,
       child: Column(
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.warning_amber,
-                color: GlassColors.warning,
+                color: dkFg(GlassColors.warning),
                 size: 20,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Socket.IO disconnected',
                   style: TextStyle(
                     fontSize: 12,
-                    color: GlassColors.textPrimary,
+                    color: dkFg(GlassColors.textPrimary),
                   ),
                 ),
               ),
@@ -324,13 +325,13 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
   ) {
     return TextField(
       controller: c,
-      style: const TextStyle(fontSize: 14, color: GlassColors.textPrimary),
-      cursorColor: GlassColors.accentSky,
+      style: TextStyle(fontSize: 14, color: dkFg(GlassColors.textPrimary)),
+      cursorColor: dkFg(GlassColors.accentSky),
       decoration: glassInputDecoration(
         hintText: label,
         dense: true,
         radius: 12,
-        prefixIcon: Icon(icon, color: color, size: 20),
+        prefixIcon: Icon(icon, color: dkFg(color), size: 20),
       ),
     );
   }
@@ -343,20 +344,20 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           Icon(
             AppIcons.directions_car_outlined,
             size: 64,
-            color: Colors.white.withValues(alpha: 0.35),
+            color: dkFg(Colors.white.withValues(alpha: 0.35)),
           ),
           const SizedBox(height: 16),
           Text(
             _isConnected ? tr('Сафар ёфт нашуд') : tr('Пайваст нест'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
-              color: GlassColors.textSecondary,
+              color: dkFg(GlassColors.textSecondary),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             _isConnected ? tr('Интизори ронандагон...') : tr('«Боркунӣ»-ро пахш кунед'),
-            style: const TextStyle(fontSize: 14, color: GlassColors.textMuted),
+            style: TextStyle(fontSize: 14, color: dkFg(GlassColors.textMuted)),
           ),
           if (!_isConnected) ...[
             const SizedBox(height: 16),
@@ -438,13 +439,13 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                     gradient: GlassGradients.accent,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.3),
+                      color: dkLine(Colors.white.withValues(alpha: 0.3)),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     AppIcons.person_rounded,
                     size: 24,
-                    color: GlassColors.textPrimary,
+                    color: dkFg(GlassColors.textPrimary),
                   ),
                 ),
               ),
@@ -458,26 +459,26 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                       dName.isEmpty ? tr('Ронанда') : dName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: GlassColors.textPrimary,
+                        color: dkFg(GlassColors.textPrimary),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           AppIcons.phone_rounded,
                           size: 13,
-                          color: GlassColors.textMuted,
+                          color: dkFg(GlassColors.textMuted),
                         ),
                         const SizedBox(width: 5),
                         Text(
                           dPhone.isEmpty ? '—' : dPhone,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: GlassColors.textSecondary,
+                            color: dkFg(GlassColors.textSecondary),
                           ),
                         ),
                       ],
@@ -495,21 +496,21 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF22C55E),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFF22C55E)),
                   shape: BoxShape.circle,
                 ),
               ),
               Container(
                 width: 2,
                 height: 14,
-                color: Colors.white.withValues(alpha: 0.35),
+                color: dkBg(Colors.white.withValues(alpha: 0.35)),
               ),
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEF4444),
+                decoration: BoxDecoration(
+                  color: dkBg(Color(0xFFEF4444)),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -519,10 +520,10 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                   AppLocalizations.translate('Масир: аз {from} то {to}', {'from': tr(from), 'to': tr(to)}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: GlassColors.textPrimary,
+                    color: dkFg(GlassColors.textPrimary),
                   ),
                 ),
               ),
@@ -532,18 +533,18 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           // Available seats (Ҷои нишаст) + "Подробно" button.
           Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.event_seat_rounded,
                 size: 16,
-                color: GlassColors.accentSky,
+                color: dkFg(GlassColors.accentSky),
               ),
               const SizedBox(width: 5),
               Text(
                 AppLocalizations.translate('Ҷои нишаст: {seats}', {'seats': seats}),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.textSecondary,
+                  color: dkFg(GlassColors.textSecondary),
                 ),
               ),
               const Spacer(),

@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/material.dart';
@@ -99,8 +100,8 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.8,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
+      decoration: BoxDecoration(
+        color: dkBg(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -144,16 +145,16 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.resolveWith((states) =>
                     states.contains(WidgetState.selected)
-                        ? _kPrimaryAccent
-                        : const Color(0xFFEAF1FF),
+                        ? dkAccent(_kPrimaryAccent)
+                        : dkBg(const Color(0xFFEAF1FF)),
                   ),
                   foregroundColor: WidgetStateProperty.resolveWith((states) =>
                     states.contains(WidgetState.selected)
-                        ? Colors.white
-                        : const Color(0xFF2452B8),
+                        ? dkOn(Colors.white)
+                        : dkFg(const Color(0xFF2452B8)),
                   ),
                   side: WidgetStateProperty.all(
-                    const BorderSide(color: Color(0xFFD5E2FF)),
+                    BorderSide(color: dkLine(Color(0xFFD5E2FF))),
                   ),
                   shape: WidgetStateProperty.all(
                     RoundedRectangleBorder(
@@ -177,7 +178,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                     height: 24,
                     margin: const EdgeInsets.only(top: 2),
                     decoration: BoxDecoration(
-                      color: _kPrimaryAccent,
+                      color: dkBg(_kPrimaryAccent),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -188,10 +189,10 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                       children: [
                         Text(
                           widget.title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color: dkFg(AppColors.textPrimary),
                             letterSpacing: -0.3,
                           ),
                         ),
@@ -200,7 +201,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                           tr('Шаҳр ё ноҳияро интихоб кунед'),
                           style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: dkFg(AppColors.textSecondary),
                           ),
                         ),
                       ],
@@ -211,9 +212,9 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(AppIcons.close_rounded, size: 20),
-                    color: Colors.grey[600],
+                    color: dkFgN(Colors.grey[600]),
                     style: IconButton.styleFrom(
-                      backgroundColor: Colors.grey[100],
+                      backgroundColor: dkBgN(Colors.grey[100]),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -230,36 +231,36 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
               ),
               child: TextField(
                 onChanged: (value) => setState(() => _query = value),
-                cursorColor: _kPrimaryAccent,
+                cursorColor: dkFg(_kPrimaryAccent),
                 decoration: InputDecoration(
                   hintText: tr('Ҷустуҷӯи шаҳр ё ноҳия...'),
                   hintStyle: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textTertiary,
+                    color: dkFg(AppColors.textTertiary),
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     AppIcons.search_rounded,
-                    color: _kPrimaryAccent,
+                    color: dkFg(_kPrimaryAccent),
                   ),
                   isDense: true,
                   filled: true,
-                  fillColor: Colors.grey[50],
+                  fillColor: dkBgN(Colors.grey[50]),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: Colors.grey[200]!),
+                    borderSide: BorderSide(color: dkLine(Colors.grey[200]!)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: Colors.grey[200]!),
+                    borderSide: BorderSide(color: dkLine(Colors.grey[200]!)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: _kPrimaryAccent,
+                    borderSide: BorderSide(
+                      color: dkLine(_kPrimaryAccent),
                       width: 1.5,
                     ),
                   ),
@@ -313,7 +314,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                 Icon(
                   AppIcons.search_off_rounded,
                   size: 48,
-                  color: Colors.grey[400],
+                  color: dkFgN(Colors.grey[400]),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -321,7 +322,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: Colors.grey[600],
+                    color: dkFgN(Colors.grey[600]),
                   ),
                 ),
               ],
@@ -437,7 +438,7 @@ class _CityTileState extends State<_CityTile> {
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       child: Material(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: widget.onTap,
@@ -449,12 +450,12 @@ class _CityTileState extends State<_CityTile> {
           highlightColor: _kPrimaryAccent.withValues(alpha: 0.05),
           child: Ink(
             decoration: BoxDecoration(
-              color: isSelected
+              color: dkBg(isSelected
                   ? _kPrimaryAccent.withValues(alpha: 0.08)
-                  : Colors.white,
+                  : Colors.white),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isSelected ? _kPrimaryAccent : Colors.grey[200]!,
+                color: dkLine(isSelected ? _kPrimaryAccent : Colors.grey[200]!),
                 width: isSelected ? 1.5 : 1,
               ),
               boxShadow: [
@@ -474,13 +475,13 @@ class _CityTileState extends State<_CityTile> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: _kPrimaryAccent.withValues(alpha: 0.1),
+                      color: dkBg(_kPrimaryAccent.withValues(alpha: 0.1)),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       AppIcons.location_on_rounded,
                       size: 18,
-                      color: _kPrimaryAccent,
+                      color: dkFg(_kPrimaryAccent),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -492,15 +493,15 @@ class _CityTileState extends State<_CityTile> {
                         fontWeight: isSelected
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        color: isSelected ? _kPrimaryAccent : Colors.black87,
+                        color: dkFg(isSelected ? _kPrimaryAccent : Colors.black87),
                       ),
                     ),
                   ),
                   if (isSelected)
-                    const Icon(
+                    Icon(
                       AppIcons.check_circle_rounded,
                       size: 20,
-                      color: _kPrimaryAccent,
+                      color: dkFg(_kPrimaryAccent),
                     ),
                 ],
               ),

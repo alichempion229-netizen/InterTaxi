@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import '../widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:convert';
@@ -267,14 +268,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0052CC), Color(0xFF0066FF), Color(0xFF4D94FF)],
+          colors: [dkCard(Color(0xFF0052CC)), dkCard(Color(0xFF0066FF)), dkCard(Color(0xFF4D94FF))],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0066FF).withValues(alpha: 0.35),
+            color: dkShadow(const Color(0xFF0066FF)).withValues(alpha: 0.35),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -293,7 +294,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 150,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: dkBg(Colors.white.withValues(alpha: 0.08)),
                 ),
               ),
             ),
@@ -305,7 +306,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 130,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.06),
+                  color: dkBg(Colors.white.withValues(alpha: 0.06)),
                 ),
               ),
             ),
@@ -326,11 +327,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             // Name — strongest hierarchy level.
                             Text(
                               _displayName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
-                                color: Colors.white,
+                                color: dkFg(Colors.white),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -342,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.7),
+                                color: dkFg(Colors.white.withValues(alpha: 0.7)),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -352,7 +353,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 Icon(
                                   AppIcons.phone_rounded,
                                   size: 14,
-                                  color: Colors.white.withValues(alpha: 0.85),
+                                  color: dkFg(Colors.white.withValues(alpha: 0.85)),
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
@@ -361,9 +362,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
-                                      color: Colors.white.withValues(
+                                      color: dkFg(Colors.white.withValues(
                                         alpha: 0.85,
-                                      ),
+                                      )),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -402,12 +403,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         height: 36,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: dkBg(Colors.white.withValues(alpha: 0.2)),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           AppIcons.edit_rounded,
                           size: 18,
-                          color: Colors.white,
+                          color: dkFg(Colors.white),
                         ),
                       ),
                     ],
@@ -436,22 +437,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // White ring around the avatar for contrast on the gradient.
           Container(
             padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: dkBg(Colors.white),
               shape: BoxShape.circle,
             ),
             child: CircleAvatar(
               radius: 32,
-              backgroundColor: Colors.white.withValues(alpha: 0.25),
+              backgroundColor: dkBg(Colors.white.withValues(alpha: 0.25)),
               backgroundImage: hasAvatar ? FileImage(File(_avatarPath)) : null,
               // Graceful fallback to the icon if the file vanished.
               onBackgroundImageError: hasAvatar ? (_, __) {} : null,
               child: hasAvatar
                   ? null
-                  : const Icon(
+                  : Icon(
                       AppIcons.person_rounded,
                       size: 36,
-                      color: Colors.white,
+                      color: dkFg(Colors.white),
                     ),
             ),
           ),
@@ -461,9 +462,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: dkBg(Colors.white),
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF0066FF), width: 1.5),
+                border: Border.all(color: dkLine(Color(0xFF0066FF)), width: 1.5),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.15),
@@ -472,10 +473,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 AppIcons.photo_camera_rounded,
                 size: 14,
-                color: Color(0xFF0066FF),
+                color: dkFg(Color(0xFF0066FF)),
               ),
             ),
           ),
@@ -490,17 +491,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
+        color: dkBg(Colors.white.withValues(alpha: 0.18)),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.15),
+          color: dkLine(Colors.white.withValues(alpha: 0.15)),
           width: 1,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Colors.white),
+          Icon(icon, size: 14, color: dkFg(Colors.white)),
           const SizedBox(width: 5),
           // Shrinks only when a long translation would overflow.
           Flexible(
@@ -508,10 +509,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               fit: BoxFit.scaleDown,
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: dkFg(Colors.white),
                 ),
               ),
             ),
@@ -526,7 +527,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildMenuCard({required List<Widget> children}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -551,7 +552,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       thickness: 1,
       indent: 72,
       endIndent: 16,
-      color: Colors.grey[100],
+      color: dkLineN(Colors.grey[100]),
     );
   }
 
@@ -579,26 +580,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0066FF).withValues(alpha: 0.08),
+                  color: dkBg(const Color(0xFF0066FF).withValues(alpha: 0.08)),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 22, color: const Color(0xFF0066FF)),
+                child: Icon(icon, size: 22, color: dkFg(Color(0xFF0066FF))),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
                   readableLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 AppIcons.chevron_right_rounded,
                 size: 22,
-                color: Colors.grey,
+                color: dkFg(Colors.grey),
               ),
             ],
           ),
@@ -639,8 +640,8 @@ class _DetailsSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
+      decoration: BoxDecoration(
+        color: dkBg(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -656,7 +657,7 @@ class _DetailsSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.gray300,
+                color: dkBg(AppColors.gray300),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -668,7 +669,7 @@ class _DetailsSheet extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: dkFg(AppColors.textPrimary),
               ),
             ),
           ),
@@ -738,13 +739,13 @@ class _DetailsSheet extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.offWhite,
+        color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: dkLine(AppColors.cardBorder)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.primaryBlue),
+          Icon(icon, size: 20, color: dkFg(AppColors.primaryBlue)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -752,18 +753,18 @@ class _DetailsSheet extends StatelessWidget {
               children: [
                 Text(
                   AppLocalizations.translate(label),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textTertiary,
+                    color: dkFg(AppColors.textTertiary),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value.isEmpty ? '—' : value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
               ],
@@ -875,8 +876,8 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
+      decoration: BoxDecoration(
+        color: dkBg(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -892,7 +893,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.gray300,
+                color: dkBg(AppColors.gray300),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -907,7 +908,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: dkFg(AppColors.textPrimary),
                     ),
                   ),
                 ),
@@ -915,9 +916,9 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                   IconButton(
                     onPressed: _clearHistory,
                     tooltip: tr('Тоза кардани таърих'),
-                    icon: const Icon(
+                    icon: Icon(
                       AppIcons.delete_outline_rounded,
-                      color: AppColors.error,
+                      color: dkFg(AppColors.error),
                     ),
                   ),
               ],
@@ -931,8 +932,8 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primaryBlue),
+      return Center(
+        child: CircularProgressIndicator(color: dkFg(AppColors.primaryBlue)),
       );
     }
     if (_trips.isEmpty) {
@@ -946,7 +947,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                 Icon(
                   AppIcons.history_rounded,
                   size: 56,
-                  color: Colors.grey[400],
+                  color: dkFgN(Colors.grey[400]),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -954,14 +955,14 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   tr('Таърихи сафарҳои шумо дар ин ҷо нишон дода мешавад'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[600])),
                 ),
               ],
             ),
@@ -987,28 +988,28 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.offWhite,
+        color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: dkLine(AppColors.cardBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.trip_origin_rounded,
                 size: 14,
-                color: AppColors.success,
+                color: dkFg(AppColors.success),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   tr(trip.fromLocation),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1019,19 +1020,19 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
           const SizedBox(height: 2),
           Row(
             children: [
-              const Icon(
+              Icon(
                 AppIcons.location_on_rounded,
                 size: 14,
-                color: AppColors.error,
+                color: dkFg(AppColors.error),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   tr(trip.toLocation),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1044,35 +1045,35 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
             children: [
               Text(
                 trip.price,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primaryBlue,
+                  color: dkFg(AppColors.primaryBlue),
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 tr('{seats} ҷой', {'seats': trip.seats}),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: dkFg(AppColors.textSecondary),
                 ),
               ),
               const Spacer(),
               Text(
                 _formatDate(trip.createdAt),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: AppColors.textTertiary,
+                  color: dkFg(AppColors.textTertiary),
                 ),
               ),
               IconButton(
                 onPressed: () => _deleteTrip(trip),
                 tooltip: tr('Нест кардан'),
-                icon: const Icon(
+                icon: Icon(
                   AppIcons.delete_outline_rounded,
                   size: 19,
-                  color: AppColors.error,
+                  color: dkFg(AppColors.error),
                 ),
               ),
             ],
@@ -1167,8 +1168,8 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
+      decoration: BoxDecoration(
+        color: dkBg(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -1184,7 +1185,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.gray300,
+                color: dkBg(AppColors.gray300),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1196,7 +1197,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: dkFg(AppColors.textPrimary),
               ),
             ),
           ),
@@ -1208,8 +1209,8 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primaryBlue),
+      return Center(
+        child: CircularProgressIndicator(color: dkFg(AppColors.primaryBlue)),
       );
     }
     return ListView(
@@ -1230,12 +1231,12 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
                 Icon(
                   AppIcons.favorite_rounded,
                   size: 48,
-                  color: Colors.grey[400],
+                  color: dkFgN(Colors.grey[400]),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   tr('Ҳанӯз шаҳре илова нашудааст'),
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[600])),
                 ),
               ],
             ),
@@ -1250,21 +1251,21 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.lightBlue,
+        color: dkBg(AppColors.lightBlue),
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
         onTap: _addFavorite,
-        leading: const Icon(
+        leading: Icon(
           AppIcons.add_circle_rounded,
-          color: AppColors.primaryBlue,
+          color: dkFg(AppColors.primaryBlue),
         ),
         title: Text(
           tr('Илова кардани шаҳр'),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: AppColors.primaryBlue,
+            color: dkFg(AppColors.primaryBlue),
           ),
         ),
       ),
@@ -1275,30 +1276,30 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.offWhite,
+        color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: dkLine(AppColors.cardBorder)),
       ),
       child: ListTile(
-        leading: const Icon(
+        leading: Icon(
           AppIcons.location_on_rounded,
           size: 20,
-          color: AppColors.primaryBlue,
+          color: dkFg(AppColors.primaryBlue),
         ),
         title: Text(
           tr(city),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
+            color: dkFg(AppColors.textPrimary),
           ),
         ),
         trailing: IconButton(
           onPressed: () => _removeFavorite(city),
-          icon: const Icon(
+          icon: Icon(
             AppIcons.delete_outline_rounded,
             size: 20,
-            color: AppColors.error,
+            color: dkFg(AppColors.error),
           ),
           tooltip: tr('Тоза кардан'),
         ),
@@ -1361,7 +1362,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               tr('Баромадан'),
-              style: TextStyle(color: AppColors.error),
+              style: TextStyle(color: dkFg(AppColors.error)),
             ),
           ),
         ],
@@ -1397,8 +1398,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.white,
+      decoration: BoxDecoration(
+        color: dkBg(AppColors.white),
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -1418,7 +1419,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.gray300,
+                  color: dkBg(AppColors.gray300),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1435,13 +1436,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      AppColors.primaryBlue.withValues(alpha: 0.06),
-                      AppColors.primaryBlue.withValues(alpha: 0.14),
+                      dkCard(AppColors.primaryBlue.withValues(alpha: 0.06)),
+                      dkCard(AppColors.primaryBlue.withValues(alpha: 0.14)),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                    color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
                     width: 1,
                   ),
                 ),
@@ -1450,7 +1451,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
               ),
@@ -1462,23 +1463,23 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+                  color: dkFg(AppColors.textTertiary),
                 ),
               ),
             ),
             SwitchListTile(
               value: _notificationsEnabled,
               onChanged: _toggleNotifications,
-              secondary: const Icon(
+              secondary: Icon(
                 AppIcons.notifications_rounded,
-                color: AppColors.primaryBlue,
+                color: dkFg(AppColors.primaryBlue),
               ),
               title: Text(
                 tr('Хабарномаҳо'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
+                  color: dkFg(AppColors.textPrimary),
                 ),
               ),
             ),
@@ -1490,34 +1491,35 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+                  color: dkFg(AppColors.textTertiary),
                 ),
               ),
             ),
             const LanguageSelector(),
             const SnowSwitch(),
+            const ThemeSwitch(),
             const Divider(height: 24, indent: 16, endIndent: 16),
             ListTile(
               onTap: _logout,
-              leading: const Icon(
+              leading: Icon(
                 AppIcons.logout_rounded,
-                color: AppColors.error,
+                color: dkFg(AppColors.error),
               ),
               title: Text(
                 tr('Баромадан'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.error,
+                  color: dkFg(AppColors.error),
                 ),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Center(
                 child: Text(
                   'InterTaxi • v1.0.0',
-                  style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+                  style: TextStyle(fontSize: 12, color: dkFg(AppColors.textTertiary)),
                 ),
               ),
             ),

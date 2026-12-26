@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:io';
@@ -29,13 +30,13 @@ Future<ImageSource?> showAvatarSourcePicker(BuildContext context) {
         filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.96),
+            color: dkBg(Colors.white.withValues(alpha: 0.96)),
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(LightGlassRadius.panel),
             ),
             border: Border(
               top: BorderSide(
-                color: LightGlassColors.glassBorderSubtle,
+                color: dkLine(LightGlassColors.glassBorderSubtle),
                 width: 1.2,
               ),
             ),
@@ -50,7 +51,7 @@ Future<ImageSource?> showAvatarSourcePicker(BuildContext context) {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: LightGlassColors.textMuted,
+                      color: dkBg(LightGlassColors.textMuted),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -62,36 +63,36 @@ Future<ImageSource?> showAvatarSourcePicker(BuildContext context) {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: LightGlassColors.textPrimary,
+                      color: dkFg(LightGlassColors.textPrimary),
                     ),
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     AppIcons.photo_library_rounded,
-                    color: LightGlassColors.primaryBlue,
+                    color: dkFg(LightGlassColors.primaryBlue),
                   ),
                   title: Text(
                     AppLocalizations.translate('Галерея'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: LightGlassColors.textPrimary,
+                      color: dkFg(LightGlassColors.textPrimary),
                     ),
                   ),
                   onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
                 ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     AppIcons.photo_camera_rounded,
-                    color: LightGlassColors.primaryBlue,
+                    color: dkFg(LightGlassColors.primaryBlue),
                   ),
                   title: Text(
                     AppLocalizations.translate('Камера'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: LightGlassColors.textPrimary,
+                      color: dkFg(LightGlassColors.textPrimary),
                     ),
                   ),
                   onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
@@ -242,9 +243,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
               height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: LightGlassColors.lightBlue,
+                color: dkBg(LightGlassColors.lightBlue),
                 border: Border.all(
-                  color: LightGlassColors.glassBorderSubtle,
+                  color: dkLine(LightGlassColors.glassBorderSubtle),
                   width: 1.5,
                 ),
                 image: hasAvatar
@@ -256,10 +257,10 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
               ),
               child: hasAvatar
                   ? null
-                  : const Icon(
+                  : Icon(
                       AppIcons.person_rounded,
                       size: 46,
-                      color: LightGlassColors.primaryBlue,
+                      color: dkFg(LightGlassColors.primaryBlue),
                     ),
             ),
             Positioned(
@@ -267,14 +268,14 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
               bottom: 0,
               child: Container(
                 padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(
-                  gradient: LightGlassGradients.primary,
+                decoration: BoxDecoration(
+                  gradient: dkPrimaryGradient,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   AppIcons.photo_camera_rounded,
                   size: 14,
-                  color: Colors.white,
+                  color: dkOn(Colors.white),
                 ),
               ),
             ),
@@ -347,13 +348,13 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
           filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.97),
+              color: dkBg(Colors.white.withValues(alpha: 0.97)),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(LightGlassRadius.panel),
               ),
               border: Border(
                 top: BorderSide(
-                  color: LightGlassColors.glassBorderSubtle,
+                  color: dkLine(LightGlassColors.glassBorderSubtle),
                   width: 1.2,
                 ),
               ),
@@ -371,7 +372,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: LightGlassColors.textMuted,
+                          color: dkBg(LightGlassColors.textMuted),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -384,7 +385,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: LightGlassColors.textPrimary,
+                        color: dkFg(LightGlassColors.textPrimary),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -393,9 +394,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                     LightGlassTextField(
                       controller: _nameController,
                       label: AppLocalizations.translate('Ному насаб'),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         AppIcons.person_rounded,
-                        color: LightGlassColors.primaryBlue,
+                        color: dkFg(LightGlassColors.primaryBlue),
                       ),
                       validator: (v) =>
                           (v == null ||
@@ -410,9 +411,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                         'Рақами телефон',
                       ),
                       keyboardType: TextInputType.phone,
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         AppIcons.phone_rounded,
-                        color: LightGlassColors.primaryBlue,
+                        color: dkFg(LightGlassColors.primaryBlue),
                       ),
                       validator: (v) =>
                           (v == null ||
@@ -423,16 +424,16 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
                       initialValue: _selectedGender,
-                      dropdownColor: Colors.white,
-                      style: const TextStyle(
-                        color: LightGlassColors.textPrimary,
+                      dropdownColor: dkBg(Colors.white),
+                      style: TextStyle(
+                        color: dkFg(LightGlassColors.textPrimary),
                         fontSize: 15,
                       ),
                       decoration: InputDecoration(
                         labelText: AppLocalizations.translate('Ҷинс'),
-                        prefixIcon: const Icon(
+                        prefixIcon: Icon(
                           AppIcons.wc_rounded,
-                          color: LightGlassColors.primaryBlue,
+                          color: dkFg(LightGlassColors.primaryBlue),
                         ),
                       ),
                       items: [
@@ -441,7 +442,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                           child: Text(
                             AppLocalizations.translate('Мард'),
                             style: TextStyle(
-                              color: LightGlassColors.textPrimary,
+                              color: dkFg(LightGlassColors.textPrimary),
                             ),
                           ),
                         ),
@@ -450,7 +451,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                           child: Text(
                             AppLocalizations.translate('Зан'),
                             style: TextStyle(
-                              color: LightGlassColors.textPrimary,
+                              color: dkFg(LightGlassColors.textPrimary),
                             ),
                           ),
                         ),
@@ -468,9 +469,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                         'Соли таваллуд',
                       ),
                       keyboardType: TextInputType.number,
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         AppIcons.cake_rounded,
-                        color: LightGlassColors.primaryBlue,
+                        color: dkFg(LightGlassColors.primaryBlue),
                       ),
                       validator: (v) {
                         final raw = v?.trim() ?? '';

@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
@@ -487,7 +488,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     onPressed: () => setDialogState(() => rating = index + 1),
                     icon: Icon(
                       index < rating ? AppIcons.star : AppIcons.star_border,
-                      color: Colors.amber,
+                      color: dkFg(Colors.amber),
                     ),
                   ),
                 ),
@@ -612,14 +613,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
     if (_isLoading && _currentIndex != 2) {
       return SnowOverlay(child: Scaffold(
-        backgroundColor: const Color(0xFFF4F8FF),
+        backgroundColor: dkPage(Color(0xFFF4F8FF)),
         extendBody: true,
 
         body: Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: Image.asset('assets/background.png', fit: BoxFit.cover),
+              child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
             ),
           Positioned.fill(
             child: SingleChildScrollView(
@@ -639,7 +640,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                         width: 200,
 
                         decoration: BoxDecoration(
-                          color: Colors.grey[200],
+                          color: dkBgN(Colors.grey[200]),
 
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -654,7 +655,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                         height: 280,
 
                         decoration: BoxDecoration(
-                          color: Colors.grey[200],
+                          color: dkBgN(Colors.grey[200]),
 
                           borderRadius: BorderRadius.circular(24),
                         ),
@@ -672,14 +673,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     // Full UI once loading completes
 
     return SnowOverlay(active: _currentIndex != 2, child: Scaffold(
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBody: true,
 
       body: Stack(
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: Image.asset('assets/background.png', fit: BoxFit.cover),
+            child: dkBackdrop(Image.asset('assets/background.png', fit: BoxFit.cover)),
           ),
           Positioned.fill(
             child: AnimatedTabBody(
@@ -740,23 +741,23 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
 
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
 
                 end: Alignment.bottomRight,
 
                 colors: [
-                  Color(0xFF0052CC),
+                  dkCard(Color(0xFF0052CC)),
 
-                  Color(0xFF0066FF),
+                  dkCard(Color(0xFF0066FF)),
 
-                  Color(0xFF4D94FF),
+                  dkCard(Color(0xFF4D94FF)),
                 ],
               ),
 
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0066FF).withValues(alpha: 0.30),
+                  color: dkShadow(const Color(0xFF0066FF)).withValues(alpha: 0.30),
 
                   blurRadius: 20,
 
@@ -784,7 +785,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
 
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: dkBg(Colors.white.withValues(alpha: 0.08)),
                       ),
                     ),
                   ),
@@ -802,7 +803,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
 
-                        color: Colors.white.withValues(alpha: 0.06),
+                        color: dkBg(Colors.white.withValues(alpha: 0.06)),
                       ),
                     ),
                   ),
@@ -817,9 +818,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: dkBg(Colors.white.withValues(alpha: 0.15)),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white24),
+                          border: Border.all(color: dkLine(Colors.white24)),
                         ),
                         child: Column(
                           children: [
@@ -841,10 +842,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                     height: 18,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(2),
-                                      gradient: const LinearGradient(
+                                      gradient: LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
-                                        colors: [Colors.white38, Colors.white],
+                                        colors: [dkCard(Colors.white38), dkCard(Colors.white)],
                                       ),
                                     ),
                                   ),
@@ -880,13 +881,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   onPressed:
                                       _isSearching ? null : _handleSearch,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF0052CC),
-                                    disabledBackgroundColor: Colors.white
-                                        .withValues(alpha: 0.7),
-                                    disabledForegroundColor: const Color(
+                                    backgroundColor: dkAccent(Colors.white),
+                                    foregroundColor: dkOn(Color(0xFF0052CC)),
+                                    disabledBackgroundColor: dkAccent(Colors.white
+                                        .withValues(alpha: 0.7)),
+                                    disabledForegroundColor: dkOn(const Color(
                                       0xFF0052CC,
-                                    ).withValues(alpha: 0.5),
+                                    ).withValues(alpha: 0.5)),
                                     elevation: 0,
                                     padding: EdgeInsets.zero,
                                     minimumSize: Size.zero,
@@ -907,7 +908,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                         child: child,
                                       ),
                                       child: _isSearching
-                                          ? const SizedBox(
+                                          ? SizedBox(
                                               key: ValueKey(
                                                 'search-button-spinner',
                                               ),
@@ -915,10 +916,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                               height: 26,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 3,
-                                                color: Color(0xFF0066FF),
-                                                backgroundColor: Color(
+                                                color: dkOn(Color(0xFF0066FF)),
+                                                backgroundColor: dkAccent(Color(
                                                   0x330066FF,
-                                                ),
+                                                )),
                                               ),
                                             )
                                           : FittedBox(
@@ -957,10 +958,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 width: 46,
                                 height: 46,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
+                                  color: dkBg(Colors.white.withValues(alpha: 0.16)),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.4),
+                                    color: dkLine(Colors.white.withValues(alpha: 0.4)),
                                   ),
                                 ),
                                 child: IconButton(
@@ -976,10 +977,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                     _fromCity = _toCity;
                                     _toCity = from;
                                   }),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     AppIcons.swap_vert_rounded,
                                     size: 22,
-                                    color: Colors.white,
+                                    color: dkFg(Colors.white),
                                   ),
                                 ),
                               ),
@@ -1016,13 +1017,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0B5CFF), Color(0xFF2D8CFF)],
+          gradient: LinearGradient(
+            colors: [dkCard(Color(0xFF0B5CFF)), dkCard(Color(0xFF2D8CFF))],
           ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0B5CFF).withValues(alpha: 0.22),
+              color: dkShadow(const Color(0xFF0B5CFF)).withValues(alpha: 0.22),
               blurRadius: 16,
               offset: const Offset(0, 7),
             ),
@@ -1030,9 +1031,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               AppIcons.notifications_active_rounded,
-              color: Colors.white,
+              color: dkFg(Colors.white),
               size: 28,
             ),
             const SizedBox(width: 12),
@@ -1040,15 +1041,15 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               child: Text(
                 tr('Паёми нав аз ронанда омад'),
                 style: TextStyle(
-                  color: Colors.white,
+                  color: dkFg(Colors.white),
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               AppIcons.arrow_forward_ios_rounded,
-              color: Colors.white70,
+              color: dkFg(Colors.white70),
               size: 16,
             ),
           ],
@@ -1570,11 +1571,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.green,
+              color: dkBg(Colors.green),
 
               shape: BoxShape.circle,
 
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: dkLine(Colors.white), width: 3),
 
               boxShadow: [
                 BoxShadow(
@@ -1587,12 +1588,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ],
             ),
 
-            child: const Icon(
+            child: Icon(
               AppIcons.trip_origin_rounded,
 
               size: 20,
 
-              color: Colors.white,
+              color: dkFg(Colors.white),
             ),
           ),
         ),
@@ -1610,11 +1611,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.red,
+              color: dkBg(Colors.red),
 
               shape: BoxShape.circle,
 
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: dkLine(Colors.white), width: 3),
 
               boxShadow: [
                 BoxShadow(
@@ -1627,12 +1628,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ],
             ),
 
-            child: const Icon(
+            child: Icon(
               AppIcons.location_on_rounded,
 
               size: 20,
 
-              color: Colors.white,
+              color: dkFg(Colors.white),
             ),
           ),
         ),
@@ -1654,11 +1655,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: dkBg(Colors.white),
 
               shape: BoxShape.circle,
 
-              border: Border.all(color: const Color(0xFF1E56EC), width: 3),
+              border: Border.all(color: dkLine(Color(0xFF1E56EC)), width: 3),
 
               boxShadow: [
                 BoxShadow(
@@ -1671,12 +1672,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ],
             ),
 
-            child: const Icon(
+            child: Icon(
               AppIcons.navigation_rounded,
 
               size: 20,
 
-              color: Color(0xFF1E56EC),
+              color: dkFg(Color(0xFF1E56EC)),
             ),
           ),
         ),
@@ -1697,7 +1698,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
 
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
 
         borderRadius: BorderRadius.circular(16),
 
@@ -1720,17 +1721,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             height: 42,
 
             decoration: BoxDecoration(
-              color: const Color(0xFF0066FF).withValues(alpha: 0.08),
+              color: dkBg(const Color(0xFF0066FF).withValues(alpha: 0.08)),
 
               borderRadius: BorderRadius.circular(12),
             ),
 
-            child: const Icon(
+            child: Icon(
               AppIcons.route_rounded,
 
               size: 22,
 
-              color: Color(0xFF0066FF),
+              color: dkFg(Color(0xFF0066FF)),
             ),
           ),
 
@@ -1749,7 +1750,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                     fontWeight: FontWeight.w700,
 
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
 
@@ -1763,9 +1764,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   style: TextStyle(
                     fontSize: 12,
 
-                    color: hasRoute
+                    color: dkFgN(hasRoute
                         ? const Color(0xFF0066FF)
-                        : Colors.grey[600],
+                        : Colors.grey[600]),
 
                     fontWeight: hasRoute ? FontWeight.w600 : FontWeight.normal,
                   ),
@@ -1776,7 +1777,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
           // Route loading indicator while OSRM geometry is being fetched.
           if (_isLoadingRouteGeometry)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 8),
 
               child: SizedBox(
@@ -1787,7 +1788,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
 
-                  color: Color(0xFF1E56EC),
+                  color: dkFg(Color(0xFF1E56EC)),
                 ),
               ),
             ),
@@ -1816,7 +1817,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -1893,7 +1894,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// Vertical separator between the stat chips.
 
   Widget _buildStatDivider() {
-    return Container(width: 1, height: 40, color: Colors.grey[200]);
+    return Container(width: 1, height: 40, color: dkBgN(Colors.grey[200]));
   }
 
   /// A single stat chip: circular blue icon badge + label + bold value.
@@ -1914,12 +1915,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             height: 34,
 
             decoration: BoxDecoration(
-              color: const Color(0xFF1E56EC).withValues(alpha: 0.08),
+              color: dkBg(const Color(0xFF1E56EC).withValues(alpha: 0.08)),
 
               shape: BoxShape.circle,
             ),
 
-            child: Icon(icon, size: 18, color: const Color(0xFF1E56EC)),
+            child: Icon(icon, size: 18, color: dkFg(Color(0xFF1E56EC))),
           ),
 
           const SizedBox(height: 18),
@@ -1927,7 +1928,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Text(
             label,
 
-            style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 10, color: dkFgN(Colors.grey[600])),
 
             maxLines: 1,
 
@@ -1939,12 +1940,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Text(
             value,
 
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
 
               fontWeight: FontWeight.bold,
 
-              color: Color(0xFF1E56EC),
+              color: dkFg(Color(0xFF1E56EC)),
             ),
 
             maxLines: 1,
@@ -1981,7 +1982,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
+            Icon(icon, size: 20, color: dkFg(color)),
 
             const SizedBox(width: 12),
 
@@ -2016,7 +2017,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
-                      color: hasValue ? Colors.white : Colors.white70,
+                      color: dkFg(hasValue ? Colors.white : Colors.white70),
                     ),
                   ),
                 ),
@@ -2024,20 +2025,20 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             ),
 
             if (hasValue)
-              const Icon(
+              Icon(
                 AppIcons.check_circle_rounded,
 
                 size: 16,
 
-                color: Colors.white,
+                color: dkFg(Colors.white),
               ),
 
-            const Icon(
+            Icon(
               AppIcons.arrow_forward_ios_rounded,
 
               size: 14,
 
-              color: Colors.white54,
+              color: dkFg(Colors.white54),
             ),
           ],
         ),
@@ -2283,7 +2284,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                 fontWeight: FontWeight.bold,
 
-                color: Colors.black87,
+                color: dkFg(Colors.black87),
               ),
             ),
 
@@ -2303,9 +2304,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: _searchResults.isEmpty
+                        color: dkFgN(_searchResults.isEmpty
                             ? Colors.grey[600]
-                            : const Color(0xFF1E56EC),
+                            : const Color(0xFF1E56EC)),
                       ),
                     ),
             ),
@@ -2326,11 +2327,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             padding: const EdgeInsets.all(24),
 
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: dkBg(Colors.white),
 
               borderRadius: BorderRadius.circular(16),
 
-              border: Border.all(color: Colors.grey[200]!, width: 1),
+              border: Border.all(color: dkLine(Colors.grey[200]!), width: 1),
             ),
 
             child: Column(
@@ -2340,7 +2341,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                   size: 48,
 
-                  color: Colors.grey[400],
+                  color: dkFgN(Colors.grey[400]),
                 ),
 
                 const SizedBox(height: 12),
@@ -2353,7 +2354,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                     fontWeight: FontWeight.w600,
 
-                    color: Colors.black87,
+                    color: dkFg(Colors.black87),
                   ),
                 ),
 
@@ -2364,7 +2365,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                   textAlign: TextAlign.center,
 
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[600])),
                 ),
 
                 const SizedBox(height: 12),
@@ -2377,9 +2378,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   label: Text(tr('Аз нав кӯшиш')),
 
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0066FF),
+                    backgroundColor: dkBg(Color(0xFF0066FF)),
 
-                    foregroundColor: Colors.white,
+                    foregroundColor: dkOn(Colors.white),
 
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
@@ -2438,9 +2439,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: dkBg(Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!),
+        border: Border.all(color: dkLine(Colors.grey[200]!)),
       ),
       child: Column(
         children: [
@@ -2456,7 +2457,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF26364A),
+              color: dkFg(Color(0xFF26364A)),
             ),
           ),
         ],
@@ -2497,9 +2498,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: dkBg(Colors.white),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: color.withValues(alpha: 0.16)),
+                    border: Border.all(color: dkLine(color.withValues(alpha: 0.16))),
                     boxShadow: [
                       BoxShadow(
                         color: color.withValues(alpha: 0.08),
@@ -2515,7 +2516,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.1),
+                          color: dkBg(color.withValues(alpha: 0.1)),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -2524,7 +2525,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                               : rejected
                               ? AppIcons.close_rounded
                               : AppIcons.hourglass_top_rounded,
-                          color: color,
+                          color: dkFg(color),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2537,7 +2538,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                color: color,
+                                color: dkFg(color),
                               ),
                             ),
                             const SizedBox(height: 5),
@@ -2545,10 +2546,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                               detail.isNotEmpty
                                   ? detail
                                   : tr('Ҷавоби ронанда ҳоло интизор аст.'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13.5,
                                 height: 1.35,
-                                color: Colors.black87,
+                                color: dkFg(Colors.black87),
                               ),
                             ),
                             const SizedBox(height: 7),
@@ -2556,7 +2557,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                               '${tr('${message['from_location'] ?? ''}')} → ${tr('${message['to_location'] ?? ''}')}',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey[600],
+                                color: dkFgN(Colors.grey[600]),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -2577,7 +2578,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
 
         children: [
-          Icon(LucideIcons.messageCircle, size: 64, color: Colors.grey[400]),
+          Icon(LucideIcons.messageCircle, size: 64, color: dkFgN(Colors.grey[400])),
 
           const SizedBox(height: 16),
 
@@ -2589,7 +2590,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
               fontWeight: FontWeight.w600,
 
-              color: Colors.grey[600],
+              color: dkFgN(Colors.grey[600]),
             ),
           ),
 
@@ -2598,7 +2599,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Text(
             tr('Дар ин ҷо паёмҳо пайдо мешаванд'),
 
-            style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+            style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[400])),
           ),
         ],
       ),
@@ -2617,13 +2618,13 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  AppColors.primaryBlue.withValues(alpha: 0.06),
-                  AppColors.primaryBlue.withValues(alpha: 0.14),
+                  dkCard(AppColors.primaryBlue.withValues(alpha: 0.06)),
+                  dkCard(AppColors.primaryBlue.withValues(alpha: 0.14)),
                 ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: AppColors.primaryBlue.withValues(alpha: 0.18),
+                color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
                 width: 1,
               ),
             ),
@@ -2632,7 +2633,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: dkFg(AppColors.textPrimary),
               ),
             ),
           ),
@@ -2640,9 +2641,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           IconButton(
             onPressed: _clearPassengerMessages,
             tooltip: tr('Ҳамаашро тоза кардан'),
-            icon: const Icon(
+            icon: Icon(
               AppIcons.delete_sweep_rounded,
-              color: Color(0xFFD64545),
+              color: dkFg(Color(0xFFD64545)),
             ),
           ),
         ],

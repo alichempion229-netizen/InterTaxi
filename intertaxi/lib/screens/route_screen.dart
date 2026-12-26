@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
@@ -404,7 +405,7 @@ class _RouteScreenState extends State<RouteScreen> {
     // Unknown city в†’ friendly fallback instead of a broken map.
     if (_origin == null || _destination == null) {
       return Scaffold(
-        backgroundColor: AppColors.splashBackground,
+        backgroundColor: dkPage(AppColors.splashBackground),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -412,7 +413,7 @@ class _RouteScreenState extends State<RouteScreen> {
               Icon(
                 AppIcons.location_off_rounded,
                 size: 56,
-                color: Colors.grey[400],
+                color: dkFgN(Colors.grey[400]),
               ),
               const SizedBox(height: 12),
               Text(
@@ -420,7 +421,7 @@ class _RouteScreenState extends State<RouteScreen> {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: dkFg(AppColors.textPrimary),
                 ),
               ),
             ],
@@ -432,7 +433,7 @@ class _RouteScreenState extends State<RouteScreen> {
     return Scaffold(
       // Keep the map's fallback surface solid while tiles are loading or the
       // route page is moving during navigation.
-      backgroundColor: const Color(0xFFF4F8FF),
+      backgroundColor: dkBg(Color(0xFFF4F8FF)),
       extendBody: true,
       body: Stack(
         children: [
@@ -457,7 +458,7 @@ class _RouteScreenState extends State<RouteScreen> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            backgroundColor: const Color(0xFFF4F8FF),
+            backgroundColor: dkBg(Color(0xFFF4F8FF)),
             initialCenter: _origin!,
             initialZoom: 7.5,
             minZoom: 4,
@@ -557,11 +558,11 @@ class _RouteScreenState extends State<RouteScreen> {
                       children: [
                         Text(tr('Аз')),
                         const SizedBox(width: 5),
-                        const Icon(AppIcons.home_rounded, size: 17, color: Color(0xFFFFC107)),
+                        Icon(AppIcons.home_rounded, size: 17, color: dkFg(Color(0xFFFFC107))),
                         const SizedBox(width: 8),
                         Text(tr('то')),
                         const SizedBox(width: 5),
-                        const Icon(AppIcons.trip_origin_rounded, size: 17, color: AppColors.success),
+                        Icon(AppIcons.trip_origin_rounded, size: 17, color: dkFg(AppColors.success)),
                         const SizedBox(width: 8),
                         Text(
                           formatRouteDistance(_userToOriginDistanceKm! * 1000),
@@ -584,30 +585,30 @@ class _RouteScreenState extends State<RouteScreen> {
             left: 16,
             right: 16,
             child: Card(
-              color: Colors.white.withValues(alpha: 0.95),
+              color: dkBg(Colors.white.withValues(alpha: 0.95)),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
                   tr('Пайвасти интернет нест. Масир тақрибӣ нишон дода мешавад.'),
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: dkFg(AppColors.textPrimary), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
           ),
-        const Positioned(
+        Positioned(
           left: 8,
           bottom: 8,
           child: SafeArea(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0xEFFFFFFF),
+                color: dkBg(Color(0xEFFFFFFF)),
                 borderRadius: BorderRadius.all(Radius.circular(4)),
               ),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 child: Text(
                   '© OpenStreetMap contributors',
-                  style: TextStyle(fontSize: 10, color: Color(0xFF333333)),
+                  style: TextStyle(fontSize: 10, color: dkFg(Color(0xFF333333))),
                 ),
               ),
             ),
@@ -623,9 +624,9 @@ class _RouteScreenState extends State<RouteScreen> {
       height: 34,
       child: Container(
         decoration: BoxDecoration(
-          color: color,
+          color: dkBg(color),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
+          border: Border.all(color: dkLine(Colors.white), width: 2),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.25),
@@ -634,7 +635,7 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ],
         ),
-        child: Icon(icon, size: 16, color: Colors.white),
+        child: Icon(icon, size: 16, color: dkFg(Colors.white)),
       ),
     );
   }
@@ -647,7 +648,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: dkBg(Colors.white.withValues(alpha: 0.95)),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -673,10 +674,10 @@ class _RouteScreenState extends State<RouteScreen> {
                 // Header
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       AppIcons.route_rounded,
                       size: 16,
-                      color: AppColors.primaryBlue,
+                      color: dkFg(AppColors.primaryBlue),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -687,10 +688,10 @@ class _RouteScreenState extends State<RouteScreen> {
                             '${tr(widget.fromCity)} → ${tr(widget.toCity)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: dkFg(AppColors.textPrimary),
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -712,12 +713,12 @@ class _RouteScreenState extends State<RouteScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withValues(alpha: 0.06),
+                          color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: AppColors.primaryBlue.withValues(
+                            color: dkLine(AppColors.primaryBlue.withValues(
                               alpha: 0.12,
-                            ),
+                            )),
                           ),
                         ),
                         child: Column(
@@ -728,7 +729,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                                color: dkFg(AppColors.textSecondary),
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -740,10 +741,10 @@ class _RouteScreenState extends State<RouteScreen> {
                               '${_isApproximate ? tr('Тақрибан ') : ''}${formatRouteDistance(_distanceKm * 1000)}',
                               ),
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primaryBlue,
+                                color: dkFg(AppColors.primaryBlue),
                                 letterSpacing: -0.4,
                               ),
                             ),
@@ -762,10 +763,10 @@ class _RouteScreenState extends State<RouteScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.06),
+                          color: dkBg(Colors.orange.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: Colors.orange.withValues(alpha: 0.12),
+                            color: dkLine(Colors.orange.withValues(alpha: 0.12)),
                           ),
                         ),
                         child: Column(
@@ -778,7 +779,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                                color: dkFg(AppColors.textSecondary),
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -790,10 +791,10 @@ class _RouteScreenState extends State<RouteScreen> {
                               '${_isApproximateDuration ? tr('Тақрибан ') : ''}${formatRouteDuration(_durationSeconds)}',
                               ),
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFFF5A623),
+                                color: dkFg(Color(0xFFF5A623)),
                                 letterSpacing: -0.4,
                               ),
                             ),
@@ -812,10 +813,10 @@ class _RouteScreenState extends State<RouteScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.06),
+                          color: dkBg(Colors.green.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: Colors.green.withValues(alpha: 0.12),
+                            color: dkLine(Colors.green.withValues(alpha: 0.12)),
                           ),
                         ),
                         child: Column(
@@ -826,7 +827,7 @@ class _RouteScreenState extends State<RouteScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                                color: dkFg(AppColors.textSecondary),
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -836,10 +837,10 @@ class _RouteScreenState extends State<RouteScreen> {
                               child: Text(
                               arrivalTime,
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF27AE60),
+                                color: dkFg(Color(0xFF27AE60)),
                                 letterSpacing: -0.4,
                               ),
                             ),

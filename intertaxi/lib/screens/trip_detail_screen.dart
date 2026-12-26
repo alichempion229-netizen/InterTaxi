@@ -1,3 +1,4 @@
+import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -54,13 +55,13 @@ class BookingSentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.offWhite,
+      backgroundColor: dkPage(AppColors.offWhite),
       appBar: AppBar(
         title: Text(
           AppLocalizations.translate('Брон фиристода шуд'),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: dkBg(Colors.white),
+        foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
       ),
       body: Center(
@@ -70,11 +71,11 @@ class BookingSentScreen extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: dkBg(Colors.white),
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                  color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.12)),
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),
@@ -87,13 +88,13 @@ class BookingSentScreen extends StatelessWidget {
                   width: 82,
                   height: 82,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryBlue.withValues(alpha: 0.1),
+                    color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.1)),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     AppIcons.notifications_active_rounded,
                     size: 42,
-                    color: AppColors.primaryBlue,
+                    color: dkFg(AppColors.primaryBlue),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -110,7 +111,7 @@ class BookingSentScreen extends StatelessWidget {
                     '{requestedSeats} ҷой • {from} → {to}', {'requestedSeats': requestedSeats, 'from': tr(from), 'to': tr(to)},
                   ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+                  style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[700])),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -120,7 +121,7 @@ class BookingSentScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[600],
+                    color: dkFgN(Colors.grey[600]),
                     height: 1.4,
                   ),
                 ),
@@ -486,7 +487,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 'Брон кардан иҷро нашуд',
               ),
         ),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: dkBg(Colors.redAccent),
       ),
     );
   }
@@ -494,11 +495,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.offWhite,
+      backgroundColor: dkPage(AppColors.offWhite),
       appBar: AppBar(
         title: Text(tr('Маълумот')),
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: dkBg(AppColors.white),
+        foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -532,12 +533,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             child: ElevatedButton.icon(
               onPressed: _bookable ? _bookTrip : null,
               icon: _booking
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.white,
+                        color: dkOn(AppColors.white),
                       ),
                     )
                   : const Icon(AppIcons.event_seat_rounded),
@@ -551,9 +552,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryBlue,
-                foregroundColor: AppColors.white,
-                disabledBackgroundColor: AppColors.gray300,
+                backgroundColor: dkBg(AppColors.primaryBlue),
+                foregroundColor: dkOn(AppColors.white),
+                disabledBackgroundColor: dkBg(AppColors.gray300),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -572,9 +573,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.14)),
+        border: Border.all(color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.14))),
       ),
       child: Row(
         children: [
@@ -582,10 +583,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.lightBlue,
+              color: dkBg(AppColors.lightBlue),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(AppIcons.event_seat_rounded, color: AppColors.primaryBlue, size: 21),
+            child: Icon(AppIcons.event_seat_rounded, color: dkFg(AppColors.primaryBlue), size: 21),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -599,7 +600,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   child: Text(
                     tr('Чанд ҷой брон мекунед?'),
                     maxLines: 1,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: dkFg(AppColors.textPrimary)),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -609,7 +610,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   child: Text(
                     tr('Ҳамагӣ: {requestedSeats} ҷой аз {seats} озод', {'requestedSeats': _requestedSeats, 'seats': _seats}),
                     maxLines: 1,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
+                    style: TextStyle(fontSize: 12, color: dkFg(AppColors.textTertiary)),
                   ),
                 ),
               ],
@@ -641,7 +642,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     child: Text(
                       '$_requestedSeats',
                       key: ValueKey<int>(_requestedSeats),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dkFg(AppColors.textPrimary)),
                     ),
                   ),
                 ),
@@ -670,7 +671,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   }) {
     final color = enabled ? AppColors.primaryBlue : AppColors.gray300;
     return Material(
-      color: color,
+      color: dkBg(color),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onPressed,
@@ -685,7 +686,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 fontSize: 22,
                 height: 1,
                 fontWeight: FontWeight.w500,
-                color: enabled ? Colors.white : AppColors.gray600,
+                color: dkFg(enabled ? Colors.white : AppColors.gray600),
               ),
             ),
           ),
@@ -698,15 +699,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0052CC), Color(0xFF1683FF)],
+        gradient: LinearGradient(
+          colors: [dkCard(Color(0xFF0052CC)), dkCard(Color(0xFF1683FF))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryBlue.withValues(alpha: 0.2),
+            color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.2)),
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),
@@ -723,9 +724,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: _isActive
+                  color: dkBg(_isActive
                       ? AppColors.success.withValues(alpha: 0.1)
-                      : AppColors.gray300.withValues(alpha: 0.3),
+                      : AppColors.gray300.withValues(alpha: 0.3)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -734,17 +735,17 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: _isActive ? Colors.greenAccent : AppColors.gray600,
+                    color: dkFg(_isActive ? Colors.greenAccent : AppColors.gray600),
                   ),
                 ),
               ),
               const Spacer(),
               Text(
                 tr('{price} сомонӣ', {'price': _price}),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: dkFg(Colors.white),
                 ),
               ),
             ],
@@ -754,18 +755,18 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           const SizedBox(height: 18),
           _routeRow(
             icon: AppIcons.trip_origin_rounded,
-            iconColor: Colors.greenAccent,
+            iconColor: dkFg(Colors.greenAccent),
             text: tr(_from),
           ),
           Container(
             margin: const EdgeInsets.only(left: 10),
             width: 2,
             height: 22,
-            color: Colors.white54,
+            color: dkBg(Colors.white54),
           ),
           _routeRow(
             icon: AppIcons.location_on_rounded,
-            iconColor: Colors.redAccent,
+            iconColor: dkFg(Colors.redAccent),
             text: tr(_to),
           ),
           if (locationCoordinatesFor(_from) == null ||
@@ -774,7 +775,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               padding: EdgeInsets.only(top: 10),
               child: Text(
                 tr('Координатаи ин макон ҳанӯз илова нашудааст'),
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                style: TextStyle(color: dkFg(Colors.white70), fontSize: 12),
               ),
             ),
         ],
@@ -789,12 +790,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: dkBg(Colors.white.withValues(alpha: 0.18)),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white54),
+            border: Border.all(color: dkLine(Colors.white54)),
           ),
           child: _driverAvatarUrl.isEmpty
-              ? const Icon(AppIcons.person_rounded, size: 24, color: Colors.white)
+              ? Icon(AppIcons.person_rounded, size: 24, color: dkFg(Colors.white))
               : ClipOval(
                   child: Image.network(
                     ApiService.resolvePhotoUrl(_driverAvatarUrl),
@@ -802,7 +803,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     height: 42,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => _localAvatarPath == null
-                        ? const Icon(AppIcons.person_rounded, size: 24, color: Colors.white)
+                        ? Icon(AppIcons.person_rounded, size: 24, color: dkFg(Colors.white))
                         : Image.file(File(_localAvatarPath!), width: 42, height: 42, fit: BoxFit.cover),
                   ),
                 ),
@@ -816,8 +817,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 _driverName.isEmpty ? tr('Ронанда') : _driverName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: dkFg(Colors.white),
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -827,8 +828,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 _driverPhone.isEmpty ? tr('Рақам нест') : _driverPhone,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: dkFg(Colors.white70),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -836,7 +837,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             ],
           ),
         ),
-        const Icon(AppIcons.verified_rounded, color: Colors.white70, size: 20),
+        Icon(AppIcons.verified_rounded, color: dkFg(Colors.white70), size: 20),
       ],
     );
   }
@@ -848,15 +849,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   }) {
     return Row(
       children: [
-        Icon(icon, size: 22, color: iconColor),
+        Icon(icon, size: 22, color: dkFg(iconColor)),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: dkFg(Colors.white),
             ),
           ),
         ),
@@ -926,14 +927,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       constraints: const BoxConstraints(minHeight: 86),
       padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
+        color: dkBg(color.withValues(alpha: 0.07)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.14)),
+        border: Border.all(color: dkLine(color.withValues(alpha: 0.14))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: color),
+          Icon(icon, size: 19, color: dkFg(color)),
           // The detail screen sits inside a SingleChildScrollView, so this
           // Column has unbounded height. A flex child (Spacer) throws a
           // RenderFlex exception there and leaves the route looking blank.
@@ -942,7 +943,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: 10, color: dkFg(AppColors.textTertiary)),
           ),
           const SizedBox(height: 2),
           Row(
@@ -959,7 +960,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   style: TextStyle(
                     fontSize: fullValue ? 14 : 13,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
               ),
@@ -967,9 +968,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 const SizedBox(width: 3),
                 Text(
                   suffix,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: AppColors.textSecondary,
+                    color: dkFg(AppColors.textSecondary),
                   ),
                 ),
               ],
@@ -1007,7 +1008,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             padding: EdgeInsets.only(left: 2, bottom: 10),
             child: Text(
               tr('Маълумоти мошин'),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: dkFg(AppColors.textPrimary)),
             ),
           ),
           Row(
@@ -1052,7 +1053,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   Widget _buildCarPhotosButton() {
     return Material(
-      color: AppColors.primaryBlue.withValues(alpha: 0.08),
+      color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.08)),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -1063,7 +1064,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: AppColors.primaryBlue.withValues(alpha: 0.18),
+              color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
             ),
           ),
           child: Row(
@@ -1071,7 +1072,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               Icon(
                 Icons.photo_library_outlined,
                 size: 22,
-                color: AppColors.primaryBlue,
+                color: dkFg(AppColors.primaryBlue),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1080,14 +1081,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
               ),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
-                color: AppColors.primaryBlue.withValues(alpha: 0.7),
+                color: dkFg(AppColors.primaryBlue.withValues(alpha: 0.7)),
               ),
             ],
           ),
@@ -1113,8 +1114,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         maxChildSize: 0.95,
         builder: (context, scrollController) => StatefulBuilder(
           builder: (context, setViewerState) => Container(
-            decoration: const BoxDecoration(
-              color: AppColors.offWhite,
+            decoration: BoxDecoration(
+              color: dkBg(AppColors.offWhite),
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: ListView(
@@ -1126,7 +1127,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.gray300,
+                      color: dkBg(AppColors.gray300),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -1138,7 +1139,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: dkFg(AppColors.textPrimary),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1178,15 +1179,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         );
                       },
                       selectedColor:
-                          AppColors.primaryBlue.withValues(alpha: 0.16),
+                          dkBg(AppColors.primaryBlue.withValues(alpha: 0.16)),
                       labelStyle: TextStyle(
-                        color: selected
+                        color: dkFg(selected
                             ? AppColors.primaryBlue
-                            : AppColors.textTertiary,
+                            : AppColors.textTertiary),
                         fontWeight: FontWeight.w700,
                       ),
                       side: BorderSide(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.14),
+                        color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.14)),
                       ),
                     );
                   }),
@@ -1259,16 +1260,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   Widget _carPhotoErrorPlaceholder() {
     return Container(
-      color: AppColors.offWhite,
+      color: dkBg(AppColors.offWhite),
       alignment: Alignment.center,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.broken_image_outlined, size: 42, color: AppColors.gray600),
+          Icon(Icons.broken_image_outlined, size: 42, color: dkFg(AppColors.gray600)),
           SizedBox(height: 8),
           Text(
             tr('Акс дастрас нест'),
-            style: TextStyle(color: AppColors.textTertiary),
+            style: TextStyle(color: dkFg(AppColors.textTertiary)),
           ),
         ],
       ),
@@ -1279,14 +1280,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final logoAsset = _vehicleLogoAsset;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.offWhite, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: dkBg(AppColors.offWhite), borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             height: 30,
             child: logoAsset == null
-                ? const Icon(AppIcons.directions_car_rounded, size: 24, color: AppColors.primaryBlue)
+                ? Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue))
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: logoAsset.endsWith('.svg')
@@ -1296,7 +1297,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             height: 30,
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) =>
-                                const Icon(AppIcons.directions_car_rounded, size: 24, color: AppColors.primaryBlue),
+                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue)),
                           )
                         : Image.asset(
                             logoAsset,
@@ -1306,7 +1307,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             cacheWidth: 60,
                             cacheHeight: 60,
                             errorBuilder: (context, error, stackTrace) =>
-                                const Icon(AppIcons.directions_car_rounded, size: 24, color: AppColors.primaryBlue),
+                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue)),
                           ),
                   ),
           ),
@@ -1314,7 +1315,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           Text(
             tr('Мошин'),
             maxLines: 1,
-            style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: 11, color: dkFg(AppColors.textTertiary)),
           ),
           const SizedBox(height: 2),
           FittedBox(
@@ -1323,7 +1324,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             child: Text(
               _vehicleName.isEmpty ? '-' : _vehicleName,
               maxLines: 1,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: dkFg(AppColors.textPrimary)),
             ),
           ),
         ],
@@ -1336,7 +1337,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final swatch = _hasKnownCarColor ? _carColorSwatch : Colors.grey;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.offWhite, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: dkBg(AppColors.offWhite), borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1364,7 +1365,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           Text(
             tr('Ранг'),
             maxLines: 1,
-            style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: 11, color: dkFg(AppColors.textTertiary)),
           ),
           const SizedBox(height: 2),
           FittedBox(
@@ -1376,7 +1377,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: hasColor ? AppColors.textPrimary : AppColors.textTertiary,
+                color: dkFg(hasColor ? AppColors.textPrimary : AppColors.textTertiary),
               ),
             ),
           ),
@@ -1388,13 +1389,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   Widget _buildPlateTile() {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.offWhite, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: dkBg(AppColors.offWhite), borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             tr('Рақами мошин'),
-            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: 12, color: dkFg(AppColors.textTertiary)),
           ),
           const SizedBox(height: 6),
           LayoutBuilder(
@@ -1420,9 +1421,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                                 : _formattedPlate,
                             maxLines: 1,
                             style: TextStyle(
-                              color: _carPlate.trim().isEmpty
+                              color: dkFg(_carPlate.trim().isEmpty
                                   ? AppColors.textTertiary
-                                  : const Color(0xFF111111),
+                                  : const Color(0xFF111111)),
                               fontWeight: FontWeight.w800,
                               fontSize: box.maxWidth * .11,
                               letterSpacing: 2,
@@ -1444,9 +1445,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   /// Flat, modern card decoration: white surface, hairline border, no shadow.
   BoxDecoration _flatDecoration() {
     return BoxDecoration(
-      color: AppColors.white,
+      color: dkBg(AppColors.white),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.cardBorder),
+      border: Border.all(color: dkLine(AppColors.cardBorder)),
     );
   }
 }
