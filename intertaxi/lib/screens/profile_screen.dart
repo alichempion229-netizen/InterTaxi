@@ -1,3 +1,4 @@
+import '../widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -1494,6 +1495,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               ),
             ),
             const LanguageSelector(),
+            const SnowSwitch(),
             const Divider(height: 24, indent: 16, endIndent: 16),
             ListTile(
               onTap: _logout,

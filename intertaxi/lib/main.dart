@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -163,6 +164,7 @@ Future<void> main() async {
   await splashBackgroundPreload;
   try {
     await AppLocalizations.load();
+    await SnowSetting.load();
   } catch (error) {
     debugPrint('Could not load the app language: $error');
   }
@@ -1118,7 +1120,7 @@ class ReturningWelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SnowOverlay(child: Scaffold(
       backgroundColor: const Color(0xFFF4F8FF),
       body: SafeArea(
         child: Container(
@@ -1183,7 +1185,7 @@ class ReturningWelcomeScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -1536,7 +1538,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return SnowOverlay(child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
@@ -1855,7 +1857,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   double _compactFieldHeight(
@@ -5324,7 +5326,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       'DriverHomeScreen build: tab=$_currentIndex, '
       'animationsDisabled=${MediaQuery.of(context).disableAnimations}',
     );
-    return Scaffold(
+    return SnowOverlay(active: _currentIndex != 1, child: Scaffold(
       backgroundColor: const Color(0xFFF4F8FF),
       extendBody: true,
       body: Stack(
@@ -5358,7 +5360,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildHomeTab() {
@@ -9578,6 +9580,10 @@ class SettingsScreen extends StatelessWidget {
                 const Material(
                   type: MaterialType.transparency,
                   child: LanguageSelector(),
+                ),
+                const Material(
+                  type: MaterialType.transparency,
+                  child: SnowSwitch(),
                 ),
                 const SizedBox(height: 28),
                 SizedBox(

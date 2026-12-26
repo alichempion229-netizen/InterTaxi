@@ -477,4 +477,5 @@ const Map<String, String> englishTranslations = {
   'Бо Google ворид шавед,\nто идома дихед': 'Sign in with Google\nto continue',
   'Бо Google идома дихед': 'Continue with Google',
   'Delete': 'Delete',
+  'Барфи зимистона': 'Winter snow',
 };
