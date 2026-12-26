@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:math' as math;
 
 /// Route values are normalized to meters and seconds throughout the app.
@@ -68,9 +69,9 @@ double haversineMeters({
 
 String formatRouteDistance(double meters) {
   if (!meters.isFinite || meters <= 0) return '-';
-  if (meters < 1000) return '${meters.round()} м';
+  if (meters < 1000) return tr('{v} м', {'v': meters.round()});
   final km = meters / 1000;
-  return '${km.toStringAsFixed(km < 100 ? 1 : 0)} км';
+  return tr('{v} км', {'v': km.toStringAsFixed(km < 100 ? 1 : 0)});
 }
 
 String formatRouteDuration(double seconds) {
@@ -83,10 +84,10 @@ String formatRouteDuration(double seconds) {
     minutes = 0;
   }
   if (hours > 0 && minutes > 0) {
-    return '$hours \u0441\u043e\u0430\u0442 $minutes \u0434\u0430\u049b';
+    return tr('{hours} соат {minutes} дақ', {'hours': hours, 'minutes': minutes});
   }
-  if (hours > 0) return '$hours \u0441\u043e\u0430\u0442';
-  return '$minutes \u0434\u0430\u049b';
+  if (hours > 0) return tr('{hours} соат', {'hours': hours});
+  return tr('{minutes} дақ', {'minutes': minutes});
 }
 
 /// Parses server timestamps into Tajikistan wall time (UTC+5). Naive

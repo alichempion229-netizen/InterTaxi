@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:io';
 
 import 'package:intertaxi/app_icons.dart';
@@ -193,7 +194,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                city,
+                tr(city),
                 maxLines: 1,
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: LightGlassColors.textPrimary),
               ),
@@ -224,9 +225,9 @@ class _DriverRideCardState extends State<DriverRideCard> {
   Widget _buildInfoRow() {
     return Row(
       children: [
-        Expanded(child: _infoChip(AppIcons.sell_outlined, 'Нархи як ҷой:', '${widget.ride.fullRoutePrice} сомонӣ')),
+        Expanded(child: _infoChip(AppIcons.sell_outlined, tr('Нархи як ҷой:'), tr('{fullRoutePrice} сомонӣ', {'fullRoutePrice': widget.ride.fullRoutePrice}))),
         const SizedBox(width: 8),
-        Expanded(child: _infoChip(AppIcons.people_outline_rounded, 'Озод:', '${widget.ride.availableSeats} ҷой')),
+        Expanded(child: _infoChip(AppIcons.people_outline_rounded, tr('Озод:'), tr('{availableSeats} ҷой', {'availableSeats': widget.ride.availableSeats}))),
       ],
     );
   }
@@ -312,13 +313,13 @@ class _DriverRideCardState extends State<DriverRideCard> {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(widget.ride.driverName.isEmpty ? 'Ронанда' : widget.ride.driverName, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: LightGlassColors.textPrimary)),
+                child: Text(widget.ride.driverName.isEmpty ? tr('Ронанда') : widget.ride.driverName, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: LightGlassColors.textPrimary)),
               ),
               const SizedBox(height: 1),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text('тел: ${widget.ride.driverPhone.isEmpty ? '—' : widget.ride.driverPhone}', maxLines: 1, style: const TextStyle(fontSize: 13, color: LightGlassColors.textSecondary)),
+                child: Text(tr('тел: {driverPhone}', {'driverPhone': widget.ride.driverPhone.isEmpty ? '—' : widget.ride.driverPhone}), maxLines: 1, style: const TextStyle(fontSize: 13, color: LightGlassColors.textSecondary)),
               ),
             ],
           ),
@@ -345,10 +346,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
             color: LightGlassColors.primaryBlue,
           ),
           const SizedBox(height: 3),
-          const FittedBox(
+          FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'Давомнокӣ:',
+              tr('Давомнокӣ:'),
               style: TextStyle(
                 fontSize: 9,
                 color: LightGlassColors.textMuted,
@@ -411,10 +412,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
             ),
           ),
           const SizedBox(height: 6),
-          const FittedBox(
+          FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'ИНТИХОБ КАРДАН',
+              tr('ИНТИХОБ КАРДАН'),
               textAlign: TextAlign.center,
               maxLines: 1,
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: LightGlassColors.primaryBlue),
@@ -497,7 +498,7 @@ class _DriverRideCardSkeletonListState
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Натиҷаҳои ҷустуҷӯ бор шуда истодаанд',
+      label: tr('Натиҷаҳои ҷустуҷӯ бор шуда истодаанд'),
       liveRegion: true,
       child: !_isAnimating
           ? _buildSkeletons(null)

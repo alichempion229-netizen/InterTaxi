@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:async';
 
@@ -471,11 +472,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('\u041D\u0430\u0437\u0430\u0440\u0438 \u0445\u0443\u0434\u0440\u043E \u0433\u0443\u0437\u043E\u0440\u0435\u0434'),
+          title: Text(tr('Назари худро гузоред')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('\u0421\u0430\u0444\u0430\u0440 \u0432\u0430 \u0440\u043E\u043D\u0430\u043D\u0434\u0430\u0440\u043E \u0431\u0430\u04B3\u043E \u0434\u0438\u04B3\u0435\u0434'),
+              Text(tr('Сафар ва ронандаро баҳо диҳед')),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -493,8 +494,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               TextField(
                 controller: textController,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: '\u041D\u0430\u0437\u0430\u0440\u0438 \u0448\u0443\u043C\u043E',
+                decoration: InputDecoration(
+                  labelText: tr('Назари шумо'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -503,7 +504,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('\u0411\u0430\u044A\u0434\u0442\u0430\u0440'),
+              child: Text(tr('Баъдтар')),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -519,12 +520,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 } else {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     SnackBar(
-                      content: Text(result['error']?.toString() ?? '\u0425\u0430\u0442\u043E'),
+                      content: Text(result['error']?.toString() ?? tr('Хато')),
                     ),
                   );
                 }
               },
-              child: const Text('\u0424\u0438\u0440\u0438\u0441\u0442\u043E\u0434\u0430\u043D'),
+              child: Text(tr('Фиристодан')),
             ),
           ],
         ),
@@ -533,8 +534,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     textController.dispose();
     if (submitted == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('\u0422\u0430\u0448\u0430\u043A\u043A\u0443\u0440 \u0431\u0430\u0440\u043E\u0438 \u0444\u0438\u043A\u0440\u0430\u0442\u043E\u043D'),
+        SnackBar(
+          content: Text(tr('Ташаккур барои фикратон')),
         ),
       );
     }
@@ -824,7 +825,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             _buildLocationRow(
                               icon: AppIcons.trip_origin_rounded,
                               color: Colors.greenAccent,
-                              label: 'Аз куҷо меравед?',
+                              label: tr('Аз куҷо меравед?'),
                               selectedValue: _fromCity,
                               onTap: () => _showCityPicker(isFrom: true),
                             ),
@@ -852,7 +853,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             _buildLocationRow(
                               icon: AppIcons.location_on_rounded,
                               color: Colors.redAccent,
-                              label: 'Ба куҷо рафтан мехоҳед?',
+                              label: tr('Ба куҷо рафтан мехоҳед?'),
                               selectedValue: _toCity,
                               onTap: () => _showCityPicker(isFrom: false),
                             ),
@@ -934,8 +935,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                                     size: 20,
                                                   ),
                                                   const SizedBox(width: 8),
-                                                  const Text(
-                                                    'Ҷустуҷүи сафар',
+                                                  Text(
+                                                    tr('Ҷустуҷүи сафар'),
                                                     style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -962,7 +963,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   ),
                                 ),
                                 child: IconButton(
-                                  tooltip: 'Иваз кардани шаҳрҳо',
+                                  tooltip: tr('Иваз кардани шаҳрҳо'),
                                   visualDensity: VisualDensity.compact,
                                   constraints: const BoxConstraints.tightFor(
                                     width: 46,
@@ -1034,9 +1035,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               size: 28,
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Паёми нав аз ронанда омад',
+                tr('Паёми нав аз ронанда омад'),
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -1243,17 +1244,15 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     }
 
     final durationText = hours > 0 && minutes > 0
-        ? '$hours соат $minutes дақиқа'
+        ? tr('{hours} соат {minutes} дақиқа', {'hours': hours, 'minutes': minutes})
         : hours > 0
-        ? '$hours соат'
+        ? tr('{hours} соат', {'hours': hours})
         : minutes > 0
-        ? '$minutes дақиқа'
-        : '0 дақиқа';
+        ? tr('{minutes} дақиқа', {'minutes': minutes})
+        : tr('0 дақиқа');
 
     final speech =
-        'Салом! Хуш омадед ба барномаи InterTaxi. Шумо аз $origin ба $destination меравед. '
-        'Масофаи умумӣ $distanceText километр буда, вақти сафар тахминан $durationText '
-        'ро ташкил медиҳад. Сафари хуш!';
+        tr('Салом! Хуш омадед ба барномаи InterTaxi. Шумо аз {origin} ба {destination} меравед. Масофаи умумӣ {distanceText} километр буда, вақти сафар тахминан {durationText} ро ташкил медиҳад. Сафари хуш!', {'origin': origin, 'destination': destination, 'distanceText': distanceText, 'durationText': durationText});
 
     try {
       await _flutterTts.setLanguage('tg-TJ');
@@ -1741,8 +1740,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
 
               children: [
-                const Text(
-                  'Масир',
+                Text(
+                  tr('Масир'),
 
                   style: TextStyle(
                     fontSize: 16,
@@ -1757,8 +1756,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                 Text(
                   hasRoute
-                      ? '$_fromCity → $_toCity'
-                      : 'Масирро дар саҳифаи «Асосӣ» интихоб кунед',
+                      ? '${tr(_fromCity!)} → ${tr(_toCity!)}'
+                      : tr('Масирро дар саҳифаи «Асосӣ» интихоб кунед'),
 
                   style: TextStyle(
                     fontSize: 12,
@@ -1807,7 +1806,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final now = DateTime.now();
     final arrival = calculateArrival(now, seconds);
     final nextDay = arrival.day != now.day || arrival.month != now.month;
-    final prefix = _isApproximateRoute ? '\u0422\u0430\u049b\u0440\u0438\u0431\u0430\u043d ' : '';
+    final prefix = _isApproximateRoute ? tr('Тақрибан ') : '';
     return '$prefix${formatLocalTime(arrival)}${nextDay ? ' (+1 day)' : ''}';
   }
 
@@ -1829,9 +1828,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       child: Builder(
         builder: (context) {
           if ((_fromCity != null || _toCity != null) && !_hasRoutePoints) {
-            return const Padding(
+            return Padding(
               padding: EdgeInsets.all(12),
-              child: Text('Координатаи ин макон ҳанӯз илова нашудааст'),
+              child: Text(tr('Координатаи ин макон ҳанӯз илова нашудааст')),
             );
           }
           final hasOsrmTotals = _activeDistance > 0 && _activeDuration > 0;
@@ -1844,19 +1843,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           if (remaining != null &&
               remaining.remainingMeters > 0 &&
               remaining.remainingSeconds > 0) {
-            distanceLabel = 'Масофаи монда';
+            distanceLabel = tr('Масофаи монда');
             distanceValue =
-                '${_isApproximateRoute ? '≈' : ''}${_formatDistance(remaining.remainingMeters)} монд';
-            durationLabel = 'Вақти монда';
+                tr('{v}{v2} монд', {'v': _isApproximateRoute ? '≈' : '', 'v2': _formatDistance(remaining.remainingMeters)});
+            durationLabel = tr('Вақти монда');
             durationValue =
-                '${_isApproximateRoute ? '≈' : ''}${_formatDuration(remaining.remainingSeconds)} монд';
+                tr('{v}{v2} монд', {'v': _isApproximateRoute ? '≈' : '', 'v2': _formatDuration(remaining.remainingSeconds)});
             arrivalValue = _formatArrival(remaining.remainingSeconds);
           } else {
-            distanceLabel = 'Масофа';
+            distanceLabel = tr('Масофа');
             distanceValue = hasOsrmTotals
                 ? '${_isApproximateRoute ? 'в‰€' : ''}${_formatDistance(_activeDistance)}'
                 : '—';
-            durationLabel = 'Вақти сафар';
+            durationLabel = tr('Вақти сафар');
             durationValue = hasOsrmTotals
                 ? '${_isApproximateRoute ? 'в‰€' : ''}${_formatDuration(_activeDuration)}'
                 : '—';
@@ -1880,7 +1879,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               _buildStatDivider(),
               _buildStatChip(
                 icon: AppIcons.flag_rounded,
-                label: 'Вақти расидан',
+                label: tr('Вақти расидан'),
                 value: arrivalValue,
               ),
             ],
@@ -2011,7 +2010,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   key: ValueKey(hasValue ? selectedValue : label),
                   width: double.infinity,
                   child: Text(
-                    hasValue ? selectedValue : label,
+                    hasValue ? tr(selectedValue) : label,
                     textAlign: TextAlign.left,
                     style: TextStyle(
                       fontSize: 15,
@@ -2053,7 +2052,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final selectedCity = await showCitySelectionSheet(
       context: context,
 
-      title: isFrom ? 'Аз куҷо меравед?' : 'Ба куҷо рафтан мехоҳед?',
+      title: isFrom ? tr('Аз куҷо меравед?') : tr('Ба куҷо рафтан мехоҳед?'),
 
       selectedCity: isFrom ? _fromCity : _toCity,
     );
@@ -2121,8 +2120,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   Future<void> _handleSearch() async {
     if (_fromCity == null || _toCity == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Лутфан ҷойи оғоз ва таъинро интихоб кунед'),
+        SnackBar(
+          content: Text(tr('Лутфан ҷойи оғоз ва таъинро интихоб кунед')),
 
           behavior: SnackBarBehavior.floating,
         ),
@@ -2275,8 +2274,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
         Row(
           children: [
-            const Text(
-              'Натиҷа:',
+            Text(
+              tr('Натиҷа:'),
 
               style: TextStyle(
                 fontSize: 18,
@@ -2297,8 +2296,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ),
               child: _isSearching ? const SizedBox.shrink() : Text(
                       _searchResults.isEmpty
-                          ? 'Ягон мошин нест'
-                          : '${_searchResults.length} мошин',
+                          ? tr('Ягон мошин нест')
+                          : tr('{length} мошин', {'length': _searchResults.length}),
                       key: const ValueKey('search-results-count'),
                       style: TextStyle(
                         fontSize: 14,
@@ -2345,8 +2344,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                 const SizedBox(height: 12),
 
-                const Text(
-                  'Хатогӣ дар ҷустуҷӯ',
+                Text(
+                  tr('Хатогӣ дар ҷустуҷӯ'),
 
                   style: TextStyle(
                     fontSize: 16,
@@ -2360,7 +2359,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 const SizedBox(height: 4),
 
                 Text(
-                  'Боркунии маълумот хомӯш шуд. Бори дигар кӯшиш кунед.',
+                  tr('Боркунии маълумот хомӯш шуд. Бори дигар кӯшиш кунед.'),
 
                   textAlign: TextAlign.center,
 
@@ -2374,7 +2373,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                   icon: const Icon(AppIcons.refresh_rounded, size: 18),
 
-                  label: const Text('Аз нав кӯшиш'),
+                  label: Text(tr('Аз нав кӯшиш')),
 
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0066FF),
@@ -2450,8 +2449,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             height: imageWidth * 2 / 3,
           ),
           const SizedBox(height: 8),
-          const Text(
-            '\u04B2\u043E\u043B\u043E \u0434\u0430\u0440 \u0438\u043D \u043C\u0430\u0441\u0438\u0440 \u0440\u043E\u043D\u0430\u043D\u0434\u0430 \u043D\u0435\u0441\u0442!',
+          Text(
+            tr('Ҳоло дар ин масир ронанда нест!'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
@@ -2487,10 +2486,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final title = approved
-                    ? 'Брон тасдиқ шуд'
+                    ? tr('Брон тасдиқ шуд')
                     : rejected
-                    ? 'Брон рад шуд'
-                    : 'Дархости брон';
+                    ? tr('Брон рад шуд')
+                    : tr('Дархости брон');
                 final detail = (message['driver_message']?.toString().trim().isNotEmpty == true)
                     ? message['driver_message'].toString()
                     : (message['decision_message']?.toString() ?? '');
@@ -2544,7 +2543,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             Text(
                               detail.isNotEmpty
                                   ? detail
-                                  : 'Ҷавоби ронанда ҳоло интизор аст.',
+                                  : tr('Ҷавоби ронанда ҳоло интизор аст.'),
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 height: 1.35,
@@ -2582,7 +2581,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           const SizedBox(height: 16),
 
           Text(
-            'Сообщения',
+            tr('Сообщения'),
 
             style: TextStyle(
               fontSize: 18,
@@ -2596,7 +2595,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           const SizedBox(height: 8),
 
           Text(
-            'Дар ин ҷо паёмҳо пайдо мешаванд',
+            tr('Дар ин ҷо паёмҳо пайдо мешаванд'),
 
             style: TextStyle(fontSize: 13, color: Colors.grey[400]),
           ),
@@ -2627,8 +2626,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 width: 1,
               ),
             ),
-            child: const Text(
-              '\u041f\u0430\u0451\u043c\u04b3\u043e',
+            child: Text(
+              tr('Паёмҳо'),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -2639,7 +2638,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           const Spacer(),
           IconButton(
             onPressed: _clearPassengerMessages,
-            tooltip: 'Ҳамаашро тоза кардан',
+            tooltip: tr('Ҳамаашро тоза кардан'),
             icon: const Icon(
               AppIcons.delete_sweep_rounded,
               color: Color(0xFFD64545),
@@ -2709,12 +2708,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           _isTracking = false;
         }
       },
-      items: const [
-        AppNavItem(icon: LucideIcons.home, label: 'Асосӣ'),
-        AppNavItem(icon: LucideIcons.clipboardList, label: 'Эълонҳо'),
-        AppNavItem(icon: LucideIcons.map, label: 'Масир'),
-        AppNavItem(icon: LucideIcons.messageCircle, label: 'Паёмҳо'),
-        AppNavItem(icon: LucideIcons.userRound, label: 'Профил'),
+      items: [
+        AppNavItem(icon: LucideIcons.home, label: tr('Асосӣ')),
+        AppNavItem(icon: LucideIcons.clipboardList, label: tr('Эълонҳо')),
+        AppNavItem(icon: LucideIcons.map, label: tr('Масир')),
+        AppNavItem(icon: LucideIcons.messageCircle, label: tr('Паёмҳо')),
+        AppNavItem(icon: LucideIcons.userRound, label: tr('Профил')),
       ],
     );
   }

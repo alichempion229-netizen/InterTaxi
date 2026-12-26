@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -82,13 +83,13 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
         debugPrint('[RoleSelection] Role save timed out: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
-      if (mounted) _showContinueError('Вақт тамом шуд. Лутфан аз нав кӯшиш кунед.');
+      if (mounted) _showContinueError(tr('Вақт тамом шуд. Лутфан аз нав кӯшиш кунед.'));
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[RoleSelection] Continue failed: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
-      if (mounted) _showContinueError('Хато рӯй дод. Лутфан аз нав кӯшиш кунед.');
+      if (mounted) _showContinueError(tr('Хато рӯй дод. Лутфан аз нав кӯшиш кунед.'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -110,8 +111,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Шумо кистед?',
+              Text(
+                tr('Шумо кистед?'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF142033),
@@ -126,8 +127,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     Expanded(
                       child: _RoleCard(
                         asset: 'assets/passenger2.png',
-                        title: 'Мусофир',
-                        subtitle: 'Сафар ёбед ва чой банд кунед',
+                        title: tr('Мусофир'),
+                        subtitle: tr('Сафар ёбед ва чой банд кунед'),
                         icon: Icons.luggage_rounded,
                         selected: _selectedRole == UserRole.passenger,
                         onTap: () => _select(UserRole.passenger),
@@ -137,8 +138,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     Expanded(
                       child: _RoleCard(
                         asset: 'assets/driver1.png',
-                        title: 'Ронанда',
-                        subtitle: 'Сафар эълон кунед, мусофир гиред',
+                        title: tr('Ронанда'),
+                        subtitle: tr('Сафар эълон кунед, мусофир гиред'),
                         icon: Icons.local_taxi_rounded,
                         selected: _selectedRole == UserRole.driver,
                         onTap: () => _select(UserRole.driver),
@@ -374,8 +375,8 @@ class _ContinueButton extends StatelessWidget {
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
-                      'Идома додан',
+                  : Text(
+                      tr('Идома додан'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,

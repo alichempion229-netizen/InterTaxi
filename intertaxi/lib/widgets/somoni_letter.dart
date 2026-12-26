@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class SomoniLetter extends StatelessWidget {
@@ -13,7 +14,7 @@ class SomoniLetter extends StatelessWidget {
       height: size,
       child: Center(
         child: Text(
-          'с.',
+          tr('с.'),
           style: TextStyle(
             fontSize: size,
             fontWeight: FontWeight.w800,

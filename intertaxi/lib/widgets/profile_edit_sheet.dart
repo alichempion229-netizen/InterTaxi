@@ -400,7 +400,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                       validator: (v) =>
                           (v == null ||
                               v.trim().length < AppConstants.minNameLength)
-                          ? 'Ном хеле кӯтоҳ аст'
+                          ? tr('Ном хеле кӯтоҳ аст')
                           : null,
                     ),
                     const SizedBox(height: 14),
@@ -417,7 +417,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                       validator: (v) =>
                           (v == null ||
                               v.trim().length < AppConstants.minPhoneLength)
-                          ? 'Рақами телефон нодуруст аст'
+                          ? tr('Рақами телефон нодуруст аст')
                           : null,
                     ),
                     const SizedBox(height: 14),
@@ -458,7 +458,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                       onChanged: (value) =>
                           setState(() => _selectedGender = value),
                       validator: (v) => (v == null || v.isEmpty)
-                          ? 'Ҷинсро интихоб кунед'
+                          ? tr('Ҷинсро интихоб кунед')
                           : null,
                     ),
                     const SizedBox(height: 14),

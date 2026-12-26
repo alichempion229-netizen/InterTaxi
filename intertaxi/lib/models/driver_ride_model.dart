@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -244,9 +245,9 @@ class DriverRide {
     if (durationMinutes <= 0) return '—';
     final hours = durationMinutes ~/ 60;
     final minutes = durationMinutes % 60;
-    if (hours == 0) return '$minutes дақиқа';
-    if (minutes == 0) return '$hours соат';
-    return '$hours соат $minutes дақиқа';
+    if (hours == 0) return tr('{minutes} дақиқа', {'minutes': minutes});
+    if (minutes == 0) return tr('{hours} соат', {'hours': hours});
+    return tr('{hours} соат {minutes} дақиқа', {'hours': hours, 'minutes': minutes});
   }
 
   /// Minutes until departure (clamped at 0 for "departing now").
@@ -256,13 +257,13 @@ class DriverRide {
   /// Human-friendly countdown, e.g. "дар 25 дақиқа".
   String get countdownLabel {
     final minutes = minutesUntilDeparture;
-    if (minutes < 1) return 'ҳозир меравад';
-    if (minutes < 60) return 'дар $minutes дақиқа';
+    if (minutes < 1) return tr('ҳозир меравад');
+    if (minutes < 60) return tr('дар {minutes} дақиқа', {'minutes': minutes});
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
     return rest == 0
-        ? 'дар $hours соат'
-        : 'дар $hours соат $rest дақиқа';
+        ? tr('дар {hours} соат', {'hours': hours})
+        : tr('дар {hours} соат {rest} дақиқа', {'hours': hours, 'rest': rest});
   }
 }
 

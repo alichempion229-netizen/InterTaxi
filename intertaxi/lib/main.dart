@@ -1,6 +1,9 @@
-﻿import 'package:intertaxi/app_icons.dart';
+import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n/app_localizations.dart';
+import 'widgets/language_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -158,6 +161,11 @@ Future<void> main() async {
       _openVerificationFromNotification;
   PushNotificationService.onBookingNotificationTap = _openDriverBookingMessages;
   await splashBackgroundPreload;
+  try {
+    await AppLocalizations.load();
+  } catch (error) {
+    debugPrint('Could not load the app language: $error');
+  }
   runApp(const InterTaxiApp());
   unawaited(_configureSystemUi());
   unawaited(_initializePushNotifications());
@@ -454,6 +462,29 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
   bool _imagesPrecached = false;
 
   @override
+  void initState() {
+    super.initState();
+    AppLocalizations.language.addListener(_onLanguageChanged);
+  }
+
+  @override
+  void dispose() {
+    AppLocalizations.language.removeListener(_onLanguageChanged);
+    super.dispose();
+  }
+
+  /// Rebuilds every open screen in place, keeping its state and navigation.
+  void _onLanguageChanged() {
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(rebuild);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_imagesPrecached) return;
@@ -491,6 +522,13 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       title: 'InterTaxi',
       debugShowCheckedModeBanner: false,
       color: const Color(0xFFF4F8FF),
+      // Flutter ships no Tajik texts for its built-in widgets, so Tajik keeps
+      // the English defaults it had before.
+      locale: Locale(
+        AppLocalizations.language.value == 'ru' ? 'ru' : 'en',
+      ),
+      supportedLocales: const [Locale('en'), Locale('ru')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildLightGlassTheme().copyWith(
         scaffoldBackgroundColor: LightGlassColors.bgLight1,
         pageTransitionsTheme: const PageTransitionsTheme(
@@ -576,7 +614,7 @@ Future<void> _resetInAppState() async {
   final avatarBase64 = prefs.getString('user_avatar_base64');
   final avatarOwnerUid = prefs.getString('user_avatar_owner_uid');
   final welcomeBackShown = prefs.getBool('welcome_back_shown');
-  await prefs.clear();
+  await AppLocalizations.clearPreferences(prefs);
   if (welcomeBackShown == true) {
     await prefs.setBool('welcome_back_shown', true);
   }
@@ -1084,8 +1122,8 @@ class ReturningWelcomeScreen extends StatelessWidget {
                     height: 220,
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Салом! Ба барнома дубора хуш омадед!',
+                  Text(
+                    tr('Салом! Ба барнома дубора хуш омадед!'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 24,
@@ -1094,8 +1132,8 @@ class ReturningWelcomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Мо хурсандем, ки шумо боз бо мо ҳастед.',
+                  Text(
+                    tr('Мо хурсандем, ки шумо боз бо мо ҳастед.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16, color: Color(0xFF3D4F66)),
                   ),
@@ -1112,8 +1150,8 @@ class ReturningWelcomeScreen extends StatelessWidget {
                         ),
                       ),
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
-                        'Давом',
+                      child: Text(
+                        tr('Давом'),
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -1302,32 +1340,32 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   String? _validateFirstName(String? value) {
-    if (value == null || value.isEmpty) return 'Номро ворид кунед';
-    if (value.length < 2) return 'Ном бояд на камтар аз 2 ҳарф бошад';
+    if (value == null || value.isEmpty) return tr('Номро ворид кунед');
+    if (value.length < 2) return tr('Ном бояд на камтар аз 2 ҳарф бошад');
     return null;
   }
 
   String? _validateLastName(String? value) {
-    if (value == null || value.isEmpty) return 'Насабро ворид кунед';
-    if (value.length < 2) return 'Насаб бояд на камтар аз 2 ҳарф бошад';
+    if (value == null || value.isEmpty) return tr('Насабро ворид кунед');
+    if (value.length < 2) return tr('Насаб бояд на камтар аз 2 ҳарф бошад');
     return null;
   }
 
   String? _validateBirthYear(String? value) {
-    if (value == null || value.isEmpty) return 'Соли таваллудро ворид кунед';
+    if (value == null || value.isEmpty) return tr('Соли таваллудро ворид кунед');
     final year = int.tryParse(value);
-    if (year == null) return 'Соли таваллуд бояд рақам бошад';
+    if (year == null) return tr('Соли таваллуд бояд рақам бошад');
     final currentYear = DateTime.now().year;
-    if (year < 1900 || year > currentYear) return 'Соли таваллуд нодуруст аст';
+    if (year < 1900 || year > currentYear) return tr('Соли таваллуд нодуруст аст');
     final age = currentYear - year;
-    if (age < 18) return 'Шумо бояд на камтар аз 18 сол дошта бошед';
+    if (age < 18) return tr('Шумо бояд на камтар аз 18 сол дошта бошед');
     return null;
   }
 
   String? _validatePhone(String? value) {
-    if (value == null || value.isEmpty) return 'Рақами телефонро ворид кунед';
+    if (value == null || value.isEmpty) return tr('Рақами телефонро ворид кунед');
     if (value.length < 9) {
-      return 'Рақами телефон бояд на камтар аз 9 рақам бошад';
+      return tr('Рақами телефон бояд на камтар аз 9 рақам бошад');
     }
     return null;
   }
@@ -1392,7 +1430,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (_selectedGender == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Ҷинсро интихоб кунед')));
+      ).showSnackBar(SnackBar(content: Text(tr('Ҷинсро интихоб кунед'))));
       return;
     }
     if (_formKey.currentState!.validate()) {
@@ -1521,7 +1559,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? _validateLastName(_lastNameController.text)
                     : null;
                 final genderError = _hasSubmitted && _selectedGender == null
-                    ? 'Лутфан ҷинсро интихоб кунед'
+                    ? tr('Лутфан ҷинсро интихоб кунед')
                     : null;
                 final birthError = _hasSubmitted
                     ? _validateBirthYear(_birthYearController.text)
@@ -1551,7 +1589,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
                 final fields = <Widget>[
                   input(
-                    label: 'Ном',
+                    label: tr('Ном'),
                     icon: Icons.person_outline_rounded,
                     focus: _firstNameFocus,
                     error: firstError,
@@ -1576,7 +1614,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                   ),
                   input(
-                    label: 'Насаб',
+                    label: tr('Насаб'),
                     icon: Icons.person_outline_rounded,
                     focus: _lastNameFocus,
                     error: lastError,
@@ -1601,7 +1639,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                   ),
                   input(
-                    label: 'Ҷинс',
+                    label: tr('Ҷинс'),
                     icon: Icons.male_rounded,
                     focus: _genderFocus,
                     error: genderError,
@@ -1611,7 +1649,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: Row(
                         children: [
                           _GenderChoice(
-                            label: 'Мард',
+                            label: tr('Мард'),
                             icon: Icons.male_rounded,
                             selected: _selectedGender == 'Мард',
                             onTap: () {
@@ -1621,7 +1659,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ),
                           const SizedBox(width: 10),
                           _GenderChoice(
-                            label: 'Зан',
+                            label: tr('Зан'),
                             icon: Icons.female_rounded,
                             selected: _selectedGender == 'Зан',
                             onTap: () {
@@ -1634,7 +1672,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                   ),
                   input(
-                    label: 'Соли таваллуд',
+                    label: tr('Соли таваллуд'),
                     icon: Icons.calendar_month_outlined,
                     focus: _birthYearFocus,
                     error: birthError,
@@ -1654,7 +1692,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                   ),
                   input(
-                    label: 'Рақами телефон',
+                    label: tr('Рақами телефон'),
                     icon: Icons.phone_outlined,
                     focus: _phoneFocus,
                     error: phoneError,
@@ -1699,7 +1737,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
                         child: Text(
-                          '\u0410\u043a\u0441\u0438\u0438 \u0445\u0443\u0434\u0440\u043e \u0438\u043b\u043e\u0432\u0430 \u043a\u0443\u043d\u0435\u0434',
+                          tr('Аксии худро илова кунед'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14 * scale,
@@ -1716,7 +1754,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
                         child: Text(
-                          '\u0425\u0443\u0448 \u043e\u043c\u0430\u0434\u0435\u0434 \u0431\u0430\nInterTaxi',
+                          tr('Хуш омадед ба\nInterTaxi'),
                           style: TextStyle(
                             fontSize: 30 * scale,
                             fontWeight: FontWeight.w800,
@@ -1735,7 +1773,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
                         child: Text(
-                          '\u0411\u0430\u0440\u043e\u0438 \u0438\u0441\u0442\u0438\u0444\u043e\u0434\u0430\u0438 \u0445\u0438\u0437\u043c\u0430\u0442\u0440\u0430\u0441\u043e\u043d\u0438\u0445\u043e,\n\u043c\u0430\u044a\u043b\u0443\u043c\u043e\u0442\u0438 \u0445\u0443\u0434\u0440\u043e \u0432\u043e\u0440\u0438\u0434 \u043a\u0443\u043d\u0435\u0434',
+                          tr('Барои истифодаи хизматрасонихо,\nмаълумоти худро ворид кунед'),
                           style: TextStyle(
                             fontSize: 15 * scale,
                             color: const Color(0xFF6B7BA0),
@@ -1833,7 +1871,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ? const _AnimatedCarLoading()
         : Center(
             child: Text(
-              'Идома додан',
+              tr('Идома додан'),
               style: TextStyle(
                 fontSize: 18 * scale,
                 fontWeight: FontWeight.w600,
@@ -2274,7 +2312,7 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Мусофир')),
+        title: _sectionTitlePill(Text(tr('Мусофир'))),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2286,8 +2324,8 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              const Text(
-                'Хуш омадед, мусофир!',
+              Text(
+                tr('Хуш омадед, мусофир!'),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -2296,20 +2334,20 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Биёед саёҳати худро оғоз кунем',
+                tr('Биёед саёҳати худро оғоз кунем'),
                 style: TextStyle(fontSize: 14, color: Colors.grey[600]),
               ),
               const SizedBox(height: 32),
               _buildLocationCard(
-                title: 'Аз куҷо меравед?',
-                placeholder: 'Ҷойи оғозро интихоб кунед',
+                title: tr('Аз куҷо меравед?'),
+                placeholder: tr('Ҷойи оғозро интихоб кунед'),
                 selectedLocation: _selectedStartLocation,
                 icon: AppIcons.trip_origin,
                 onTap: () async {
                   final selected = await AppRoute.push<String>(
                     context,
                     LocationSelectionScreen(
-                      title: 'Аз куҷо меравед?',
+                      title: tr('Аз куҷо меравед?'),
                       locations: _locations,
                       selectedLocation: _selectedStartLocation,
                     ),
@@ -2321,15 +2359,15 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
               ),
               const SizedBox(height: 16),
               _buildLocationCard(
-                title: 'Ба куҷо рафтан мехоҳед?',
-                placeholder: 'Макони таъинотро интихоб кунед',
+                title: tr('Ба куҷо рафтан мехоҳед?'),
+                placeholder: tr('Макони таъинотро интихоб кунед'),
                 selectedLocation: _selectedDestination,
                 icon: AppIcons.location_on,
                 onTap: () async {
                   final selected = await AppRoute.push<String>(
                     context,
                     LocationSelectionScreen(
-                      title: 'Ба куҷо рафтан мехоҳед?',
+                      title: tr('Ба куҷо рафтан мехоҳед?'),
                       locations: _locations,
                       selectedLocation: _selectedDestination,
                     ),
@@ -2360,7 +2398,7 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                   ),
                   child: _isLoading
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Ҷустуҷӯи мошин'),
+                      : Text(tr('Ҷустуҷӯи мошин')),
                 ),
               ),
             ],
@@ -2411,7 +2449,7 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    selectedLocation ?? placeholder,
+                    tr(selectedLocation ?? placeholder),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: selectedLocation != null
@@ -2470,7 +2508,11 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
     };
     final query = _query.trim().toLowerCase();
     final filteredLocations = locations
-        .where((location) => location.toLowerCase().contains(query))
+        .where(
+          (location) =>
+              location.toLowerCase().contains(query) ||
+              tr(location).toLowerCase().contains(query),
+        )
         .toList();
 
     return Scaffold(
@@ -2486,10 +2528,10 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'Ҳама', label: Text('Ҳама')),
-                ButtonSegment(value: 'Шаҳр', label: Text('Шаҳр')),
-                ButtonSegment(value: 'Ноҳия', label: Text('Ноҳия')),
+              segments: [
+                ButtonSegment(value: 'Ҳама', label: Text(tr('Ҳама'))),
+                ButtonSegment(value: 'Шаҳр', label: Text(tr('Шаҳр'))),
+                ButtonSegment(value: 'Ноҳия', label: Text(tr('Ноҳия'))),
               ],
               selected: {_placeType},
               onSelectionChanged: (selection) =>
@@ -2525,7 +2567,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText:
-                    '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                    tr('Нарх (сомонӣ)'),
                 prefixIcon: const Icon(AppIcons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -2560,7 +2602,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
             child: filteredLocations.isEmpty
                 ? Center(
                     child: Text(
-                      'Шаҳр ёфт нашуд',
+                      tr('Шаҳр ёфт нашуд'),
                       style: TextStyle(color: Colors.grey[600]),
                     ),
                   )
@@ -2625,7 +2667,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
-                                        location,
+                                        tr(location),
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: isSelected
@@ -2747,7 +2789,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Маркаи мошин')),
+        title: _sectionTitlePill(Text(tr('Маркаи мошин'))),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2760,7 +2802,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
               onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
                 hintText:
-                    '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                    tr('Нарх (сомонӣ)'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: const Color(0xFFF4F6F9),
@@ -2924,7 +2966,7 @@ class CarColorSelectionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Ранги мошин')),
+        title: _sectionTitlePill(Text(tr('Ранги мошин'))),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -2967,7 +3009,7 @@ class CarColorSelectionScreen extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      color,
+                      tr(color),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: isSelected
@@ -3133,6 +3175,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   String _formatDuration(int totalMinutes) {
     final hours = totalMinutes ~/ 60;
     final minutes = totalMinutes % 60;
+    // Saved with the order and sent to the server, so it stays in Tajik.
     if (hours == 0) return '$minutes дақиқа';
     if (minutes == 0) return '$hours соат';
     return '$hours соат $minutes дақиқа';
@@ -3142,7 +3185,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     if (_selectedFromLocation == null || _selectedToLocation == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Лутфан макони оғоз ва таъинро интихоб кунед'),
+          content: Text(tr('Лутфан макони оғоз ва таъинро интихоб кунед')),
           backgroundColor: Colors.red,
         ),
       );
@@ -3160,11 +3203,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
 
       final now = DateTime.now();
       if (_departureTime == null) {
-        throw const FormatException('Вақти ҳаракат нодуруст аст');
+        throw FormatException(tr('Вақти ҳаракат нодуруст аст'));
       }
       final durationTotalMinutes = await _calculateDurationMinutes();
       if (durationTotalMinutes <= 0) {
-        throw const FormatException('Давомнокии масир муайян карда нашуд');
+        throw FormatException(tr('Давомнокии масир муайян карда нашуд'));
       }
       var carInfo = await loadDriverCarInfo();
       if (carInfo.color.trim().isEmpty) {
@@ -3196,7 +3239,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
-          'Эълон нашр нашуд. Интернетро санҷед ва бо Google ворид шавед.',
+          tr('Эълон нашр нашуд. Интернетро санҷед ва бо Google ворид шавед.'),
         );
       }
 
@@ -3207,7 +3250,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       final tripId =
           (serverTrip['id'] ?? serverTrip['trip_id'])?.toString() ?? '';
       if (tripId.isEmpty) {
-        throw Exception('Сервер рақами эълонро барнагардонд.');
+        throw Exception(tr('Сервер рақами эълонро барнагардонд.'));
       }
       unawaited(_uploadCreatedTripPhotos(carInfo.photoPaths, tripId));
 
@@ -3247,8 +3290,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Хатогӣ — эълон нигоҳ дошта нашуд'),
+        SnackBar(
+          content: Text(tr('Хатогӣ — эълон нигоҳ дошта нашуд')),
           backgroundColor: Colors.red,
         ),
       );
@@ -3284,9 +3327,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     );
     if (result == null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            '\u0411\u043e\u0440\u043a\u0443\u043d\u0438\u0438 \u0430\u043a\u0441\u04b3\u043e \u043c\u0443\u0432\u0430\u0444\u0444\u0430\u049b \u043d\u0430\u0448\u0443\u0434',
+            tr('Боркунии аксҳо муваффақ нашуд'),
           ),
         ),
       );
@@ -3307,20 +3350,20 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     final chooseColor = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        content: const Text(
-          '\u0420\u0430\u043d\u0433\u0438 \u043c\u043e\u0448\u0438\u043d \u04b3\u0430\u043d\u04ef\u0437 \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043d\u0430\u0448\u0443\u0434\u0430\u0430\u0441\u0442',
+        content: Text(
+          tr('Ранги мошин ҳанӯз интихоб нашудааст'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              '\u0418\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0430\u0440\u0434\u0430\u043d',
+            child: Text(
+              tr('Интихоб кардан'),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              '\u0411\u0435 \u0440\u0430\u043d\u0433 \u0438\u0434\u043e\u043c\u0430 \u0434\u043e\u0434\u0430\u043d',
+            child: Text(
+              tr('Бе ранг идома додан'),
             ),
           ),
         ],
@@ -3343,7 +3386,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       context,
     ).clamp(maxScaleFactor: 1.1);
     final dateLabel = _departureTime == null
-        ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e...'
+        ? tr('Рӯз ва вақти рафтанро...')
         : '${_departureTime!.hour.toString().padLeft(2, '0')}:${_departureTime!.minute.toString().padLeft(2, '0')} ${_departureTime!.day.toString().padLeft(2, '0')}.${_departureTime!.month.toString().padLeft(2, '0')}.${_departureTime!.year}';
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
@@ -3371,8 +3414,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
-                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                Text(
+                                  tr('Эълон кардан'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 24,
@@ -3404,7 +3447,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       const SizedBox(height: 24),
                       _locationCard(
                         title:
-                            '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                            tr('Аз куҷо меравед?'),
                         value: _selectedFromLocation,
                         iconCircleColor: const Color(0xFFE8F5E9),
                         leading: const Icon(
@@ -3417,7 +3460,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             context,
                             LocationSelectionScreen(
                               title:
-                                  '\u0410\u0437 \u043a\u0443\u04b7\u043e \u043c\u0435\u0440\u0430\u0432\u0435\u0434?',
+                                  tr('Аз куҷо меравед?'),
                               locations: _allLocations,
                               selectedLocation: _selectedFromLocation,
                             ),
@@ -3430,7 +3473,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       const SizedBox(height: 14),
                       _locationCard(
                         title:
-                            '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                            tr('Ба куҷо рафтан мехоҳед?'),
                         value: _selectedToLocation,
                         iconCircleColor: const Color(0xFFFFEBEE),
                         leading: const Icon(
@@ -3443,7 +3486,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             context,
                             LocationSelectionScreen(
                               title:
-                                  '\u0411\u0430 \u043a\u0443\u04b7\u043e \u0440\u0430\u0444\u0442\u0430\u043d \u043c\u0435\u0445\u043e\u04b3\u0435\u0434?',
+                                  tr('Ба куҷо рафтан мехоҳед?'),
                               locations: _allLocations,
                               selectedLocation: _selectedToLocation,
                             ),
@@ -3532,7 +3575,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  value ?? title,
+                  tr(value ?? title),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -3590,7 +3633,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             controller: _priceController,
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Нархо ворид кунед';
+                return tr('Нархо ворид кунед');
               }
               return null;
             },
@@ -3600,9 +3643,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               fontWeight: FontWeight.w500,
               color: Color(0xFF0B1B4D),
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText:
-                  '\u041d\u0430\u0440\u0445 (\u0441\u043e\u043c\u043e\u043d\u04e3)',
+                  tr('Нарх (сомонӣ)'),
               hintStyle: TextStyle(
                 color: Color(0xFF0B1B4D),
                 fontSize: 17,
@@ -3696,12 +3739,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(Icons.groups_rounded, size: 26, color: Color(0xFF1D4ED8)),
                 SizedBox(width: 10),
                 Text(
-                  '\u04b6\u043e\u0439\u04b3\u043e\u0438 \u0445\u043e\u043b\u04e3:',
+                  tr('Ҷойҳои холӣ:'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -3814,11 +3857,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                           fit: BoxFit.contain,
                         ),
                         const SizedBox(width: 12),
-                        const Flexible(
+                        Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                              tr('Эълон кардан'),
                               maxLines: 1,
                               style: TextStyle(
                                 fontSize: 18,
@@ -3900,7 +3943,7 @@ class OrderDetailsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Тафсилоти заказ'),
+        title: Text(tr('Тафсилоти заказ')),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -3925,7 +3968,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   Icon(AppIcons.map_rounded, size: 60, color: Colors.grey[400]),
                   const SizedBox(height: 8),
                   Text(
-                    'Харита',
+                    tr('Харита'),
                     style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                   ),
                 ],
@@ -3952,7 +3995,7 @@ class OrderDetailsScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Аз',
+                            tr('Аз'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],
@@ -3962,7 +4005,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        fromLocation,
+                        tr(fromLocation),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -3987,7 +4030,7 @@ class OrderDetailsScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Text(
-                            'Ба',
+                            tr('Ба'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],
@@ -4006,7 +4049,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        toLocation,
+                        tr(toLocation),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -4025,7 +4068,7 @@ class OrderDetailsScreen extends StatelessWidget {
             // Price
             _buildInfoRow(
               leading: SomoniLetter(size: 24, color: Colors.green),
-              label: 'Нарх',
+              label: tr('Нарх'),
               value: price,
               iconColor: Colors.green,
             ),
@@ -4033,7 +4076,7 @@ class OrderDetailsScreen extends StatelessWidget {
             // Duration
             _buildInfoRow(
               icon: AppIcons.access_time_rounded,
-              label: 'Вақт',
+              label: tr('Вақт'),
               value: duration,
               iconColor: Colors.blue,
             ),
@@ -4041,8 +4084,8 @@ class OrderDetailsScreen extends StatelessWidget {
             // Seats
             _buildInfoRow(
               icon: AppIcons.airline_seat_recline_normal_rounded,
-              label: 'Ҷойҳои холӣ',
-              value: '$seats ҷой',
+              label: tr('Ҷойҳои холӣ'),
+              value: tr('{seats} ҷой', {'seats': seats}),
               iconColor: Colors.orange,
             ),
             const SizedBox(height: 24),
@@ -4051,7 +4094,7 @@ class OrderDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
             // Passenger info
             Text(
-              'Маълумоти мусофир',
+              tr('Маълумоти мусофир'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -4078,7 +4121,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        'Ном:',
+                        tr('Ном:'),
                         style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       ),
                     ],
@@ -4087,7 +4130,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 36),
                     child: Text(
-                      passengerName,
+                      passengerName == 'Мусофир' ? tr(passengerName) : passengerName,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -4105,7 +4148,7 @@ class OrderDetailsScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        'Телефон:',
+                        tr('Телефон:'),
                         style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       ),
                     ],
@@ -4135,7 +4178,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   // Show success message
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Заказ қабул шуд!'),
+                      content: Text(tr('Заказ қабул шуд!')),
                       backgroundColor: Colors.green,
                     ),
                   );
@@ -4160,8 +4203,8 @@ class OrderDetailsScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(25),
                   ),
                 ),
-                child: const Text(
-                  'Заказро қабул кардан',
+                child: Text(
+                  tr('Заказро қабул кардан'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -4613,8 +4656,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Мошини ман',
+            Text(
+              tr('Мошини ман'),
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -4623,7 +4666,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             ),
             const SizedBox(height: 4),
             Text(
-              'Аксҳои мошин',
+              tr('Аксҳои мошин'),
               style: TextStyle(fontSize: 13, color: Colors.grey[600]),
             ),
             const SizedBox(height: 14),
@@ -4711,7 +4754,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          labels[index],
+                          tr(labels[index]),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -4742,7 +4785,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   refreshPage?.call();
                 },
                 icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Аксҳоро иваз кардан'),
+                label: Text(tr('Аксҳоро иваз кардан')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF0066FF),
                   side: const BorderSide(color: Color(0xFFD5E2F5)),
@@ -4762,12 +4805,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   Widget _carPhotoPlaceholder() => Container(
     color: const Color(0xFFF0F4F8),
     alignment: Alignment.center,
-    child: const Column(
+    child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(Icons.image_outlined, color: Color(0xFF91A4C3)),
         Text(
-          'Ҳанӯз илова нашудааст',
+          tr('Ҳанӯз илова нашудааст'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 9, color: Colors.black54),
         ),
@@ -4947,7 +4990,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       }
       if (completion['ok'] != true) {
         requestError =
-            completion['error']?.toString() ?? 'Анҷоми сафар иҷро нашуд';
+            completion['error']?.toString() ?? tr('Анҷоми сафар иҷро нашуд');
       } else {
         confirmed = true;
       }
@@ -5008,7 +5051,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         }
       } catch (error, stackTrace) {
         requestError =
-            'Сафар дар сервер анҷом ёфт, аммо таърих дар телефон захира нашуд. Аз нав кӯшиш кунед.';
+            tr('Сафар дар сервер анҷом ёфт, аммо таърих дар телефон захира нашуд. Аз нав кӯшиш кунед.');
         debugPrint(
           '[DriverHome] Could not persist completed trip $completedTripId: $error\n$stackTrace',
         );
@@ -5111,7 +5154,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(result['error']?.toString() ?? 'Хатогӣ рӯй дод'),
+        content: Text(result['error']?.toString() ?? tr('Хатогӣ рӯй дод')),
         backgroundColor: Colors.redAccent,
       ),
     );
@@ -5389,8 +5432,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: const Text(
-                                  '\u042d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d',
+                                child: Text(
+                                  tr('Эълон кардан'),
                                   maxLines: 1,
                                   softWrap: false,
                                   textScaler: TextScaler.noScaling,
@@ -5403,7 +5446,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '\u0411\u0430\u0440\u043e\u0438 \u044d\u044a\u043b\u043e\u043d \u043a\u0430\u0440\u0434\u0430\u043d \u0437\u0435\u0440 \u043a\u0443\u043d\u0435\u0434',
+                                tr('Барои эълон кардан зер кунед'),
                                 maxLines: 2,
                                 textScaler: TextScaler.noScaling,
                                 style: TextStyle(
@@ -5448,7 +5491,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               ),
               const SizedBox(width: 8),
               Text(
-                'Эълонҳои ман',
+                tr('Эълонҳои ман'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -5493,8 +5536,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           fit: BoxFit.contain,
                         ),
                         const SizedBox(height: 16),
-                        const Text(
-                          '\u0428\u0443\u043c\u043e \u04b3\u043e\u043b\u043e \u044d\u044a\u043b\u043e\u043d \u043d\u0430\u0434\u043e\u0440\u0435\u0434',
+                        Text(
+                          tr('Шумо ҳоло эълон надоред'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 18,
@@ -5587,7 +5630,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          order.fromLocation,
+                          tr(order.fromLocation),
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -5596,7 +5639,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          order.toLocation,
+                          tr(order.toLocation),
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -5619,7 +5662,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     child: Column(
                       children: [
                         Text(
-                          '${order.price} \u0441\u043e\u043c',
+                          tr('{price} сом', {'price': order.price}),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -5652,7 +5695,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           ),
                         _buildOrderInfoChip(
                           icon: AppIcons.airline_seat_recline_normal_rounded,
-                          label: '${order.seats} ҷой',
+                          label: tr('{seats} ҷой', {'seats': order.seats}),
                           color: Colors.orange,
                         ),
                       ],
@@ -5717,8 +5760,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                             ),
                             label: Text(
                               _activeTripId == order.id
-                                  ? '\u0410\u043d\u04b7\u043e\u043c\u0438 \u0441\u0430\u0444\u0430\u0440'
-                                  : '\u041e\u0493\u043e\u0437\u0438 \u0441\u0430\u0444\u0430\u0440',
+                                  ? tr('Анҷоми сафар')
+                                  : tr('Оғози сафар'),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -5755,13 +5798,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           minimumSize: const Size(0, 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        child: Text('Бекор кардан ($secondsLeft)'),
+        child: Text(tr('Бекор кардан ({secondsLeft})', {'secondsLeft': secondsLeft})),
       ),
     );
   }
 
   Widget _buildOrderEndPending() {
-    return const SizedBox(
+    return SizedBox(
       key: ValueKey('end-trip-pending'),
       width: double.infinity,
       height: 44,
@@ -5776,7 +5819,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             ),
             SizedBox(width: 10),
             Text(
-              '\u0421\u0430\u0444\u0430\u0440 \u0430\u043d\u04b7\u043e\u043c \u0434\u043e\u0434\u0430 \u043c\u0435\u0448\u0430\u0432\u0430\u0434...',
+              tr('Сафар анҷом дода мешавад...'),
             ),
           ],
         ),
@@ -5793,7 +5836,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            startResult['error']?.toString() ?? 'Сафарро оғоз карда нашуд',
+            startResult['error']?.toString() ?? tr('Сафарро оғоз карда нашуд'),
           ),
         ),
       );
@@ -5874,7 +5917,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       return Column(
         children: [
           _buildMessageHeader(
-            title: '\u041f\u0430\u0451\u043c\u04b3\u043e',
+            title: tr('Паёмҳо'),
             onClear: _clearDriverMessages,
           ),
           Expanded(
@@ -5891,7 +5934,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 final message = _passengerMessages[index];
                 final name = message['passenger_name']?.toString().trim();
                 final passengerName = name == null || name.isEmpty
-                    ? 'Мусофир'
+                    ? tr('Мусофир')
                     : name;
                 final requestedSeats =
                     int.tryParse(
@@ -5905,10 +5948,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final statusText = status == 'approved'
-                    ? 'Брон тасдиқ шуд'
+                    ? tr('Брон тасдиқ шуд')
                     : status == 'rejected'
-                    ? 'Брон рад карда шуд'
-                    : 'Интизорӣ';
+                    ? tr('Брон рад карда шуд')
+                    : tr('Интизорӣ');
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () async {
@@ -5981,7 +6024,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '$passengerName ҷойи сафарро брон кард',
+                                    tr('{passengerName} ҷойи сафарро брон кард', {'passengerName': passengerName}),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
@@ -5990,7 +6033,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    '$requestedSeats ҷой мехоҳад',
+                                    tr('{requestedSeats} ҷой мехоҳад', {'requestedSeats': requestedSeats}),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Colors.grey[600],
@@ -6026,7 +6069,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       )
                                       ? null
                                       : () => _decideFromMessages(message, true),
-                                  child: const Text('Қабул кардан'),
+                                  child: Text(tr('Қабул кардан')),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -6039,7 +6082,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       ? null
                                       : () =>
                                             _decideFromMessages(message, false),
-                                  child: const Text('Рад кардан'),
+                                  child: Text(tr('Рад кардан')),
                                 ),
                               ),
                             ],
@@ -6062,7 +6105,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           Icon(LucideIcons.messageCircle, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            'Паёмҳо',
+            tr('Паёмҳо'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -6071,10 +6114,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
           if (_driverBookingsFailed) ...[
             const SizedBox(height: 12),
-            const Text('Паёмҳо бор нашуданд. Интернетро санҷед.'),
+            Text(tr('Паёмҳо бор нашуданд. Интернетро санҷед.')),
             TextButton(
               onPressed: _refreshDriverBookings,
-              child: const Text('Аз нав кӯшиш кардан'),
+              child: Text(tr('Аз нав кӯшиш кардан')),
             ),
           ],
         ],
@@ -6119,7 +6162,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           const Spacer(),
           IconButton(
             onPressed: onClear,
-            tooltip: 'Ҳамаашро тоза кардан',
+            tooltip: tr('Ҳамаашро тоза кардан'),
             icon: const Icon(
               AppIcons.delete_sweep_rounded,
               color: Color(0xFFD64545),
@@ -6254,22 +6297,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         final vehicleStats = [
           _DriverStat(
             icon: AppIcons.directions_car_filled_rounded,
-            label: 'Модел',
+            label: tr('Модел'),
             value: data['car_model'] ?? '—',
           ),
           _DriverStat(
             icon: AppIcons.confirmation_number_rounded,
-            label: 'Рақами давлатӣ',
+            label: tr('Рақами давлатӣ'),
             value: data['plate_number'] ?? '—',
           ),
           _DriverStat(
             icon: AppIcons.palette_rounded,
-            label: 'Ранги мошин',
-            value: data['car_color'] ?? '—',
+            label: tr('Ранги мошин'),
+            value: tr(data['car_color'] ?? '—'),
           ),
           _DriverStat(
             icon: AppIcons.calendar_month_rounded,
-            label: 'Соли таваллуд',
+            label: tr('Соли таваллуд'),
             value: data['birth_year'] ?? '—',
           ),
         ];
@@ -6594,7 +6637,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  data['full_name'] ?? 'Ронанда',
+                                  data['full_name'] ?? tr('Ронанда'),
                                   style: const TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
@@ -6618,8 +6661,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       ),
                                     ),
                                   ),
-                                  child: const Text(
-                                    'Ронанда',
+                                  child: Text(
+                                    tr('Ронанда'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -6664,7 +6707,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         shape: const CircleBorder(),
                         child: IconButton(
                           onPressed: _showDriverInfoEditor,
-                          tooltip: 'Таҳрири маълумоти ронанда',
+                          tooltip: tr('Таҳрири маълумоти ронанда'),
                           icon: const Icon(
                             AppIcons.edit_rounded,
                             size: 23,
@@ -6708,7 +6751,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         children: [
           _buildProfileActionTile(
             icon: Icons.directions_car_filled_rounded,
-            label: 'Маълумоти мошин',
+            label: tr('Маълумоти мошин'),
             onTap: () => AppRoute.push<void>(
               context,
               _DriverVehicleInfoPage(
@@ -6723,25 +6766,25 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           _buildProfileActionDivider(),
           _buildProfileActionTile(
             icon: AppIcons.payments_rounded,
-            label: 'Даромад',
+            label: tr('Даромад'),
             onTap: _openDriverEarnings,
           ),
           _buildProfileActionDivider(),
           _buildProfileActionTile(
             icon: AppIcons.history_rounded,
-            label: 'Таърихи сафарҳо',
+            label: tr('Таърихи сафарҳо'),
             onTap: _showRideHistory,
           ),
           _buildProfileActionDivider(),
           _buildProfileActionTile(
             icon: AppIcons.info_rounded,
-            label: 'Дар бораи барнома',
+            label: tr('Дар бораи барнома'),
             onTap: _showAboutApp,
           ),
           _buildProfileActionDivider(),
           _buildProfileActionTile(
             icon: AppIcons.settings_rounded,
-            label: 'Танзимот',
+            label: tr('Танзимот'),
             onTap: _openSettingsScreen,
           ),
         ],
@@ -6884,11 +6927,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         setState(() => _currentIndex = index);
         if (index == 2) _refreshDriverBookings();
       },
-      items: const [
-        AppNavItem(icon: LucideIcons.house, label: 'Асосӣ'),
-        AppNavItem(icon: LucideIcons.route, label: 'Масир'),
-        AppNavItem(icon: LucideIcons.messageCircle, label: 'Паёмҳо'),
-        AppNavItem(icon: LucideIcons.userRound, label: 'Профил'),
+      items: [
+        AppNavItem(icon: LucideIcons.house, label: tr('Асосӣ')),
+        AppNavItem(icon: LucideIcons.route, label: tr('Масир')),
+        AppNavItem(icon: LucideIcons.messageCircle, label: tr('Паёмҳо')),
+        AppNavItem(icon: LucideIcons.userRound, label: tr('Профил')),
       ],
     );
   }
@@ -6931,7 +6974,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     if (result['ok'] == true) {
       _messageController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Паём ба мусофир фиристода шуд')),
+        SnackBar(content: Text(tr('Паём ба мусофир фиристода шуд'))),
       );
     }
   }
@@ -6954,7 +6997,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(result['error']?.toString() ?? 'Хатогӣ рӯй дод'),
+        content: Text(result['error']?.toString() ?? tr('Хатогӣ рӯй дод')),
         backgroundColor: Colors.redAccent,
       ),
     );
@@ -6973,7 +7016,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F8FF),
-      appBar: AppBar(title: const Text('Дархости брон')),
+      appBar: AppBar(title: Text(tr('Дархости брон'))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -6987,20 +7030,20 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             const SizedBox(height: 16),
             Text(
               passengerName == null || passengerName.isEmpty
-                  ? 'Ин дархост ҳоло ҷавоб нагирифтааст'
+                  ? tr('Ин дархост ҳоло ҷавоб нагирифтааст')
                   : passengerName,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             Text(
-              '$from → $to',
+              '${tr(from)} → ${tr(to)}',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 10),
             Text(
-              '$requestedSeats ҷой гирифтан мехоҳад',
+              tr('{requestedSeats} ҷой гирифтан мехоҳад', {'requestedSeats': requestedSeats}),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
@@ -7016,18 +7059,18 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   await Clipboard.setData(ClipboardData(text: passengerPhone));
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Рақами мусофир нусха шуд')),
+                    SnackBar(content: Text(tr('Рақами мусофир нусха шуд'))),
                   );
                 },
                 icon: const Icon(AppIcons.phone_rounded),
-                label: const Text('Нусха гирифтани рақами мусофир'),
+                label: Text(tr('Нусха гирифтани рақами мусофир')),
               ),
             ],
             const SizedBox(height: 8),
             TextField(
               controller: _messageController,
-              decoration: const InputDecoration(
-                labelText: 'Паём ба мусофир', border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Паём ба мусофир'), border: OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -7035,13 +7078,13 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
             OutlinedButton.icon(
               onPressed: _messaging ? null : _sendMessage,
               icon: const Icon(AppIcons.send_rounded),
-              label: Text(_messaging ? 'Фиристода мешавад...' : 'Фиристодани паём'),
+              label: Text(_messaging ? tr('Фиристода мешавад...') : tr('Фиристодани паём')),
             ),
             const SizedBox(height: 12),
             Text(
               pending == 'pending'
-                  ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
-                  : 'Ин дархост аллакай ҷавоб гирифтааст.',
+                  ? tr('Рӯз ва вақти рафтанро интихоб кунед')
+                  : tr('Ин дархост аллакай ҷавоб гирифтааст.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey[700]),
             ),
@@ -7050,8 +7093,8 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
               onPressed: pending == 'pending' && !_sending
                   ? () => _decide(true)
                   : null,
-              child: const Text(
-                'Қабул кардан',
+              child: Text(
+                tr('Қабул кардан'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -7060,8 +7103,8 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
               onPressed: pending == 'pending' && !_sending
                   ? () => _decide(false)
                   : null,
-              child: const Text(
-                'Рад кардан',
+              child: Text(
+                tr('Рад кардан'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -7115,8 +7158,18 @@ class _RouteMapTabState extends State<_RouteMapTab>
   bool _isSearching = false;
   String? _searchError;
   List<LatLng> _routePoints = [];
-  String? _routeDistance;
-  String? _routeDuration;
+  double? _routeMeters;
+  double? _routeSeconds;
+  bool _routeEstimated = false;
+  // Formatted on each build so they follow the app language.
+  String? get _routeDistance => _routeMeters == null
+      ? null
+      : _routeLabel(formatRouteDistance(_routeMeters!));
+  String? get _routeDuration => _routeSeconds == null
+      ? null
+      : _routeLabel(formatRouteDuration(_routeSeconds!));
+  String _routeLabel(String value) =>
+      _routeEstimated ? tr('Тақрибан {v}', {'v': value}) : value;
   bool _tripStarted = false;
   final ValueNotifier<LatLng?> _carPosition = ValueNotifier<LatLng?>(null);
   final ValueNotifier<double> _traveledDistance = ValueNotifier<double>(0);
@@ -7193,8 +7246,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
       _routeEnd = to;
       _routePoints = [];
       // The map (OSRM) fills distance/duration in once its route arrives.
-      _routeDistance = null;
-      _routeDuration = null;
+      _routeMeters = null;
+      _routeSeconds = null;
     });
 
     if (from != null && to != null) {
@@ -7204,9 +7257,9 @@ class _RouteMapTabState extends State<_RouteMapTab>
   }
 
   String _compactRouteDuration(String duration) => duration
-      .replaceAll(' соат ', ' с ')
-      .replaceAll(' соат', ' с')
-      .replaceAll(' дақиқа', 'д');
+      .replaceAll(' ${tr('соат')} ', ' ${tr('с')} ')
+      .replaceAll(' ${tr('соат')}', ' ${tr('с')}')
+      .replaceAll(' ${tr('дақиқа')}', tr('д'));
 
   Future<void> _syncActiveRouteAndFocus() async {
     final prefs = await SharedPreferences.getInstance();
@@ -7234,8 +7287,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
     if (!mounted) return;
     setState(() {
       _routePoints = [];
-      _routeDistance = null;
-      _routeDuration = null;
+      _routeMeters = null;
+      _routeSeconds = null;
       _routeStart = null;
       _routeEnd = null;
       _routeStartName = null;
@@ -7259,8 +7312,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
     if (!mounted) return;
     setState(() {
       _routePoints = [];
-      _routeDistance = null;
-      _routeDuration = null;
+      _routeMeters = null;
+      _routeSeconds = null;
       _routeStart = null;
       _routeEnd = null;
       _routeStartName = null;
@@ -7292,7 +7345,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       if (!mounted || requestId != _routeRequestId) return;
 
       if (response.statusCode != 200) {
-        throw Exception('Роҳ дастнорас аст');
+        throw Exception(tr('Роҳ дастнорас аст'));
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -7329,8 +7382,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
       final durationSeconds = metrics.durationSeconds;
 
       final distanceKm = distanceMeters / 1000;
-      final distanceText = formatRouteDistance(distanceMeters);
-      final durationText = formatRouteDuration(durationSeconds);
 
       if (!mounted) return;
       if (requestId != _routeRequestId) return;
@@ -7338,8 +7389,9 @@ class _RouteMapTabState extends State<_RouteMapTab>
         _routePoints = points;
         // The map itself (OSRM) is the single source of truth for the duration
         // and distance that the screen shows.
-        _routeDuration = durationText;
-        _routeDistance = distanceText;
+        _routeSeconds = durationSeconds.toDouble();
+        _routeMeters = distanceMeters.toDouble();
+        _routeEstimated = false;
         _traveledDistance.value = 0;
       });
       unawaited(MapTileCache.prefetchRoute(points));
@@ -7358,10 +7410,9 @@ class _RouteMapTabState extends State<_RouteMapTab>
       final distanceKm = metrics.distanceMeters / 1000;
       setState(() {
         _routePoints = [from, to];
-        _routeDistance =
-            'Тақрибан ${formatRouteDistance(metrics.distanceMeters)}';
-        _routeDuration =
-            'Тақрибан ${formatRouteDuration(metrics.durationSeconds)}';
+        _routeMeters = metrics.distanceMeters.toDouble();
+        _routeSeconds = metrics.durationSeconds.toDouble();
+        _routeEstimated = true;
         _traveledDistance.value = 0;
       });
       if (_routeAnimationPending && _routeIntroComplete) {
@@ -7565,8 +7616,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Суръат',
+                  Text(
+                    tr('Суръат'),
                     style: TextStyle(
                       fontSize: 10,
                       color: Colors.black54,
@@ -7593,8 +7644,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Text(
-                        'км/ч',
+                      Text(
+                        tr('км/ч'),
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.black54,
@@ -7809,7 +7860,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       );
 
       if (response.statusCode != 200) {
-        throw Exception('Ҷустуҷӯ дастнорас аст');
+        throw Exception(tr('Ҷустуҷӯ дастнорас аст'));
       }
 
       final places = (jsonDecode(response.body) as List)
@@ -7823,7 +7874,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       setState(() => _searchResults = places);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _searchError = 'Ҷой ёфт нашуд. Аз нав кӯшиш кунед.');
+      setState(() => _searchError = tr('Ҷой ёфт нашуд. Аз нав кӯшиш кунед.'));
     } finally {
       if (mounted) setState(() => _isSearching = false);
     }
@@ -7906,8 +7957,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
                   builder: (context, carPosition, _) => MarkerLayer(
                     markers: _routeStart != null && _routeEnd != null
                         ? [
-                            _routeMarker(_routeStart!, Colors.green, 'А'),
-                            _routeMarker(_routeEnd!, Colors.red, 'Б'),
+                            _routeMarker(_routeStart!, Colors.green, tr('А')),
+                            _routeMarker(_routeEnd!, Colors.red, tr('Б')),
                             if (carPosition != null)
                               Marker(
                                 point: carPosition,
@@ -7961,7 +8012,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                       color: Colors.white.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                       child: Text(
                         'В© OpenStreetMap contributors',
@@ -8058,7 +8109,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    _routeStartName!,
+                                    tr(_routeStartName!),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -8082,7 +8133,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                 const SizedBox(width: 5),
                                 Expanded(
                                   child: Text(
-                                    _routeEndName!,
+                                    tr(_routeEndName!),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -8094,10 +8145,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                               ],
                             ),
                           if (_routeStart == null || _routeEnd == null)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(top: 8),
                               child: Text(
-                                'Координатаи ин макон ҳанӯз илова нашудааст',
+                                tr('Координатаи ин макон ҳанӯз илова нашудааст'),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -8135,7 +8186,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'Масофа',
+                                                tr('Масофа'),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
@@ -8192,7 +8243,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'Вақт',
+                                                tr('Вақт'),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
@@ -8232,8 +8283,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                   icon: const Icon(
                                     AppIcons.stop_circle_outlined,
                                   ),
-                                  label: const Text(
-                                    '\u0410\u043d\u04b7\u043e\u043c\u0438 \u0441\u0430\u0444\u0430\u0440',
+                                  label: Text(
+                                    tr('Анҷоми сафар'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -8286,7 +8337,7 @@ class _PlaceSearchResult {
 
   factory _PlaceSearchResult.fromJson(Map<String, dynamic> json) {
     return _PlaceSearchResult(
-      name: json['display_name'] as String? ?? 'Ҷойи номаълум',
+      name: json['display_name'] as String? ?? tr('Ҷойи номаълум'),
       location:
           double.tryParse(json['lat']?.toString() ?? '') != null &&
               double.tryParse(json['lon']?.toString() ?? '') != null
@@ -8373,23 +8424,23 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
     final brand = _data['car_brand'] == '—' ? '' : _data['car_brand'] ?? '';
     final details = [
       (
-        'Модели мошин',
+        tr('Модели мошин'),
         _data['car_model'] ?? '—',
         Icons.directions_car_filled_rounded,
       ),
       (
-        'Рақами давлатӣ',
+        tr('Рақами давлатӣ'),
         _data['plate_number'] ?? '—',
         AppIcons.confirmation_number_rounded,
       ),
-      ('Ранги мошин', _data['car_color'] ?? '—', AppIcons.palette_rounded),
+      (tr('Ранги мошин'), tr(_data['car_color'] ?? '—'), AppIcons.palette_rounded),
     ];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F8FF),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Маълумоти мошин')),
+        title: _sectionTitlePill(Text(tr('Маълумоти мошин'))),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -8431,7 +8482,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Маркаи мошин',
+                            tr('Маркаи мошин'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],
@@ -8439,7 +8490,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            brand.isNotEmpty ? brand : 'Интихоб нашудааст',
+                            brand.isNotEmpty ? brand : tr('Интихоб нашудааст'),
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -8516,7 +8567,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                 child: OutlinedButton.icon(
                   onPressed: _editVehicle,
                   icon: const Icon(AppIcons.edit_rounded, size: 18),
-                  label: const Text('Таҳрир кардан'),
+                  label: Text(tr('Таҳрир кардан')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF0066FF),
                     side: const BorderSide(color: Color(0xFF0066FF)),
@@ -8640,7 +8691,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
       backgroundColor: const Color(0xFFF4F8FF),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Таҳрири маълумоти мошин')),
+        title: _sectionTitlePill(Text(tr('Таҳрири маълумоти мошин'))),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -8674,8 +8725,8 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Маълумоти шахсӣ',
+                    Text(
+                      tr('Маълумоти шахсӣ'),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -8686,13 +8737,13 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       decoration: _decoration(
-                        'Рақами телефон',
+                        tr('Рақами телефон'),
                         AppIcons.phone_rounded,
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const Text(
-                      'Маълумоти мошин',
+                    Text(
+                      tr('Маълумоти мошин'),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -8719,7 +8770,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                _brand.isEmpty ? 'Маркаи мошин' : _brand,
+                                _brand.isEmpty ? tr('Маркаи мошин') : _brand,
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: _brand.isEmpty
@@ -8741,7 +8792,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                     TextField(
                       controller: _modelController,
                       decoration: _decoration(
-                        'Модели мошин',
+                        tr('Модели мошин'),
                         Icons.directions_car_filled_rounded,
                       ),
                     ),
@@ -8751,11 +8802,11 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                       borderRadius: BorderRadius.circular(14),
                       child: InputDecorator(
                         decoration: _decoration(
-                          'Ранги мошин',
+                          tr('Ранги мошин'),
                           AppIcons.palette_rounded,
                         ),
                         child: Text(
-                          _color.isEmpty ? 'Интихоби ранг' : _color,
+                          _color.isEmpty ? tr('Интихоби ранг') : tr(_color),
                           style: const TextStyle(color: Color(0xFF1D2735)),
                         ),
                       ),
@@ -8764,7 +8815,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                     TextField(
                       controller: _plateController,
                       decoration: _decoration(
-                        'Рақами давлатӣ',
+                        tr('Рақами давлатӣ'),
                         AppIcons.confirmation_number_rounded,
                       ),
                     ),
@@ -8778,7 +8829,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                 child: ElevatedButton.icon(
                   onPressed: _save,
                   icon: const Icon(AppIcons.check_rounded),
-                  label: const Text('Сабт кардан'),
+                  label: Text(tr('Сабт кардан')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1769E0),
                     foregroundColor: Colors.white,
@@ -8879,7 +8930,7 @@ class _DriverPersonalInfoEditPageState
       backgroundColor: const Color(0xFFF4F8FF),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: _sectionTitlePill(const Text('Маълумоти ронанда')),
+        title: _sectionTitlePill(Text(tr('Маълумоти ронанда'))),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -8915,20 +8966,20 @@ class _DriverPersonalInfoEditPageState
                     TextField(
                       controller: _firstNameController,
                       textCapitalization: TextCapitalization.words,
-                      decoration: _decoration('Ном', AppIcons.person_rounded),
+                      decoration: _decoration(tr('Ном'), AppIcons.person_rounded),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _lastNameController,
                       textCapitalization: TextCapitalization.words,
-                      decoration: _decoration('Насаб', AppIcons.person_rounded),
+                      decoration: _decoration(tr('Насаб'), AppIcons.person_rounded),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _birthYearController,
                       keyboardType: TextInputType.number,
                       decoration: _decoration(
-                        'Соли таваллуд',
+                        tr('Соли таваллуд'),
                         AppIcons.cake_rounded,
                       ),
                     ),
@@ -8937,7 +8988,7 @@ class _DriverPersonalInfoEditPageState
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       decoration: _decoration(
-                        'Рақами телефон',
+                        tr('Рақами телефон'),
                         AppIcons.phone_rounded,
                       ),
                     ),
@@ -8951,7 +9002,7 @@ class _DriverPersonalInfoEditPageState
                 child: ElevatedButton.icon(
                   onPressed: _save,
                   icon: const Icon(AppIcons.check_rounded),
-                  label: const Text('Сабт кардан'),
+                  label: Text(tr('Сабт кардан')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1769E0),
                     foregroundColor: Colors.white,
@@ -9057,8 +9108,8 @@ class _DriverAboutSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'InterTaxi — Барномаи муосири такси ва сафарҳои байнишаҳрӣ дар Тоҷикистон.',
+            Text(
+              tr('InterTaxi — Барномаи муосири такси ва сафарҳои байнишаҳрӣ дар Тоҷикистон.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF1D2735),
@@ -9070,15 +9121,15 @@ class _DriverAboutSheet extends StatelessWidget {
             const SizedBox(height: 18),
             _AboutFeature(
               icon: AppIcons.route_rounded,
-              text: 'Эълон ва идоракунии сафарҳои байнишаҳрӣ',
+              text: tr('Эълон ва идоракунии сафарҳои байнишаҳрӣ'),
             ),
             _AboutFeature(
               icon: AppIcons.map_rounded,
-              text: 'Харитаи зинда ва масири воқеии роҳ',
+              text: tr('Харитаи зинда ва масири воқеии роҳ'),
             ),
             _AboutFeature(
               icon: AppIcons.people_alt_rounded,
-              text: 'Пайвасти мустақими ронанда ва мусофир',
+              text: tr('Пайвасти мустақими ронанда ва мусофир'),
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -9093,7 +9144,7 @@ class _DriverAboutSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text('Пӯшидан'),
+                child: Text(tr('Пӯшидан')),
               ),
             ),
           ],
@@ -9181,7 +9232,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
 
   String _historySummary(Order order) {
     if (order.completedAmount == null) {
-      return '${order.price} • ${order.seats} ҷой';
+      return tr('{price} • {seats} ҷой', {'price': order.price, 'seats': order.seats});
     }
     final completedAt = DateTime.tryParse(order.completedAt ?? '')?.toLocal();
     final date = completedAt == null
@@ -9190,20 +9241,19 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
               '${completedAt.month.toString().padLeft(2, '0')}.${completedAt.year} '
               '${completedAt.hour.toString().padLeft(2, '0')}:'
               '${completedAt.minute.toString().padLeft(2, '0')}';
-    return '${order.completedAmount} сомонӣ • '
-        '${order.completedSeats ?? 0} ҷой × ${order.price} • $date';
+    return tr('{completedAmount} сомонӣ • {v} ҷой × {price} • {date}', {'completedAmount': order.completedAmount, 'v': order.completedSeats ?? 0, 'price': order.price, 'date': date});
   }
 
   Future<void> _clearHistory() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Таърихи сафарҳо тоза карда шавад?'),
-        content: const Text('Таърихи захирашуда аз ин телефон нест мешавад.'),
+        title: Text(tr('Таърихи сафарҳо тоза карда шавад?')),
+        content: Text(tr('Таърихи захирашуда аз ин телефон нест мешавад.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Бекор кардан'),
+            child: Text(tr('Бекор кардан')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -9245,9 +9295,9 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
           const SizedBox(height: 18),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Таърихи сафарҳо',
+                  tr('Таърихи сафарҳо'),
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -9261,7 +9311,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                     snapshot.data?.isNotEmpty == true
                     ? IconButton(
                         onPressed: _clearHistory,
-                        tooltip: 'Тоза кардани таърих',
+                        tooltip: tr('Тоза кардани таърих'),
                         icon: const Icon(
                           AppIcons.delete_outline_rounded,
                           color: Colors.red,
@@ -9293,7 +9343,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Ҳанӯз сафар сабт нашудааст',
+                          tr('Ҳанӯз сафар сабт нашудааст'),
                           style: TextStyle(color: Colors.grey[600]),
                         ),
                       ],
@@ -9339,7 +9389,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  order.fromLocation,
+                                  tr(order.fromLocation),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -9349,7 +9399,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  order.toLocation,
+                                  tr(order.toLocation),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -9373,7 +9423,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                               await deleteDriverTripHistory(order.id);
                               _reload();
                             },
-                            tooltip: 'Нест кардани сафар',
+                            tooltip: tr('Нест кардани сафар'),
                             icon: const Icon(
                               AppIcons.delete_outline_rounded,
                               color: Colors.red,
@@ -9401,18 +9451,18 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Аз нав оғоз кунед?'),
-        content: const Text(
-          'Ҳамаи маълумот нест мешавад ва бояд аз нав ворид шавед',
+        title: Text(tr('Аз нав оғоз кунед?')),
+        content: Text(
+          tr('Ҳамаи маълумот нест мешавад ва бояд аз нав ворид шавед'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Бекор кардан'),
+            child: Text(tr('Бекор кардан')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ҳамаро нест кардан'),
+            child: Text(tr('Ҳамаро нест кардан')),
           ),
         ],
       ),
@@ -9454,8 +9504,8 @@ class SettingsScreen extends StatelessWidget {
               width: 1,
             ),
           ),
-          child: const Text(
-            '\u0422\u0430\u043d\u0437\u0438\u043c\u043e\u0442',
+          child: Text(
+            tr('Танзимот'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -9479,12 +9529,14 @@ class SettingsScreen extends StatelessWidget {
               24,
               24,
             ),
-            child: Column(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.zero,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 16),
                 Text(
-                  'Танзимоти ҳисоби корбар',
+                  tr('Танзимоти ҳисоби корбар'),
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -9493,8 +9545,21 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.',
+                  tr('Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.'),
                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  tr('Забони барнома'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                const Material(
+                  type: MaterialType.transparency,
+                  child: LanguageSelector(),
                 ),
                 const SizedBox(height: 28),
                 SizedBox(
@@ -9502,7 +9567,7 @@ class SettingsScreen extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: () => _resetProfileAndRestart(context),
                     icon: const Icon(AppIcons.restart_alt_rounded),
-                    label: const Text('Аз нав оғоз кардан'),
+                    label: Text(tr('Аз нав оғоз кардан')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0066FF),
                       foregroundColor: Colors.white,
@@ -9514,6 +9579,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         ],
@@ -9697,7 +9763,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       duration: const Duration(milliseconds: 420),
       curve: Curves.elasticOut,
       child: AppButton(
-        text: 'Идома додан',
+        text: tr('Идома додан'),
         enabled: enabled,
         onPressed: _handleSubmit,
       ),
@@ -9753,8 +9819,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Маълумоти мошин',
+                            Text(
+                              tr('Маълумоти мошин'),
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w700,
@@ -9762,8 +9828,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Маълумоти мошини худро ворид кунед',
+                            Text(
+                              tr('Маълумоти мошини худро ворид кунед'),
                               style: TextStyle(
                                 fontSize: 15,
                                 color: Color(0xFF4B5B7C),
@@ -9778,8 +9844,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Маркаи мошин',
+                                      Text(
+                                        tr('Маркаи мошин'),
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: Color(0xFF6B7690),
@@ -9802,7 +9868,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                                 backgroundColor:
                                                     Colors.transparent,
                                                 builder: (_) => _PickerSheet(
-                                                  title: 'Маркаи мошин',
+                                                  title: tr('Маркаи мошин'),
                                                   child:
                                                       CarBrandSelectionScreen(
                                                         brands:
@@ -9830,8 +9896,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Модел',
+                                      Text(
+                                        tr('Модел'),
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: Color(0xFF6B7690),
@@ -9859,7 +9925,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                           validator: (value) =>
                                               value == null ||
                                                   value.trim().isEmpty
-                                              ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                                              ? tr('Рӯз ва вақти рафтанро интихоб кунед')
                                               : null,
                                           textInputAction: TextInputAction.next,
                                           textAlignVertical:
@@ -9899,8 +9965,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            const Text(
-                              'Рақами давлатӣ',
+                            Text(
+                              tr('Рақами давлатӣ'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF6B7690),
@@ -10360,8 +10426,8 @@ class _DriverPhotoCollectionScreenState
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          const Text(
-                            'Интихоби ранг',
+                          Text(
+                            tr('Интихоби ранг'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -10381,8 +10447,8 @@ class _DriverPhotoCollectionScreenState
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const Text(
-                      'Ба ҷисми мошин ангушт монед',
+                    Text(
+                      tr('Ба ҷисми мошин ангушт монед'),
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
@@ -10398,7 +10464,7 @@ class _DriverPhotoCollectionScreenState
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: const Color(0xFFE0E5ED)),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(
                             Icons.colorize_rounded,
@@ -10407,7 +10473,7 @@ class _DriverPhotoCollectionScreenState
                           SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'Рангро аз акс ё аз рӯйхат интихоб кунед',
+                              tr('Рангро аз акс ё аз рӯйхат интихоб кунед'),
                               style: TextStyle(
                                 fontSize: 14,
                                 color: Color(0xFF26354C),
@@ -10575,7 +10641,7 @@ class _DriverPhotoCollectionScreenState
                                 ),
                                 child: Center(
                                   child: Text(
-                                    labels[index],
+                                    tr(labels[index]),
                                     style: TextStyle(
                                       color: selected
                                           ? Colors.white
@@ -10632,8 +10698,8 @@ class _DriverPhotoCollectionScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Ранги мошин',
+                                Text(
+                                  tr('Ранги мошин'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF6B7690),
@@ -10650,8 +10716,8 @@ class _DriverPhotoCollectionScreenState
                                 if (sampledName == selectedColor &&
                                     sampledUniformity != null &&
                                     sampledUniformity! > 35)
-                                  const Text(
-                                    'Ҷои ҳамвортарро интихоб кунед',
+                                  Text(
+                                    tr('Ҷои ҳамвортарро интихоб кунед'),
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: Color(0xFF8994A6),
@@ -10719,7 +10785,7 @@ class _DriverPhotoCollectionScreenState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  color,
+                                  tr(color),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -10751,8 +10817,8 @@ class _DriverPhotoCollectionScreenState
                             borderRadius: BorderRadius.circular(18),
                           ),
                         ),
-                        child: const Text(
-                          'Идома додан  →',
+                        child: Text(
+                          tr('Идома додан  →'),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -10781,12 +10847,12 @@ class _DriverPhotoCollectionScreenState
             children: [
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('Камера'),
+                title: Text(tr('Камера')),
                 onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Аз галерея'),
+                title: Text(tr('Аз галерея')),
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
             ],
@@ -10815,7 +10881,7 @@ class _DriverPhotoCollectionScreenState
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Кушодани камера муяссар нашуд')),
+        SnackBar(content: Text(tr('Кушодани камера муяссар нашуд'))),
       );
     }
   }
@@ -10878,7 +10944,7 @@ class _DriverPhotoCollectionScreenState
         _isPickingColor = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Нигоҳдории аксҳо муяссар нашуд')),
+        SnackBar(content: Text(tr('Нигоҳдории аксҳо муяссар нашуд'))),
       );
     }
   }
@@ -10931,8 +10997,8 @@ class _DriverPhotoCollectionScreenState
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Лутфан мошинро аз 3 тараф аксбардорӣ кунед',
+                        Text(
+                          tr('Лутфан мошинро аз 3 тараф аксбардорӣ кунед'),
                           style: TextStyle(
                             fontSize: 22,
                             height: 1.12,
@@ -10988,8 +11054,8 @@ class _DriverPhotoCollectionScreenState
       curve: Curves.elasticOut,
       child: AppButton(
         text: _isPickingColor
-            ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
-            : 'Идома додан',
+            ? tr('Рӯз ва вақти рафтанро интихоб кунед')
+            : tr('Идома додан'),
         enabled: enabled,
         onPressed: _continue,
       ),
@@ -11070,7 +11136,7 @@ class _DriverPhotoCollectionScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          _photoLabels[index],
+                          tr(_photoLabels[index]),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -11176,8 +11242,8 @@ class _DriverPhotoCollectionScreenState
                                   Expanded(
                                     child: Text(
                                       path == null
-                                          ? 'Акс гирифтан'
-                                          : 'Иваз кардан',
+                                          ? tr('Акс гирифтан')
+                                          : tr('Иваз кардан'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -11386,7 +11452,7 @@ class _LicensePlateCardState extends State<_LicensePlateCard> {
                           value != null &&
                               RegExp(r'^\d{4}[A-Z]{2}\d{2}$').hasMatch(value)
                           ? null
-                          : 'Формат: 0000AA00',
+                          : tr('Формат: 0000AA00'),
                     ),
                   ),
                 ),
@@ -11593,7 +11659,7 @@ class _AppFieldState extends State<AppField> {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              widget.value ?? widget.hint,
+                              tr(widget.value ?? widget.hint),
                               maxLines: 1,
                               style: TextStyle(
                                 fontSize: 16,

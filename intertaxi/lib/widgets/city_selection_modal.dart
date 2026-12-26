@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/material.dart';
 
@@ -84,7 +85,11 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
     };
     if (query.isEmpty) return places;
     return places
-        .where((city) => city.toLowerCase().contains(query))
+        .where(
+          (city) =>
+              city.toLowerCase().contains(query) ||
+              tr(city).toLowerCase().contains(query),
+        )
         .toList();
   }
 
@@ -127,10 +132,10 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                 horizontal: AppConstants.screenPadding,
               ),
               child: SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'Ҳама', label: Text('Ҳама')),
-                  ButtonSegment(value: 'Шаҳр', label: Text('Шаҳр')),
-                  ButtonSegment(value: 'Ноҳия', label: Text('Ноҳия')),
+                segments: [
+                  ButtonSegment(value: 'Ҳама', label: Text(tr('Ҳама'))),
+                  ButtonSegment(value: 'Шаҳр', label: Text(tr('Шаҳр'))),
+                  ButtonSegment(value: 'Ноҳия', label: Text(tr('Ноҳия'))),
                 ],
                 selected: {_placeType},
                 onSelectionChanged: (selection) =>
@@ -192,7 +197,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Шаҳр ё ноҳияро интихоб кунед',
+                          tr('Шаҳр ё ноҳияро интихоб кунед'),
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,
@@ -227,7 +232,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                 onChanged: (value) => setState(() => _query = value),
                 cursorColor: _kPrimaryAccent,
                 decoration: InputDecoration(
-                  hintText: 'Ҷустуҷӯи шаҳр ё ноҳия...',
+                  hintText: tr('Ҷустуҷӯи шаҳр ё ноҳия...'),
                   hintStyle: TextStyle(
                     fontSize: 14,
                     color: AppColors.textTertiary,
@@ -312,7 +317,7 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Шаҳр ёфт нашуд',
+                  tr('Шаҳр ёфт нашуд'),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -481,7 +486,7 @@ class _CityTileState extends State<_CityTile> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      widget.city,
+                      tr(widget.city),
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: isSelected

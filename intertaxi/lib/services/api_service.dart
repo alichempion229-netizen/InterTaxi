@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -96,16 +97,16 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 20));
     } on SocketException {
-      throw const DriverVerificationException(
-        'Бо сервер пайвастшавӣ нест. Интернетро санҷед.',
+      throw DriverVerificationException(
+        tr('Бо сервер пайвастшавӣ нест. Интернетро санҷед.'),
       );
     } on TimeoutException {
-      throw const DriverVerificationException(
-        'Сервер сари вақт ҷавоб надод. Интернетро санҷед ва аз нав кӯшиш кунед.',
+      throw DriverVerificationException(
+        tr('Сервер сари вақт ҷавоб надод. Интернетро санҷед ва аз нав кӯшиш кунед.'),
       );
     } on http.ClientException {
-      throw const DriverVerificationException(
-        'Ба сервер пайваст шуда нашуд. Интернетро санҷед.',
+      throw DriverVerificationException(
+        tr('Ба сервер пайваст шуда нашуд. Интернетро санҷед.'),
       );
     }
 
@@ -114,13 +115,13 @@ class ApiService {
       decoded = jsonDecode(response.body);
     } on FormatException {
       throw DriverVerificationException(
-        'Ҷавоби сервер хонда нашуд (HTTP ${response.statusCode}).',
+        tr('Ҷавоби сервер хонда нашуд (HTTP {statusCode}).', {'statusCode': response.statusCode}),
         statusCode: response.statusCode,
       );
     }
     if (decoded is! Map<String, dynamic>) {
       throw DriverVerificationException(
-        'Ҷавоби ғайричашмдошт аз сервер (HTTP ${response.statusCode}).',
+        tr('Ҷавоби ғайричашмдошт аз сервер (HTTP {statusCode}).', {'statusCode': response.statusCode}),
         statusCode: response.statusCode,
       );
     }
@@ -128,11 +129,11 @@ class ApiService {
       handleGuardResponse(decoded);
       final message = switch (response.statusCode) {
         401 =>
-          'Сервер воридшавиро қабул накард (HTTP 401). Аз нав ворид шавед.',
+          tr('Сервер воридшавиро қабул накард (HTTP 401). Аз нав ворид шавед.'),
         >= 500 =>
-          'Хатогии сервер (HTTP ${response.statusCode}). Аз нав кӯшиш кунед.',
+          tr('Хатогии сервер (HTTP {statusCode}). Аз нав кӯшиш кунед.', {'statusCode': response.statusCode}),
         _ =>
-          'Дархост иҷро нашуд (HTTP ${response.statusCode}).',
+          tr('Дархост иҷро нашуд (HTTP {statusCode}).', {'statusCode': response.statusCode}),
       };
       throw DriverVerificationException(
         message,
@@ -367,7 +368,7 @@ class ApiService {
   static String get _firebaseAuthErrorMessage {
     final failure = _firebaseAuthFailure ?? '';
     if (failure.contains('No signed-in Firebase user')) {
-      return 'Шумо ворид нашудаед. Бо Google ворид шавед ва аз нав кӯшиш кунед.';
+      return tr('Шумо ворид нашудаед. Бо Google ворид шавед ва аз нав кӯшиш кунед.');
     }
     return 'Firebase authentication is unavailable: $failure';
   }
@@ -794,9 +795,9 @@ class ApiService {
         if (response.statusCode < 200 || response.statusCode >= 300) {
           final serverError = decoded['error']?.toString();
           final message = response.statusCode == 403
-              ? 'Ин сафарро шумо эҷод накардаед.'
+              ? tr('Ин сафарро шумо эҷод накардаед.')
               : response.statusCode == 401
-              ? 'Мӯҳлати воридшавӣ гузашт. Аз нав ворид шавед.'
+              ? tr('Мӯҳлати воридшавӣ гузашт. Аз нав ворид шавед.')
               : serverError?.isNotEmpty == true
               ? serverError!
               : response.body;
@@ -807,7 +808,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Ҷавоби ғайричашмдошт аз сервер (HTTP ${response.statusCode})',
+            tr('Ҷавоби ғайричашмдошт аз сервер (HTTP {statusCode})', {'statusCode': response.statusCode}),
       };
     } catch (error, stackTrace) {
       debugPrint(
@@ -815,7 +816,7 @@ class ApiService {
         'tripId=$tripId; firebaseUid=${currentUid ?? "unavailable"}; '
         'error=$error\n$stackTrace',
       );
-      return {'ok': false, 'error': 'Оғози сафар иҷро нашуд'};
+      return {'ok': false, 'error': tr('Оғози сафар иҷро нашуд')};
     }
   }
 
@@ -849,7 +850,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Барои анҷоми сафар ба сервер пайваст шуда нашуд. Интернетро санҷед.',
+            tr('Барои анҷоми сафар ба сервер пайваст шуда нашуд. Интернетро санҷед.'),
       };
     }
   }
@@ -865,7 +866,7 @@ class ApiService {
     ).hasMatch(contentType);
     if (!isJson) {
       final message =
-          'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}).';
+          tr('Ҷавоби нодуруст аз сервер (HTTP {statusCode}).', {'statusCode': response.statusCode});
       debugPrint(
         '[ApiService] non-JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType; location=${response.headers['location'] ?? ''}',
       );
@@ -877,7 +878,7 @@ class ApiService {
         return {
           'ok': false,
           'error':
-              'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}).',
+              tr('Ҷавоби нодуруст аз сервер (HTTP {statusCode}).', {'statusCode': response.statusCode}),
         };
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -885,14 +886,14 @@ class ApiService {
           'ok': false,
           'error':
               decoded['error']?.toString() ??
-              'Дархост ба сервер иҷро нашуд (HTTP ${response.statusCode}).',
+              tr('Дархост ба сервер иҷро нашуд (HTTP {statusCode}).', {'statusCode': response.statusCode}),
         };
       }
       if (decoded['ok'] == false) {
         return {
           'ok': false,
           'error':
-              decoded['error']?.toString() ?? 'Сервер дархостро рад кард.',
+              decoded['error']?.toString() ?? tr('Сервер дархостро рад кард.'),
         };
       }
       return {'ok': true, 'data': decoded};
@@ -903,7 +904,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}). Аз нав кӯшиш кунед.',
+            tr('Ҷавоби нодуруст аз сервер (HTTP {statusCode}). Аз нав кӯшиш кунед.', {'statusCode': response.statusCode}),
       };
     }
   }
@@ -997,9 +998,9 @@ class ApiService {
       if (decoded is Map<String, dynamic>) {
         return decoded;
       }
-      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
+      return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
     } catch (error) {
-      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
     }
   }
 
@@ -1011,7 +1012,7 @@ class ApiService {
       final base = await resolveBaseUrl();
       final headers = await _authenticatedHeaders();
       if (headers == null) {
-        return {'ok': false, 'error': 'Санҷиши ҳисоб дастрас нест'};
+        return {'ok': false, 'error': tr('Санҷиши ҳисоб дастрас нест')};
       }
       final response = await http
           .post(
@@ -1022,9 +1023,9 @@ class ApiService {
           .timeout(const Duration(seconds: 45));
       final decoded = jsonDecode(response.body);
       if (decoded is Map<String, dynamic>) return decoded;
-      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
+      return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
     } catch (error) {
-      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
     }
   }
 
@@ -1035,12 +1036,12 @@ class ApiService {
     try {
       final base = await resolveBaseUrl();
       final headers = await _authenticatedHeaders();
-      if (headers == null) return {'ok': false, 'error': 'Иҷозаи воридшавӣ дастрас нест'};
+      if (headers == null) return {'ok': false, 'error': tr('Иҷозаи воридшавӣ дастрас нест')};
       final response = await http.post(Uri.parse('$base/api/bookings/$bookingId/message'), headers: headers, body: jsonEncode({'message': message})).timeout(const Duration(seconds: 20));
       final decoded = jsonDecode(response.body);
-      return decoded is Map<String, dynamic> ? decoded : {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
+      return decoded is Map<String, dynamic> ? decoded : {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
     } catch (error) {
-      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
     }
   }
 
@@ -1054,7 +1055,7 @@ class ApiService {
       final base = await resolveBaseUrl();
       final headers = await _authenticatedHeaders();
       if (headers == null) {
-        return {'ok': false, 'error': 'Иҷозаи воридшавӣ дастрас нест'};
+        return {'ok': false, 'error': tr('Иҷозаи воридшавӣ дастрас нест')};
       }
       final response = await http
           .post(
@@ -1074,9 +1075,9 @@ class ApiService {
         if (error is Map) return {'ok': false, 'error': error['message']};
         return decoded;
       }
-      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
+      return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
     } catch (error) {
-      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
     }
   }
 
@@ -1155,7 +1156,7 @@ class ApiService {
       url = uri.toString();
       Map<String, dynamic> lastFailure = {
         'ok': false,
-        'error': 'Ба сервер пайваст шуда нашуд',
+        'error': tr('Ба сервер пайваст шуда нашуд'),
       };
 
       for (var attempt = 1; attempt <= 2; attempt++) {
@@ -1198,7 +1199,7 @@ class ApiService {
             'ok': false,
             'error': message?.isNotEmpty == true
                 ? message!
-                : 'Нест кардани эълон иҷро нашуд (HTTP ${response.statusCode})',
+                : tr('Нест кардани эълон иҷро нашуд (HTTP {statusCode})', {'statusCode': response.statusCode}),
             'status': response.statusCode,
             'body': response.body,
           };
@@ -1209,7 +1210,7 @@ class ApiService {
           );
           lastFailure = {
             'ok': false,
-            'error': 'Ба сервер пайваст шуда нашуд',
+            'error': tr('Ба сервер пайваст шуда нашуд'),
           };
         }
       }
@@ -1218,7 +1219,7 @@ class ApiService {
       debugPrint(
         '[ApiService] method=DELETE url=$url status=exception body=$error\n$stackTrace',
       );
-      return {'ok': false, 'error': 'Ба сервер пайваст шуда нашуд'};
+      return {'ok': false, 'error': tr('Ба сервер пайваст шуда нашуд')};
     }
   }
 }

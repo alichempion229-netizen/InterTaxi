@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -401,7 +402,7 @@ class SocketService {
           ApiService.handleGuardResponse(data);
           return;
         }
-        final msg = data['message']?.toString() ?? 'Хатогии номаълум';
+        final msg = data['message']?.toString() ?? tr('Хатогии номаълум');
         _errorController.add(msg);
       } else if (data is String) {
         try {
@@ -410,7 +411,7 @@ class SocketService {
             ApiService.handleGuardResponse(decoded);
             return;
           }
-          final msg = decoded['message']?.toString() ?? 'Хатогии номаълум';
+          final msg = decoded['message']?.toString() ?? tr('Хатогии номаълум');
           _errorController.add(msg);
         } catch (_) {
           _errorController.add(data);
@@ -538,11 +539,11 @@ class SocketService {
   }) async {
     if (!_isConnected || _socket == null) {
       debugPrint('[SocketService] Cannot book_trip — not connected');
-      return {'ok': false, 'error': 'Бо сервер пайваст нест'};
+      return {'ok': false, 'error': tr('Бо сервер пайваст нест')};
     }
     final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
     if (token == null || token.isEmpty) {
-      return {'ok': false, 'error': 'Барои идома ворид шавед'};
+      return {'ok': false, 'error': tr('Барои идома ворид шавед')};
     }
     final payload = <String, dynamic>{
       'trip_id': tripId,
@@ -559,7 +560,7 @@ class SocketService {
         if (response is Map) {
           result.complete(Map<String, dynamic>.from(response));
         } else {
-          result.complete({'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'});
+          result.complete({'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')});
         }
       },
     );
@@ -567,7 +568,7 @@ class SocketService {
     try {
       return await result.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      return {'ok': false, 'error': 'Дархости брон сари вақт ҷавоб нагирифт'};
+      return {'ok': false, 'error': tr('Дархости брон сари вақт ҷавоб нагирифт')};
     }
   }
 
@@ -596,10 +597,10 @@ class SocketService {
   Future<Map<String, dynamic>> endTrip({required String tripId}) async {
     final idToken = await ApiService.firebaseIdToken();
     if (idToken == null || idToken.isEmpty) {
-      return {'ok': false, 'error': 'Санҷиши ҳисоб дастрас нест'};
+      return {'ok': false, 'error': tr('Санҷиши ҳисоб дастрас нест')};
     }
     if (!_isConnected || _socket == null) {
-      return {'ok': false, 'error': 'Бо сервер пайваст нест'};
+      return {'ok': false, 'error': tr('Бо сервер пайваст нест')};
     }
     final completer = Completer<Map<String, dynamic>>();
     _socket!.emitWithAck(
@@ -610,14 +611,14 @@ class SocketService {
         completer.complete(
           response is Map
               ? Map<String, dynamic>.from(response)
-              : {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'},
+              : {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')},
         );
       },
     );
     try {
       return await completer.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      return {'ok': false, 'error': 'Анҷоми сафар сари вақт ҷавоб нагирифт'};
+      return {'ok': false, 'error': tr('Анҷоми сафар сари вақт ҷавоб нагирифт')};
     }
   }
 

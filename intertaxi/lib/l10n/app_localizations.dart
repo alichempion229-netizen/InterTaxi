@@ -1,8 +1,17 @@
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Tajik-only localization adapter retained for the app's existing UI calls.
+import 'translations_en.dart';
+import 'translations_ru.dart';
+
+/// Returns [text] (the Tajik source string) in the selected app language.
+/// `{name}` placeholders are filled from [args].
+String tr(String text, [Map<String, Object?> args = const {}]) =>
+    AppLocalizations.translate(text, args);
+
+/// Localization adapter: the Tajik source string is the lookup key.
 class AppLocalizations {
   const AppLocalizations(this.locale);
 
@@ -29,7 +38,52 @@ class AppLocalizations {
       '\u0440\u0441\u0442\u0443\u0444\u0445\u0446\u0447'
       '\u0448\u0449\u044A\u044B\u044C\u044D\u044E\u044F';
 
-  static String translate(String text) => _repairMojibake(text);
+  static const String languageKey = 'app_language';
+  static const Set<String> languageCodes = {'tg', 'ru', 'en'};
+
+  /// The selected app language. Tajik is the default.
+  static final ValueNotifier<String> language = ValueNotifier('tg');
+
+  /// Restores the saved language. Call before the first frame.
+  static Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(languageKey);
+    if (languageCodes.contains(saved)) language.value = saved!;
+  }
+
+  static Future<void> setLanguage(String code) async {
+    if (!languageCodes.contains(code)) return;
+    language.value = code;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(languageKey, code);
+  }
+
+  /// Clears stored data but keeps the chosen language.
+  static Future<void> clearPreferences(SharedPreferences prefs) async {
+    final saved = prefs.getString(languageKey);
+    await prefs.clear();
+    if (saved != null) await prefs.setString(languageKey, saved);
+  }
+
+  static String translate(
+    String text, [
+    Map<String, Object?> args = const {},
+  ]) {
+    final source = _repairMojibake(text);
+    var result = switch (language.value) {
+          'ru' => russianTranslations[source],
+          'en' => englishTranslations[source],
+          _ => null,
+        } ??
+        source;
+    if (args.isNotEmpty) {
+      result = result.replaceAllMapped(
+        RegExp(r'\{(\w+)\}'),
+        (match) => args.containsKey(match[1]) ? '${args[match[1]]}' : match[0]!,
+      );
+    }
+    return result;
+  }
 
   static String _repairMojibake(String text) {
     final suspiciousPairs = RegExp(
@@ -55,7 +109,7 @@ class AppLocalizations {
     }
   }
 
-  String text(String value) => _repairMojibake(value);
+  String text(String value) => translate(value);
 
 }
 

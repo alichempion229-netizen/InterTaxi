@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../widgets/language_selector.dart';
 import '../utils/app_route.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -213,40 +214,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildMenuTile(
                 icon: AppIcons.badge_rounded,
                 label: _role == 'driver'
-                    ? 'Маълумоти ронанда'
-                    : 'Маълумоти профил',
+                    ? tr('Маълумоти ронанда')
+                    : tr('Маълумоти профил'),
                 onTap: _openDetails,
               ),
               if (_role == 'driver') ...[
                 _buildMenuDivider(),
                 _buildMenuTile(
                   icon: AppIcons.payments_rounded,
-                  label: 'Даромад',
+                  label: tr('Даромад'),
                   onTap: _openDriverEarnings,
                 ),
               ],
               _buildMenuDivider(),
               _buildMenuTile(
                 icon: AppIcons.history_rounded,
-                label: 'Таърихи сафарҳо',
+                label: tr('Таърихи сафарҳо'),
                 onTap: _openTripHistory,
               ),
               _buildMenuDivider(),
               _buildMenuTile(
                 icon: AppIcons.favorite_rounded,
-                label: 'Манзалҳои дӯстдошта',
+                label: tr('Манзалҳои дӯстдошта'),
                 onTap: _openFavorites,
               ),
               _buildMenuDivider(),
               _buildMenuTile(
                 icon: AppIcons.settings_rounded,
-                label: 'Танзимот',
+                label: tr('Танзимот'),
                 onTap: _openSettings,
               ),
               _buildMenuDivider(),
               _buildMenuTile(
                 icon: AppIcons.info_rounded,
-                label: 'Дар бораи барнома',
+                label: tr('Дар бораи барнома'),
                 onTap: _openAbout,
               ),
             ],
@@ -336,7 +337,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 4),
                             // Role — quiet supporting label.
                             Text(
-                              _roleLabel,
+                              tr(_roleLabel),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -380,12 +381,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       : _gender == 'Зан'
                                       ? AppIcons.female_rounded
                                       : AppIcons.person_outline_rounded,
-                                  label: _gender.isEmpty ? 'Ҷинс —' : _gender,
+                                  label: _gender.isEmpty ? tr('Ҷинс —') : tr(_gender),
                                 ),
                                 _buildDetailChip(
                                   icon: AppIcons.cake_rounded,
                                   label: _birthYear.isEmpty
-                                      ? 'Соли таваллуд —'
+                                      ? tr('Соли таваллуд —')
                                       : _birthYear,
                                 ),
                               ],
@@ -653,10 +654,10 @@ class _DetailsSheet extends StatelessWidget {
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(AppConstants.screenPadding),
             child: Text(
-              'Маълумоти профил',
+              tr('Маълумоти профил'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -676,44 +677,44 @@ class _DetailsSheet extends StatelessWidget {
               children: [
                 _buildDetailRow(
                   AppIcons.person_rounded,
-                  'Ному насаб',
+                  tr('Ному насаб'),
                   fullName,
                 ),
                 _buildDetailRow(
                   AppIcons.phone_rounded,
-                  'Рақами телефон',
+                  tr('Рақами телефон'),
                   phone,
                 ),
                 _buildDetailRow(
                   AppIcons.wc_rounded,
-                  'Ҷинс',
-                  gender.isEmpty ? '—' : gender,
+                  tr('Ҷинс'),
+                  gender.isEmpty ? '—' : tr(gender),
                 ),
                 _buildDetailRow(
                   AppIcons.cake_rounded,
-                  'Соли таваллуд',
+                  tr('Соли таваллуд'),
                   birthYear.isEmpty ? '—' : birthYear,
                 ),
-                _buildDetailRow(AppIcons.work_rounded, 'Нақш', role),
+                _buildDetailRow(AppIcons.work_rounded, tr('Нақш'), tr(role)),
                 if (role == 'Ронанда') ...[
                   _buildDetailRow(
                     AppIcons.directions_car_rounded,
-                    'Маркаи мошин',
+                    tr('Маркаи мошин'),
                     carBrand,
                   ),
                   _buildDetailRow(
                     AppIcons.drive_file_rename_outline_rounded,
-                    'Модели мошин',
+                    tr('Модели мошин'),
                     carModel,
                   ),
                   _buildDetailRow(
                     AppIcons.palette_rounded,
-                    'Ранги мошин',
-                    carColor,
+                    tr('Ранги мошин'),
+                    tr(carColor),
                   ),
                   _buildDetailRow(
                     AppIcons.pin_rounded,
-                    'Рақами давлатӣ',
+                    tr('Рақами давлатӣ'),
                     plateNumber,
                   ),
                 ],
@@ -835,12 +836,12 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Таърихи сафарҳо тоза карда шавад?'),
-        content: const Text('Таърихи захирашуда аз ин телефон нест мешавад.'),
+        title: Text(tr('Таърихи сафарҳо тоза карда шавад?')),
+        content: Text(tr('Таърихи захирашуда аз ин телефон нест мешавад.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Бекор кардан'),
+            child: Text(tr('Бекор кардан')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -893,9 +894,9 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
             padding: const EdgeInsets.all(AppConstants.screenPadding),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Таърихи сафарҳо',
+                    tr('Таърихи сафарҳо'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -906,7 +907,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                 if (widget.isDriver && _trips.isNotEmpty)
                   IconButton(
                     onPressed: _clearHistory,
-                    tooltip: 'Тоза кардани таърих',
+                    tooltip: tr('Тоза кардани таърих'),
                     icon: const Icon(
                       AppIcons.delete_outline_rounded,
                       color: AppColors.error,
@@ -941,8 +942,8 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                   color: Colors.grey[400],
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Ҳоло сафарҳо вуҷуд надоранд',
+                Text(
+                  tr('Ҳоло сафарҳо вуҷуд надоранд'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -951,7 +952,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Таърихи сафарҳои шумо дар ин ҷо нишон дода мешавад',
+                  tr('Таърихи сафарҳои шумо дар ин ҷо нишон дода мешавад'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                 ),
@@ -996,7 +997,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  trip.fromLocation,
+                  tr(trip.fromLocation),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1019,7 +1020,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  trip.toLocation,
+                  tr(trip.toLocation),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1044,7 +1045,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               ),
               const SizedBox(width: 12),
               Text(
-                '${trip.seats} ҷой',
+                tr('{seats} ҷой', {'seats': trip.seats}),
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -1060,7 +1061,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
               ),
               IconButton(
                 onPressed: () => _deleteTrip(trip),
-                tooltip: 'Нест кардан',
+                tooltip: tr('Нест кардан'),
                 icon: const Icon(
                   AppIcons.delete_outline_rounded,
                   size: 19,
@@ -1131,8 +1132,8 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
         .toList();
     if (available.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ҳамаи шаҳрҳо аллакай илова шудаанд'),
+        SnackBar(
+          content: Text(tr('Ҳамаи шаҳрҳо аллакай илова шудаанд')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1140,7 +1141,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
     }
     final city = await showCitySelectionSheet(
       context: context,
-      title: 'Илова кардани шаҳр',
+      title: tr('Илова кардани шаҳр'),
       cities: available,
     );
     if (city == null || !mounted) return;
@@ -1181,10 +1182,10 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(AppConstants.screenPadding),
             child: Text(
-              'Манзалҳои дӯстдошта',
+              tr('Манзалҳои дӯстдошта'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -1226,7 +1227,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Ҳанӯз шаҳре илова нашудааст',
+                  tr('Ҳанӯз шаҳре илова нашудааст'),
                   style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                 ),
               ],
@@ -1251,8 +1252,8 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
           AppIcons.add_circle_rounded,
           color: AppColors.primaryBlue,
         ),
-        title: const Text(
-          'Илова кардани шаҳр',
+        title: Text(
+          tr('Илова кардани шаҳр'),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
@@ -1278,7 +1279,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
           color: AppColors.primaryBlue,
         ),
         title: Text(
-          city,
+          tr(city),
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
@@ -1292,7 +1293,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
             size: 20,
             color: AppColors.error,
           ),
-          tooltip: 'Тоза кардан',
+          tooltip: tr('Тоза кардан'),
         ),
       ),
     );
@@ -1311,10 +1312,8 @@ class _SettingsSheet extends StatefulWidget {
 
 class _SettingsSheetState extends State<_SettingsSheet> {
   static const String _notificationsKey = 'notifications_enabled';
-  static const String _languageKey = 'app_language';
 
   bool _notificationsEnabled = true;
-  String _language = 'tg'; // 'tg' = Tajik, 'ru' = Russian
 
   @override
   void initState() {
@@ -1331,7 +1330,6 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     if (!mounted) return;
     setState(() {
       _notificationsEnabled = prefs.getBool(_notificationsKey) ?? true;
-      _language = prefs.getString(_languageKey) ?? 'tg';
     });
   }
 
@@ -1341,27 +1339,21 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     await prefs.setBool(_notificationsKey, value);
   }
 
-  Future<void> _selectLanguage(String code) async {
-    setState(() => _language = code);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_languageKey, code);
-  }
-
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Баромадан'),
-        content: const Text('Шумо дар ҳақиқат аз аккаунт баромадан мехоҳед?'),
+        title: Text(tr('Баромадан')),
+        content: Text(tr('Шумо дар ҳақиқат аз аккаунт баромадан мехоҳед?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Бекор'),
+            child: Text(tr('Бекор')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Баромадан',
+            child: Text(
+              tr('Баромадан'),
               style: TextStyle(color: AppColors.error),
             ),
           ),
@@ -1380,7 +1372,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     // so the app starts completely fresh on the next launch with no cached
     // user info, routes, orders, favorites, or settings.
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await AppLocalizations.clearPreferences(prefs);
     await prefs.remove('welcome_back_shown');
 
     if (!mounted) return;
@@ -1446,8 +1438,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     width: 1,
                   ),
                 ),
-                child: const Text(
-                  '\u0422\u0430\u043d\u0437\u0438\u043c\u043e\u0442',
+                child: Text(
+                  tr('Танзимот'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -1456,10 +1448,10 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 ),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 28),
               child: Text(
-                'Хабарномаҳо',
+                tr('Хабарномаҳо'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1474,8 +1466,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 AppIcons.notifications_rounded,
                 color: AppColors.primaryBlue,
               ),
-              title: const Text(
-                'Хабарномаҳо',
+              title: Text(
+                tr('Хабарномаҳо'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
@@ -1484,10 +1476,10 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               ),
             ),
             const Divider(height: 24, indent: 16, endIndent: 16),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 28),
               child: Text(
-                'Забони барнома',
+                tr('Забони барнома'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1495,36 +1487,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 ),
               ),
             ),
-            RadioGroup<String>(
-              groupValue: _language,
-              onChanged: (value) => _selectLanguage(value!),
-              child: Column(
-                children: [
-                  RadioListTile<String>(
-                    value: 'tg',
-                    title: const Text(
-                      'Тоҷикӣ',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  RadioListTile<String>(
-                    value: 'ru',
-                    title: const Text(
-                      'Русский',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const LanguageSelector(),
             const Divider(height: 24, indent: 16, endIndent: 16),
             ListTile(
               onTap: _logout,
@@ -1532,8 +1495,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 AppIcons.logout_rounded,
                 color: AppColors.error,
               ),
-              title: const Text(
-                'Баромадан',
+              title: Text(
+                tr('Баромадан'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,

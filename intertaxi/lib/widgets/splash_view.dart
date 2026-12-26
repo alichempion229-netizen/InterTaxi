@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 const Color splashBackgroundColor = Color(0xFFF7F9FD);
@@ -90,7 +91,7 @@ class SplashView extends StatelessWidget {
                             child: SlideTransition(
                               position: Tween<Offset>(begin: const Offset(0, 0.67), end: Offset.zero).animate(subtitleAnimation),
                               child: Text(
-                                '\u0421\u0430\u0444\u0430\u0440\u0438 \u043e\u0441\u043e\u043d \u0432\u0430 \u0431\u043e\u044d\u044a\u0442\u0438\u043c\u043e\u0434',
+                                tr('Сафари осон ва боэътимод'),
                                 style: TextStyle(fontSize: titleSize * 0.4, fontWeight: FontWeight.w500, color: Color(0xFF3D4F66)),
                               ),
                             ),

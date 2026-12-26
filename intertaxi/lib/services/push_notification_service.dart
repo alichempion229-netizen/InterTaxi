@@ -1,3 +1,4 @@
+import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -86,13 +87,13 @@ abstract final class PushNotificationService {
     if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) return;
     await _notifications.show(
       message.hashCode,
-      title ?? 'Огоҳинома',
+      title ?? tr('Огоҳинома'),
       body ?? '',
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
           'intertaxi',
-          'Огоҳиномаҳо',
-          channelDescription: 'Паёмҳо дар бораи ҳолати дархост',
+          tr('Огоҳиномаҳо'),
+          channelDescription: tr('Паёмҳо дар бораи ҳолати дархост'),
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,
