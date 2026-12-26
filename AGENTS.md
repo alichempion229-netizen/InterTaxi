@@ -42,3 +42,10 @@
 - Explain results in simple, short English.
 - Reply briefly: changed files, one line per file, and what I should test manually.
 - Keep answers short. One task at a time.
+
+## Finish tasks without asking me to choose
+- When I give a task, do it to the end without asking me to choose.
+- Pick the safest option yourself and tell me what you picked.
+- Do not show choice buttons.
+- Ask only before a push, before deleting files or data, or before anything that affects the live server.
+- This section wins over any other rule here that says to ask.
