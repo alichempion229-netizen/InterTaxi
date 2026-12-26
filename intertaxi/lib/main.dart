@@ -3160,11 +3160,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
 
       final now = DateTime.now();
       if (_departureTime == null) {
-        throw const FormatException('Invalid departure time');
+        throw const FormatException('Вақти ҳаракат нодуруст аст');
       }
       final durationTotalMinutes = await _calculateDurationMinutes();
       if (durationTotalMinutes <= 0) {
-        throw const FormatException('Route duration is unavailable');
+        throw const FormatException('Давомнокии масир муайян карда нашуд');
       }
       var carInfo = await loadDriverCarInfo();
       if (carInfo.color.trim().isEmpty) {
@@ -3196,7 +3196,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
-          'Trip was not published. Check the internet connection and make sure you are signed in with Google.',
+          'Эълон нашр нашуд. Интернетро санҷед ва бо Google ворид шавед.',
         );
       }
 
@@ -3207,7 +3207,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       final tripId =
           (serverTrip['id'] ?? serverTrip['trip_id'])?.toString() ?? '';
       if (tripId.isEmpty) {
-        throw Exception('The server did not return the published trip ID.');
+        throw Exception('Сервер рақами эълонро барнагардонд.');
       }
       unawaited(_uploadCreatedTripPhotos(carInfo.photoPaths, tripId));
 
@@ -4459,6 +4459,13 @@ class DriverHomeScreen extends StatefulWidget {
   final List<Order> initialOrders;
   final String? initialActiveTripId;
   final bool initialMessagesTab;
+  final Future<List<Map<String, dynamic>>?> Function(String driverId)
+  fetchBookings;
+  final Future<Map<String, dynamic>> Function({
+    required String bookingId,
+    required bool approved,
+  })
+  decideBooking;
 
   const DriverHomeScreen({
     super.key,
@@ -4467,6 +4474,8 @@ class DriverHomeScreen extends StatefulWidget {
     this.initialOrders = const [],
     this.initialActiveTripId,
     this.initialMessagesTab = false,
+    this.fetchBookings = ApiService.fetchDriverBookings,
+    this.decideBooking = ApiService.decideBooking,
   });
 
   @override
@@ -4495,6 +4504,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   final Set<String> _clearedDriverBookingIds = <String>{};
   int _driverBookingLoadGeneration = 0;
   bool _isClearingDriverMessages = false;
+  bool _isLoadingDriverBookings = false;
+  bool _driverBookingsFailed = false;
+  final Set<String> _decidingBookingIds = <String>{};
   StreamSubscription<Map<String, dynamic>>? _passengerBookedSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripUpdatedSubscription;
   StreamSubscription<Map<String, dynamic>>? _reviewCreatedSubscription;
@@ -4517,7 +4529,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
-        setState(() => _carPhotoPathsFuture = _loadCarPhotoPaths());
+        setState(() {
+          _carPhotoPathsFuture = _loadCarPhotoPaths();
+        });
         _loadOrders();
         _resumePendingCompletedTripRemoval();
         _loadActiveTripId();
@@ -4933,7 +4947,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       }
       if (completion['ok'] != true) {
         requestError =
-            completion['error']?.toString() ?? 'Trip completion request failed';
+            completion['error']?.toString() ?? 'Анҷоми сафар иҷро нашуд';
       } else {
         confirmed = true;
       }
@@ -4994,7 +5008,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         }
       } catch (error, stackTrace) {
         requestError =
-            'Trip completed on the server, but local history could not be saved. Please retry.';
+            'Сафар дар сервер анҷом ёфт, аммо таърих дар телефон захира нашуд. Аз нав кӯшиш кунед.';
         debugPrint(
           '[DriverHome] Could not persist completed trip $completedTripId: $error\n$stackTrace',
         );
@@ -5057,10 +5071,50 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Future<void> _refreshDriverBookings() async {
+    if (_isLoadingDriverBookings) return;
+    _isLoadingDriverBookings = true;
     final loadGeneration = _driverBookingLoadGeneration;
-    final bookings = await ApiService.fetchDriverBookings(widget.driverPhone);
+    List<Map<String, dynamic>>? bookings;
+    try {
+      bookings = await widget.fetchBookings(widget.driverPhone);
+    } finally {
+      _isLoadingDriverBookings = false;
+    }
     if (!mounted || loadGeneration != _driverBookingLoadGeneration) return;
-    _mergeDriverBookings(bookings);
+    final failed = bookings == null;
+    if (failed != _driverBookingsFailed) {
+      setState(() => _driverBookingsFailed = failed);
+    }
+    if (bookings != null) _mergeDriverBookings(bookings);
+  }
+
+  Future<void> _decideFromMessages(
+    Map<String, dynamic> booking,
+    bool approved,
+  ) async {
+    final bookingId = booking['id']?.toString() ?? '';
+    if (!_decidingBookingIds.add(bookingId)) return;
+    setState(() {});
+    final result = await widget.decideBooking(
+      bookingId: bookingId,
+      approved: approved,
+    );
+    if (!mounted) return;
+    _decidingBookingIds.remove(bookingId);
+    final updated = result['booking'];
+    if (result['ok'] == true && updated is Map<String, dynamic>) {
+      // Ignore a refresh that started before this answer was saved.
+      _driverBookingLoadGeneration++;
+      _mergeDriverBookings([updated]);
+      return;
+    }
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result['error']?.toString() ?? 'Хатогӣ рӯй дод'),
+        backgroundColor: Colors.redAccent,
+      ),
+    );
   }
 
   void _mergeDriverBookings(List<Map<String, dynamic>> bookings) {
@@ -5071,11 +5125,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         if (messageId != null && _clearedDriverBookingIds.contains(messageId)) {
           continue;
         }
-        if (messageId == null ||
-            !_passengerMessages.any(
-              (existing) => existing['id']?.toString() == messageId,
-            )) {
+        final index = messageId == null
+            ? -1
+            : _passengerMessages.indexWhere(
+                (existing) => existing['id']?.toString() == messageId,
+              );
+        if (index < 0) {
           _passengerMessages.add(message);
+        } else {
+          // Keep the status and text in step with the server.
+          _passengerMessages[index] = message;
         }
       }
     });
@@ -5832,7 +5891,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 final message = _passengerMessages[index];
                 final name = message['passenger_name']?.toString().trim();
                 final passengerName = name == null || name.isEmpty
-                    ? '\u0420\u04ef\u0437 \u0432\u0430 \u0432\u0430\u049b\u0442\u0438 \u0440\u0430\u0444\u0442\u0430\u043d\u0440\u043e \u0438\u043d\u0442\u0438\u0445\u043e\u0431 \u043a\u0443\u043d\u0435\u0434'
+                    ? 'Мусофир'
                     : name;
                 final requestedSeats =
                     int.tryParse(
@@ -5886,71 +5945,106 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         ),
                       ],
                     ),
-                    child: Row(
+                    child: Column(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: statusColor.withValues(alpha: 0.1),
-                          child:
-                              (message['passenger_avatar_url']?.toString() ??
-                                      '')
-                                  .isEmpty
-                              ? Icon(
-                                  AppIcons.person_rounded,
-                                  color: statusColor,
-                                )
-                              : ClipOval(
-                                  child: Image.network(
-                                    ApiService.resolvePhotoUrl(
-                                      message['passenger_avatar_url']
-                                          .toString(),
-                                    ),
-                                    width: 40,
-                                    height: 40,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Icon(
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: statusColor.withValues(alpha: 0.1),
+                              child:
+                                  (message['passenger_avatar_url']?.toString() ??
+                                          '')
+                                      .isEmpty
+                                  ? Icon(
                                       AppIcons.person_rounded,
+                                      color: statusColor,
+                                    )
+                                  : ClipOval(
+                                      child: Image.network(
+                                        ApiService.resolvePhotoUrl(
+                                          message['passenger_avatar_url']
+                                              .toString(),
+                                        ),
+                                        width: 40,
+                                        height: 40,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Icon(
+                                          AppIcons.person_rounded,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '$passengerName ҷойи сафарро брон кард',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '$requestedSeats ҷой мехоҳад',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    statusText,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
                                       color: statusColor,
                                     ),
                                   ),
-                                ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              AppIcons.chevron_right_rounded,
+                              color: Colors.grey,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        if (status == 'pending') ...[
+                          const SizedBox(height: 10),
+                          Row(
                             children: [
-                              Text(
-                                '$passengerName ҷойи сафарро брон кард',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.black87,
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed:
+                                      _decidingBookingIds.contains(
+                                        message['id']?.toString(),
+                                      )
+                                      ? null
+                                      : () => _decideFromMessages(message, true),
+                                  child: const Text('Қабул кардан'),
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '$requestedSeats ҷой мехоҳад',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                statusText,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: statusColor,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed:
+                                      _decidingBookingIds.contains(
+                                        message['id']?.toString(),
+                                      )
+                                      ? null
+                                      : () =>
+                                            _decideFromMessages(message, false),
+                                  child: const Text('Рад кардан'),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const Icon(
-                          AppIcons.chevron_right_rounded,
-                          color: Colors.grey,
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -5975,6 +6069,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               color: Colors.grey[700],
             ),
           ),
+          if (_driverBookingsFailed) ...[
+            const SizedBox(height: 12),
+            const Text('Паёмҳо бор нашуданд. Интернетро санҷед.'),
+            TextButton(
+              onPressed: _refreshDriverBookings,
+              child: const Text('Аз нав кӯшиш кардан'),
+            ),
+          ],
         ],
       ),
     );
@@ -6780,6 +6882,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       onTap: (index) {
         debugPrint('DriverHomeScreen tab switch: $_currentIndex -> $index');
         setState(() => _currentIndex = index);
+        if (index == 2) _refreshDriverBookings();
       },
       items: const [
         AppNavItem(icon: LucideIcons.house, label: 'Асосӣ'),
@@ -9095,12 +9198,12 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Clear trip history?'),
-        content: const Text('This removes saved history from this phone.'),
+        title: const Text('Таърихи сафарҳо тоза карда шавад?'),
+        content: const Text('Таърихи захирашуда аз ин телефон нест мешавад.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const Text('Бекор кардан'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -9158,7 +9261,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                     snapshot.data?.isNotEmpty == true
                     ? IconButton(
                         onPressed: _clearHistory,
-                        tooltip: 'Clear history',
+                        tooltip: 'Тоза кардани таърих',
                         icon: const Icon(
                           AppIcons.delete_outline_rounded,
                           color: Colors.red,
@@ -9270,7 +9373,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                               await deleteDriverTripHistory(order.id);
                               _reload();
                             },
-                            tooltip: 'Delete trip',
+                            tooltip: 'Нест кардани сафар',
                             icon: const Icon(
                               AppIcons.delete_outline_rounded,
                               color: Colors.red,
@@ -9298,18 +9401,18 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Start over?'),
+        title: const Text('Аз нав оғоз кунед?'),
         content: const Text(
-          'All data will be erased and you will have to sign in again',
+          'Ҳамаи маълумот нест мешавад ва бояд аз нав ворид шавед',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const Text('Бекор кардан'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Erase all'),
+            child: const Text('Ҳамаро нест кардан'),
           ),
         ],
       ),

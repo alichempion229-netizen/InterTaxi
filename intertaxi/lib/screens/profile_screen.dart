@@ -835,12 +835,12 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Clear trip history?'),
-        content: const Text('This removes saved history from this phone.'),
+        title: const Text('Таърихи сафарҳо тоза карда шавад?'),
+        content: const Text('Таърихи захирашуда аз ин телефон нест мешавад.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const Text('Бекор кардан'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -906,7 +906,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
                 if (widget.isDriver && _trips.isNotEmpty)
                   IconButton(
                     onPressed: _clearHistory,
-                    tooltip: 'Clear history',
+                    tooltip: 'Тоза кардани таърих',
                     icon: const Icon(
                       AppIcons.delete_outline_rounded,
                       color: AppColors.error,

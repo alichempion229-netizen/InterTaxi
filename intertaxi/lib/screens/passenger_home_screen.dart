@@ -962,7 +962,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   ),
                                 ),
                                 child: IconButton(
-                                  tooltip: 'Swap cities',
+                                  tooltip: 'Иваз кардани шаҳрҳо',
                                   visualDensity: VisualDensity.compact,
                                   constraints: const BoxConstraints.tightFor(
                                     width: 46,

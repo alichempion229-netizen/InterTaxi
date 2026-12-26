@@ -253,7 +253,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
-          'Trip was not published. Check the internet connection and make sure you are signed in with Google.',
+          'Эълон нашр нашуд. Интернетро санҷед ва бо Google ворид шавед.',
         );
       }
       final serverTrip = serverResponse['trip'] as Map<String, dynamic>? ?? {};
@@ -459,7 +459,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         uploadFiles[2],
       );
       if (uploadedTrip == null) {
-        throw StateError('Trip photo upload failed');
+        throw StateError('Боргузории акси сафар иҷро нашуд');
       }
     } catch (error) {
       if (kDebugMode) {
@@ -1059,7 +1059,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
-          'Trip was not published. Check the internet connection and make sure you are signed in with Google.',
+          'Эълон нашр нашуд. Интернетро санҷед ва бо Google ворид шавед.',
         );
       }
       final serverTrip = serverResponse['trip'] as Map<String, dynamic>? ?? {};
@@ -1265,7 +1265,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         uploadFiles[2],
       );
       if (uploadedTrip == null) {
-        throw StateError('Trip photo upload failed');
+        throw StateError('Боргузории акси сафар иҷро нашуд');
       }
     } catch (error) {
       if (kDebugMode) {

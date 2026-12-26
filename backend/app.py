@@ -340,7 +340,7 @@ def _firebase_uid_from_request():
         logger.warning(
             'Firebase authentication rejected: missing or malformed Bearer header.'
         )
-        return None, ({'ok': False, 'error': 'Authentication required'}, 401)
+        return None, ({'ok': False, 'error': 'Барои идома ворид шавед'}, 401)
     try:
         return _firebase_uid_for_token(token.strip()), None
     except ImportError as error:
@@ -348,7 +348,7 @@ def _firebase_uid_from_request():
             'Firebase token verification unavailable; dependency import failed (%s).',
             type(error).__name__,
         )
-        return None, ({'ok': False, 'error': 'Authentication is unavailable'}, 503)
+        return None, ({'ok': False, 'error': 'Санҷиши ҳисоб дастрас нест'}, 503)
     except Exception as error:
         logger.warning(
             'Firebase ID token verification failed; check token expiry, '
@@ -356,7 +356,7 @@ def _firebase_uid_from_request():
             '(error type: %s).',
             type(error).__name__,
         )
-        return None, ({'ok': False, 'error': 'Not authorized'}, 401)
+        return None, ({'ok': False, 'error': 'Иҷозат нест'}, 401)
 
 
 def send_push(user_id, title, body, data=None):
@@ -419,7 +419,7 @@ def _driver_eligibility_error(driver_id):
     if not _driver_is_approved(driver_id):
         return _api_error(
             'DRIVER_VERIFICATION_REQUIRED',
-            'An approved driver verification is required for this action.',
+            'Барои ин амал тасдиқи ронанда лозим аст.',
             403,
         )
     return None
@@ -560,7 +560,7 @@ def _delete_verification_image(key):
 def submit_driver_verification():
     driver_id, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
     storage_backend = os.environ.get('VERIFICATION_STORAGE_BACKEND', 'local').strip().lower()
     if (storage_backend != 's3' and
             (os.environ.get('APP_ENV', '').lower() == 'production' or os.environ.get('RENDER'))):
@@ -666,7 +666,7 @@ def submit_driver_verification():
 def get_my_driver_verification():
     driver_id, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
     verification = _verification_status_for(driver_id)
     return {'verification': verification.to_driver_dict() if verification else None}, 200
 
@@ -675,7 +675,7 @@ def get_my_driver_verification():
 def get_my_driver_notifications():
     driver_id, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
     notifications = DriverNotification.query.filter_by(driver_id=driver_id).order_by(
         DriverNotification.created_at.desc()
     ).limit(100).all()
@@ -940,9 +940,9 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     Returns a ``(trip_or_None, error_or_None)`` tuple.
     """
     if not isinstance(data, dict):
-        return None, 'Invalid payload — expected JSON object'
+        return None, 'Маълумоти дархост нодуруст аст'
     if not owner_uid or not _driver_is_approved(owner_uid):
-        return None, 'Driver verification must be approved before going online'
+        return None, 'Пеш аз оғози кор тасдиқи ронанда лозим аст'
 
     required = ['from_location', 'to_location', 'departure_time', 'price', 'available_seats']
     missing = [f for f in required if f not in data or not str(data[f]).strip()]
@@ -1022,14 +1022,14 @@ def upload_trip_photos(trip_id):
         return eligibility_error
     trip = db.session.get(Trip, trip_id)
     if trip is None:
-        return {'ok': False, 'error': 'Trip not found'}, 404
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
     if trip.owner_uid != owner_uid:
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
 
     labels = ('front', 'rear', 'side')
     uploads = {label: request.files.get(label) for label in labels}
     if any(upload is None for upload in uploads.values()):
-        return {'ok': False, 'error': 'All three photos are required'}, 400
+        return {'ok': False, 'error': 'Ҳар се акс лозим аст'}, 400
 
     safe_trip_id = trip.id.replace('/', '_').replace('\\', '_')
     trip_directory = os.path.join(UPLOAD_ROOT, f'trip_{safe_trip_id}')
@@ -1043,13 +1043,13 @@ def upload_trip_photos(trip_id):
         for label, upload in uploads.items():
             image_bytes = upload.stream.read(MAX_TRIP_PHOTO_BYTES + 1)
             if len(image_bytes) > MAX_TRIP_PHOTO_BYTES:
-                return {'ok': False, 'error': 'Each photo must be 8 MB or smaller'}, 413
+                return {'ok': False, 'error': 'Ҳар акс бояд на зиёда аз 8 МБ бошад'}, 413
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter('error', Image.DecompressionBombWarning)
                     image = Image.open(io.BytesIO(image_bytes))
                     if image.format not in {'JPEG', 'PNG', 'WEBP'}:
-                        return {'ok': False, 'error': 'Photos must be JPG, PNG, or WebP images'}, 400
+                        return {'ok': False, 'error': 'Аксҳо бояд JPG, PNG ё WebP бошанд'}, 400
                     image.load()
                     image = ImageOps.exif_transpose(image).convert('RGB')
                 image.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
@@ -1076,7 +1076,7 @@ def upload_trip_photos(trip_id):
                 UnidentifiedImageError,
                 ValueError,
             ):
-                return {'ok': False, 'error': 'A photo is not a valid supported image'}, 400
+                return {'ok': False, 'error': 'Яке аз аксҳо дуруст нест'}, 400
 
         shutil.rmtree(trip_directory, ignore_errors=True)
         os.replace(staging_directory, trip_directory)
@@ -1090,7 +1090,7 @@ def upload_trip_photos(trip_id):
     except Exception:
         db.session.rollback()
         app.logger.exception('Trip photo upload failed for trip %s', trip_id)
-        return {'ok': False, 'error': 'Photo upload failed'}, 500
+        return {'ok': False, 'error': 'Боргузории акс иҷро нашуд'}, 500
     finally:
         if os.path.isdir(staging_directory):
             shutil.rmtree(staging_directory, ignore_errors=True)
@@ -1102,7 +1102,7 @@ def get_user_profile(user_id):
     if error:
         return error
     if owner_uid != user_id:
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
     profile = db.session.get(UserProfile, user_id)
     if request.method == 'PUT':
         data = request.get_json(silent=True) or {}
@@ -1121,10 +1121,10 @@ def upload_user_avatar(user_id):
     if error:
         return error
     if owner_uid != user_id:
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
     uploaded = request.files.get('file')
     if uploaded is None:
-        return {'ok': False, 'error': 'Image file is required'}, 400
+        return {'ok': False, 'error': 'Акс лозим аст'}, 400
     try:
         image = Image.open(uploaded.stream)
         image = ImageOps.exif_transpose(image).convert('RGB')
@@ -1134,7 +1134,7 @@ def upload_user_avatar(user_id):
         filename = f'{user_id}_{int(datetime.now(timezone.utc).timestamp() * 1000)}.webp'
         image.save(os.path.join(directory, filename), 'WEBP', quality=80)
     except (Image.DecompressionBombError, OSError, UnidentifiedImageError, ValueError):
-        return {'ok': False, 'error': 'Invalid image'}, 400
+        return {'ok': False, 'error': 'Акс нодуруст аст'}, 400
     avatar_url = f'/uploads/avatars/{filename}'
     profile = db.session.get(UserProfile, user_id) or UserProfile(uid=user_id)
     profile.avatar_url = avatar_url
@@ -1149,11 +1149,14 @@ def save_push_token(user_id):
     if error:
         return error
     if owner_uid != user_id:
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
     token = str((request.get_json(silent=True) or {}).get('token', '')).strip()
     if not token:
-        return {'ok': False, 'error': 'Push token is required'}, 400
+        return {'ok': False, 'error': 'Нишонаи огоҳинома лозим аст'}, 400
     profile = db.session.get(UserProfile, user_id) or UserProfile(uid=user_id)
+    UserProfile.query.filter(
+        UserProfile.push_token == token, UserProfile.uid != user_id
+    ).update({'push_token': ''})
     profile.push_token = token
     db.session.add(profile)
     db.session.commit()
@@ -1186,12 +1189,12 @@ def start_trip_rest(trip_id):
 
     trip = db.session.get(Trip, trip_id)
     if trip is None:
-        return {'ok': False, 'error': 'Trip not found'}, 404
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
     if trip.owner_uid != owner_uid:
         logger.warning('Rejected trip start by a non-owner.')
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
     if trip.status not in {'active', 'booked'}:
-        return {'ok': False, 'error': 'Trip cannot be started'}, 409
+        return {'ok': False, 'error': 'Ин сафарро оғоз кардан мумкин нест'}, 409
     if trip.started_at is None:
         trip.started_at = datetime.utcnow()
         db.session.commit()
@@ -1205,19 +1208,19 @@ def start_trip_rest(trip_id):
 def _complete_trip_for_owner(trip_id, owner_uid):
     trip = Trip.query.filter_by(id=trip_id).with_for_update().first()
     if trip is None:
-        return None, None, False, ({'ok': False, 'error': 'Trip not found'}, 404)
+        return None, None, False, ({'ok': False, 'error': 'Сафар ёфт нашуд'}, 404)
     if trip.owner_uid != owner_uid:
-        return None, None, False, ({'ok': False, 'error': 'Not authorized'}, 403)
+        return None, None, False, ({'ok': False, 'error': 'Иҷозат нест'}, 403)
 
     earning = Earning.query.filter_by(trip_id=trip.id).first()
     if trip.status == 'completed':
         if earning is None:
-            return None, None, False, ({'ok': False, 'error': 'Completion record is missing'}, 409)
+            return None, None, False, ({'ok': False, 'error': 'Сабти анҷоми сафар ёфт нашуд'}, 409)
         return trip, earning, False, None
     if trip.status not in {'active', 'booked'}:
-        return None, None, False, ({'ok': False, 'error': 'Trip cannot be completed'}, 409)
+        return None, None, False, ({'ok': False, 'error': 'Ин сафарро анҷом додан мумкин нест'}, 409)
     if trip.started_at is None:
-        return None, None, False, ({'ok': False, 'error': 'Trip has not been started'}, 409)
+        return None, None, False, ({'ok': False, 'error': 'Сафар ҳанӯз оғоз нашудааст'}, 409)
 
     seats = int(db.session.query(
         db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
@@ -1246,7 +1249,7 @@ def _complete_trip_for_owner(trip_id, owner_uid):
         earning = Earning.query.filter_by(trip_id=trip_id).first()
         if trip is not None and trip.owner_uid == owner_uid and earning is not None:
             return trip, earning, False, None
-        return None, None, False, ({'ok': False, 'error': 'Trip completion conflict'}, 409)
+        return None, None, False, ({'ok': False, 'error': 'Ҳангоми анҷоми сафар ихтилоф рӯй дод'}, 409)
     return trip, earning, True, None
 
 
@@ -1333,7 +1336,7 @@ def get_driver_earnings(driver_id=None):
         start = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
         end = start.replace(year=start.year + 1)
     elif period != 'all':
-        return {'ok': False, 'error': 'Invalid earnings period'}, 400
+        return {'ok': False, 'error': 'Давраи даромад нодуруст аст'}, 400
 
     query = Earning.query.filter_by(owner_uid=owner_uid)
     if start is not None:
@@ -1381,9 +1384,9 @@ def book_trip_rest(trip_id):
     """Book one seat on a trip (REST fallback)."""
     trip = Trip.query.get(trip_id)
     if not trip:
-        return {'error': 'Trip not found'}, 404
+        return {'error': 'Сафар ёфт нашуд'}, 404
     if trip.status != 'active' or trip.available_seats <= 0:
-        return {'error': 'No seats available'}, 400
+        return {'error': 'Ҷойи холӣ нест'}, 400
     trip.available_seats -= 1
     if trip.available_seats == 0:
         trip.status = 'booked'
@@ -1395,15 +1398,15 @@ def book_trip_rest(trip_id):
 def _create_booking(data, passenger_uid):
     """Persist a booking and notify connected drivers after commit."""
     if not isinstance(data, dict):
-        return None, 'Invalid payload — expected JSON object'
+        return None, 'Маълумоти дархост нодуруст аст'
     trip_id = str(data.get('trip_id', '')).strip()
     trip = db.session.get(Trip, trip_id) if trip_id else None
     if not trip:
-        return None, 'Trip not found'
+        return None, 'Сафар ёфт нашуд'
 
     passenger_phone = str(data.get('passenger_phone', '')).strip()
     if not passenger_phone:
-        return None, 'Passenger phone is required'
+        return None, 'Рақами телефони мусофир лозим аст'
     duplicate = Booking.query.filter_by(
         trip_id=trip.id,
         passenger_phone=passenger_phone,
@@ -1420,7 +1423,7 @@ def _create_booking(data, passenger_uid):
         db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
     ).filter_by(trip_id=trip.id, status='pending').scalar()
     if trip.status != 'active' or trip.available_seats - int(pending_seats or 0) < requested_seats:
-        return None, 'No seats available on this trip'
+        return None, 'Дар ин сафар ҷойи холӣ намондааст'
 
     booking = Booking(
         trip_id=trip.id,
@@ -1439,8 +1442,9 @@ def _create_booking(data, passenger_uid):
         socketio.emit('passenger_booked', booking.to_dict(), to=f'driver:{trip.owner_uid}')
     send_push(
         trip.owner_uid,
-        'New booking request',
-        f'{booking.passenger_name or booking.passenger_phone} requested a seat',
+        'Дархости нави брон',
+        f'{booking.passenger_name or booking.passenger_phone}: '
+        f'{booking.requested_seats} ҷой мехоҳад',
         {'type': 'alert', 'event': 'booking_request', 'booking_id': booking.id},
     )
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
@@ -1469,10 +1473,10 @@ def _booking_list(bookings):
 def get_bookings_rest():
     driver_id = request.args.get('driver_id', '').strip()
     passenger_phone = request.args.get('passenger_phone', '').strip()
-    if driver_id:
+    if 'driver_id' in request.args:
         owner_uid, auth_error = _firebase_uid_from_request()
         if auth_error:
-            return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+            return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
         eligibility_error = _driver_eligibility_error(owner_uid)
         if eligibility_error:
             return eligibility_error
@@ -1504,7 +1508,7 @@ def create_booking_rest():
         request.get_json(silent=True) or {}, passenger_uid=passenger_uid
     )
     if error:
-        status = 404 if error == 'Trip not found' else 409
+        status = 404 if error == 'Сафар ёфт нашуд' else 409
         return {'ok': False, 'error': error}, status
     return {'ok': True, **result}, 201
 
@@ -1513,11 +1517,11 @@ def create_booking_rest():
 def delete_bookings_rest():
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid Firebase token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ворид шавед.', 401)
     driver_id = request.args.get('driver_id', '').strip()
     passenger_phone = request.args.get('passenger_phone', '').strip()
     if bool(driver_id) == bool(passenger_phone):
-        return _api_error('INVALID_BOOKING_OWNER', 'Select one booking owner.', 400)
+        return _api_error('INVALID_BOOKING_OWNER', 'Соҳиби бронро интихоб кунед.', 400)
     if driver_id:
         eligibility_error = _driver_eligibility_error(owner_uid)
         if eligibility_error:
@@ -1541,7 +1545,7 @@ def decide_booking_rest(booking_id):
     """Driver accepts or rejects a passenger booking."""
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
     eligibility_error = _driver_eligibility_error(owner_uid)
     if eligibility_error:
         return eligibility_error
@@ -1549,14 +1553,14 @@ def decide_booking_rest(booking_id):
     decision = str(data.get('decision', '')).strip().lower()
     booking = db.session.get(Booking, booking_id)
     if booking is None:
-        return {'ok': False, 'error': 'Booking not found'}, 404
+        return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
     booking_trip = db.session.get(Trip, booking.trip_id)
     if booking_trip is None or booking_trip.owner_uid != owner_uid:
-        return {'ok': False, 'error': 'Booking does not belong to this driver'}, 403
+        return {'ok': False, 'error': 'Ин брон ба шумо тааллуқ надорад'}, 403
     if decision not in ('approved', 'rejected'):
-        return {'ok': False, 'error': 'Invalid decision'}, 400
+        return {'ok': False, 'error': 'Ҷавоби нодуруст'}, 400
     if booking.status != 'pending':
-        return {'ok': False, 'error': 'Booking already decided'}, 409
+        return {'ok': False, 'error': 'Ба ин дархост аллакай ҷавоб дода шудааст'}, 409
 
     trip = db.session.get(Trip, booking.trip_id)
     if decision == 'approved':
@@ -1581,7 +1585,7 @@ def decide_booking_rest(booking_id):
     _emit_to_passenger('booking_decision', booking, payload)
     send_push(
         booking.passenger_uid,
-        'Booking update',
+        'Ҷавоби ронанда',
         booking.decision_message or booking.status,
         {'type': 'alert', 'event': 'booking_decision', 'booking_id': booking.id},
     )
@@ -1604,11 +1608,11 @@ def message_booking_rest(booking_id):
     booking = db.session.get(Booking, booking_id)
     trip = db.session.get(Trip, booking.trip_id) if booking else None
     if trip is None or trip.owner_uid != owner_uid:
-        return {'ok': False, 'error': 'Not authorized'}, 403
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
     data = request.get_json(silent=True)
     message = str(data.get('message') or '').strip() if isinstance(data, dict) else ''
     if not message:
-        return {'ok': False, 'error': 'Message is required'}, 400
+        return {'ok': False, 'error': 'Паёмро нависед'}, 400
     booking.driver_message = message[:500]
     db.session.commit()
     payload = booking.to_dict()
@@ -1679,15 +1683,15 @@ def delete_trip_rest(trip_id):
     """
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
-        return _api_error('AUTH_REQUIRED', 'A valid driver token is required.', 401)
+        return _api_error('AUTH_REQUIRED', 'Барои идома ҳамчун ронанда ворид шавед.', 401)
     eligibility_error = _driver_eligibility_error(owner_uid)
     if eligibility_error:
         return eligibility_error
     trip = Trip.query.get(trip_id)
     if not trip:
-        return {'ok': False, 'error': 'Trip not found'}, 404
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
     if trip.owner_uid != owner_uid:
-        return _api_error('NOT_AUTHORIZED', 'Trip does not belong to this driver.', 403)
+        return _api_error('NOT_AUTHORIZED', 'Ин сафар ба шумо тааллуқ надорад.', 403)
     db.session.delete(trip)
     db.session.commit()
     logger.info(f'Trip deleted via REST: {trip_id}')
@@ -1742,9 +1746,9 @@ def handle_end_trip_broadcast(data):
     try:
         owner_uid = _firebase_uid_for_token(token)
     except Exception:
-        return {'ok': False, 'error': 'Not authorized'}
+        return {'ok': False, 'error': 'Иҷозат нест'}
     if _driver_eligibility_error(owner_uid):
-        return {'ok': False, 'error': 'Driver verification is required'}
+        return {'ok': False, 'error': 'Тасдиқи ронанда лозим аст'}
     trip, earning, created, error = _complete_trip_for_owner(trip_id, owner_uid)
     if error:
         response, status = error
@@ -1769,15 +1773,15 @@ def handle_post_trip(data):
         else None
     )
     if not token:
-        emit('error', {'message': 'Authentication required'})
+        emit('error', {'message': 'Барои идома ворид шавед'})
         return
     try:
         owner_uid = _firebase_uid_for_token(str(token))
     except Exception:
-        emit('error', {'message': 'Authentication required'})
+        emit('error', {'message': 'Барои идома ворид шавед'})
         return
     if not _driver_is_approved(owner_uid):
-        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Пеш аз оғози кор тасдиқи ронанда лозим аст'})
         return
 
     trip_data = {
@@ -1810,15 +1814,15 @@ def handle_delete_trip(data):
     """
     token = data.get('token') if isinstance(data, dict) else None
     if not token:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     try:
         owner_uid = _firebase_uid_for_token(str(token))
     except Exception:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     if not _driver_is_approved(owner_uid):
-        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Пеш аз оғози кор тасдиқи ронанда лозим аст'})
         return
     trip_id = None
     if isinstance(data, dict):
@@ -1832,9 +1836,9 @@ def handle_delete_trip(data):
 
     trip = Trip.query.get(trip_id)
     if not trip:
-        return {'ok': False, 'error': 'Trip not found'}
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}
     if trip.owner_uid != owner_uid:
-        return {'ok': False, 'error': 'Not authorized'}
+        return {'ok': False, 'error': 'Иҷозат нест'}
 
     db.session.delete(trip)
     db.session.commit()
@@ -1875,16 +1879,16 @@ def handle_book_trip(data):
         passenger_phone (str, optional)
     """
     if not isinstance(data, dict):
-        emit('error', {'message': 'Invalid payload — expected JSON object'})
+        emit('error', {'message': 'Маълумоти дархост нодуруст аст'})
         return
 
     token = str(data.get('token', '')).strip()
     if not token:
-        return {'ok': False, 'error': 'Authentication required'}
+        return {'ok': False, 'error': 'Барои идома ворид шавед'}
     try:
         passenger_uid = _firebase_uid_for_token(token)
     except Exception:
-        return {'ok': False, 'error': 'Not authorized'}
+        return {'ok': False, 'error': 'Иҷозат нест'}
 
     result, error = _create_booking(data, passenger_uid=passenger_uid)
     if error:
@@ -1918,7 +1922,7 @@ def handle_book_trip(data):
 def handle_new_order(data):
     """Send passenger ride requests only to approved authenticated drivers."""
     if not isinstance(data, dict):
-        emit('error', {'message': 'Invalid payload — expected JSON object'})
+        emit('error', {'message': 'Маълумоти дархост нодуруст аст'})
         return
     order = dict(data)
     if not order.get('order_id'):
@@ -1933,15 +1937,15 @@ def handle_accept_order(data):
         return
     token = data.get('token') or data.get('id_token')
     if not token:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     try:
         owner_uid = _firebase_uid_for_token(str(token))
     except Exception:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     if not _driver_is_approved(owner_uid):
-        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Пеш аз оғози кор тасдиқи ронанда лозим аст'})
         return
     payload = {key: value for key, value in data.items() if key not in {'token', 'id_token', 'driver_id'}}
     payload['driver_id'] = owner_uid
@@ -1955,15 +1959,15 @@ def handle_update_location(data):
         return
     token = data.get('token') or data.get('id_token')
     if not token:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     try:
         owner_uid = _firebase_uid_for_token(str(token))
     except Exception:
-        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Authentication required'})
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
         return
     if not _driver_is_approved(owner_uid):
-        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Driver verification must be approved before going online'})
+        emit('error', {'code': 'DRIVER_VERIFICATION_REQUIRED', 'message': 'Пеш аз оғози кор тасдиқи ронанда лозим аст'})
         return
     payload = {key: value for key, value in data.items() if key not in {'token', 'id_token', 'driver_id'}}
     payload['driver_id'] = owner_uid

@@ -1,4 +1,5 @@
 """Tests for reviews, driver messages, passenger rooms and booking privacy."""
+import re
 import os
 import sys
 import tempfile
@@ -266,6 +267,67 @@ class PassengerFeaturesTest(unittest.TestCase):
                 for column in backend.inspect(backend.db.engine).get_columns("bookings")
             }
         self.assertIn("driver_message", columns)
+
+    # --- driver Messages page ---
+
+    def capture_pushes(self):
+        pushes = []
+        original = backend.send_push
+        backend.send_push = lambda user_id, title, body, data=None: (
+            pushes.append((title, body))
+        )
+        self.addCleanup(setattr, backend, "send_push", original)
+        return pushes
+
+    def test_driver_sees_bookings_even_without_a_saved_phone(self):
+        booking = self.create_booking()
+        response = self.client.get(
+            '/api/bookings?driver_id=', headers=self.headers(DRIVER)
+        )
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(
+            [item['id'] for item in response.get_json()['bookings']],
+            [booking['id']],
+        )
+
+    def test_push_token_belongs_only_to_the_account_that_registered_it_last(self):
+        for uid in (DRIVER, PASSENGER):
+            response = self.client.post(
+                f'/api/users/{uid}/push-token',
+                headers=self.headers(uid), json={'token': 'same-phone'},
+            )
+            self.assertEqual(response.status_code, 200, response.get_json())
+        with backend.app.app_context():
+            model = backend.UserProfile
+            owners = [p.uid for p in model.query.filter_by(push_token='same-phone')]
+        self.assertEqual(owners, [PASSENGER])
+
+    def test_booking_notifications_are_in_tajik(self):
+        pushes = self.capture_pushes()
+        booking = self.create_booking()
+        self.decide(booking)
+        self.assertEqual(len(pushes), 2)
+        for title, body in pushes:
+            # The passenger's own name may be written in Latin letters.
+            text = f'{title} {body}'.replace('Test Passenger', '')
+            self.assertIsNone(re.search('[A-Za-z]', text), text)
+
+    def test_booking_errors_are_in_tajik(self):
+        booking = self.create_booking()
+        self.decide(booking)
+        again = self.client.post(
+            f"/api/bookings/{booking['id']}/decision",
+            headers=self.headers(DRIVER), json={'decision': 'approved'},
+        )
+        full = self.client.post(
+            '/api/bookings', headers=self.headers(PASSENGER), json={
+                'trip_id': booking['trip_id'], 'passenger_phone': PHONE + '1',
+                'requested_seats': 9,
+            },
+        )
+        for response in (again, full):
+            error = response.get_json()['error']['message']
+            self.assertIsNone(re.search('[A-Za-z]', error), error)
 
 
 if __name__ == "__main__":

@@ -97,15 +97,15 @@ class ApiService {
           .timeout(const Duration(seconds: 20));
     } on SocketException {
       throw const DriverVerificationException(
-        'No network connection to the backend. Check the phone and PC are on the same Wi-Fi and verify the backend URL.',
+        'Бо сервер пайвастшавӣ нест. Интернетро санҷед.',
       );
     } on TimeoutException {
       throw const DriverVerificationException(
-        'The backend did not respond in time. Check the network and retry.',
+        'Сервер сари вақт ҷавоб надод. Интернетро санҷед ва аз нав кӯшиш кунед.',
       );
     } on http.ClientException {
       throw const DriverVerificationException(
-        'Could not connect to the backend. Check the backend URL and network.',
+        'Ба сервер пайваст шуда нашуд. Интернетро санҷед.',
       );
     }
 
@@ -114,13 +114,13 @@ class ApiService {
       decoded = jsonDecode(response.body);
     } on FormatException {
       throw DriverVerificationException(
-        'The backend returned an unreadable response (HTTP ${response.statusCode}).',
+        'Ҷавоби сервер хонда нашуд (HTTP ${response.statusCode}).',
         statusCode: response.statusCode,
       );
     }
     if (decoded is! Map<String, dynamic>) {
       throw DriverVerificationException(
-        'The backend returned an unexpected response (HTTP ${response.statusCode}).',
+        'Ҷавоби ғайричашмдошт аз сервер (HTTP ${response.statusCode}).',
         statusCode: response.statusCode,
       );
     }
@@ -128,11 +128,11 @@ class ApiService {
       handleGuardResponse(decoded);
       final message = switch (response.statusCode) {
         401 =>
-          'Backend rejected the Firebase ID token (HTTP 401). Check that Firebase Android config and FIREBASE_PROJECT_ID use the same project, then sign in again.',
+          'Сервер воридшавиро қабул накард (HTTP 401). Аз нав ворид шавед.',
         >= 500 =>
-          'Backend error (HTTP ${response.statusCode}). Check the Flask server log and retry.',
+          'Хатогии сервер (HTTP ${response.statusCode}). Аз нав кӯшиш кунед.',
         _ =>
-          'Backend request failed (HTTP ${response.statusCode}): ${apiErrorCode(decoded) ?? 'request rejected'}.',
+          'Дархост иҷро нашуд (HTTP ${response.statusCode}).',
       };
       throw DriverVerificationException(
         message,
@@ -367,7 +367,7 @@ class ApiService {
   static String get _firebaseAuthErrorMessage {
     final failure = _firebaseAuthFailure ?? '';
     if (failure.contains('No signed-in Firebase user')) {
-      return 'No authenticated Firebase session is available. Sign in with Google and try again.';
+      return 'Шумо ворид нашудаед. Бо Google ворид шавед ва аз нав кӯшиш кунед.';
     }
     return 'Firebase authentication is unavailable: $failure';
   }
@@ -641,19 +641,24 @@ class ApiService {
   }
 
   /// Loads bookings stored for a driver so messages survive reconnects.
-  static Future<List<Map<String, dynamic>>> fetchDriverBookings(
+  /// Returns `null` when they could not be loaded.
+  static Future<List<Map<String, dynamic>>?> fetchDriverBookings(
     String driverId,
   ) async {
     try {
       final base = await resolveBaseUrl();
       final uri = Uri.parse(
         '$base/api/bookings',
-      ).replace(queryParameters: {'driver_id': driverId});
+      ).replace(
+        // The server identifies the driver by the token, but it needs a
+        // non-empty value even when no phone number is saved.
+        queryParameters: {'driver_id': driverId.isEmpty ? 'me' : driverId},
+      );
       final headers = await _authenticatedHeaders();
-      if (headers == null) return const [];
+      if (headers == null) return null;
       final response = await http
           .get(uri, headers: headers)
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 20));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final bookings = data['bookings'] as List<dynamic>? ?? const [];
@@ -662,7 +667,7 @@ class ApiService {
     } catch (_) {
       // ignore — backend offline
     }
-    return const [];
+    return null;
   }
 
   /// Returns the server-filtered earnings for the authenticated Firebase user.
@@ -789,9 +794,9 @@ class ApiService {
         if (response.statusCode < 200 || response.statusCode >= 300) {
           final serverError = decoded['error']?.toString();
           final message = response.statusCode == 403
-              ? 'You are not the driver who created this trip. If this is your trip, it may need its owner record repaired.'
+              ? 'Ин сафарро шумо эҷод накардаед.'
               : response.statusCode == 401
-              ? 'Your sign-in expired. Please sign in again and retry.'
+              ? 'Мӯҳлати воридшавӣ гузашт. Аз нав ворид шавед.'
               : serverError?.isNotEmpty == true
               ? serverError!
               : response.body;
@@ -802,7 +807,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Unexpected server response (HTTP ${response.statusCode}): ${response.body}',
+            'Ҷавоби ғайричашмдошт аз сервер (HTTP ${response.statusCode})',
       };
     } catch (error, stackTrace) {
       debugPrint(
@@ -810,7 +815,7 @@ class ApiService {
         'tripId=$tripId; firebaseUid=${currentUid ?? "unavailable"}; '
         'error=$error\n$stackTrace',
       );
-      return {'ok': false, 'error': 'Start trip request failed: $error'};
+      return {'ok': false, 'error': 'Оғози сафар иҷро нашуд'};
     }
   }
 
@@ -844,7 +849,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Could not reach the server to complete this trip. Check the connection and retry.',
+            'Барои анҷоми сафар ба сервер пайваст шуда нашуд. Интернетро санҷед.',
       };
     }
   }
@@ -860,8 +865,7 @@ class ApiService {
     ).hasMatch(contentType);
     if (!isJson) {
       final message =
-          'Server returned ${contentType.isEmpty ? 'an unknown content type' : contentType} '
-          '(HTTP ${response.statusCode}) for $requestUrl. Check the backend address and deployment.';
+          'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}).';
       debugPrint(
         '[ApiService] non-JSON response: url=$requestUrl; status=${response.statusCode}; content-type=$contentType; location=${response.headers['location'] ?? ''}',
       );
@@ -873,7 +877,7 @@ class ApiService {
         return {
           'ok': false,
           'error':
-              'Server returned an invalid JSON object (HTTP ${response.statusCode}).',
+              'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}).',
         };
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -881,14 +885,14 @@ class ApiService {
           'ok': false,
           'error':
               decoded['error']?.toString() ??
-              'Server request failed (HTTP ${response.statusCode}).',
+              'Дархост ба сервер иҷро нашуд (HTTP ${response.statusCode}).',
         };
       }
       if (decoded['ok'] == false) {
         return {
           'ok': false,
           'error':
-              decoded['error']?.toString() ?? 'Server rejected the request.',
+              decoded['error']?.toString() ?? 'Сервер дархостро рад кард.',
         };
       }
       return {'ok': true, 'data': decoded};
@@ -899,7 +903,7 @@ class ApiService {
       return {
         'ok': false,
         'error':
-            'Server returned malformed JSON (HTTP ${response.statusCode}). Please retry.',
+            'Ҷавоби нодуруст аз сервер (HTTP ${response.statusCode}). Аз нав кӯшиш кунед.',
       };
     }
   }
@@ -938,7 +942,8 @@ class ApiService {
       final headers = await _freshAuthenticatedHeaders();
       if (headers == null) return false;
       final query = <String, String>{
-        if (driverId != null && driverId.isNotEmpty) 'driver_id': driverId,
+        if (driverId != null)
+          'driver_id': driverId.isEmpty ? 'me' : driverId,
         if (passengerPhone != null && passengerPhone.isNotEmpty)
           'passenger_phone': passengerPhone,
       };
@@ -992,9 +997,9 @@ class ApiService {
       if (decoded is Map<String, dynamic>) {
         return decoded;
       }
-      return {'ok': false, 'error': 'Invalid server response'};
+      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
     } catch (error) {
-      return {'ok': false, 'error': 'Server connection failed: $error'};
+      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
     }
   }
 
@@ -1006,7 +1011,7 @@ class ApiService {
       final base = await resolveBaseUrl();
       final headers = await _authenticatedHeaders();
       if (headers == null) {
-        return {'ok': false, 'error': 'Authentication is unavailable'};
+        return {'ok': false, 'error': 'Санҷиши ҳисоб дастрас нест'};
       }
       final response = await http
           .post(
@@ -1017,9 +1022,9 @@ class ApiService {
           .timeout(const Duration(seconds: 45));
       final decoded = jsonDecode(response.body);
       if (decoded is Map<String, dynamic>) return decoded;
-      return {'ok': false, 'error': 'Invalid server response'};
+      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
     } catch (error) {
-      return {'ok': false, 'error': 'Server connection failed: $error'};
+      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
     }
   }
 
@@ -1069,9 +1074,9 @@ class ApiService {
         if (error is Map) return {'ok': false, 'error': error['message']};
         return decoded;
       }
-      return {'ok': false, 'error': 'Invalid server response'};
+      return {'ok': false, 'error': 'Ҷавоби нодуруст аз сервер'};
     } catch (error) {
-      return {'ok': false, 'error': 'Server connection failed: $error'};
+      return {'ok': false, 'error': 'Пайвастшавӣ ба сервер иҷро нашуд'};
     }
   }
 
@@ -1150,7 +1155,7 @@ class ApiService {
       url = uri.toString();
       Map<String, dynamic> lastFailure = {
         'ok': false,
-        'error': 'Could not reach the server',
+        'error': 'Ба сервер пайваст шуда нашуд',
       };
 
       for (var attempt = 1; attempt <= 2; attempt++) {
@@ -1193,7 +1198,7 @@ class ApiService {
             'ok': false,
             'error': message?.isNotEmpty == true
                 ? message!
-                : 'Announcement deletion failed (HTTP ${response.statusCode}): ${response.body}',
+                : 'Нест кардани эълон иҷро нашуд (HTTP ${response.statusCode})',
             'status': response.statusCode,
             'body': response.body,
           };
@@ -1204,7 +1209,7 @@ class ApiService {
           );
           lastFailure = {
             'ok': false,
-            'error': 'Could not reach the server: $error',
+            'error': 'Ба сервер пайваст шуда нашуд',
           };
         }
       }
@@ -1213,7 +1218,7 @@ class ApiService {
       debugPrint(
         '[ApiService] method=DELETE url=$url status=exception body=$error\n$stackTrace',
       );
-      return {'ok': false, 'error': 'Could not reach the server: $error'};
+      return {'ok': false, 'error': 'Ба сервер пайваст шуда нашуд'};
     }
   }
 }

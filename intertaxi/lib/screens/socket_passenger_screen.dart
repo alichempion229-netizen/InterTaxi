@@ -108,7 +108,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Booking confirmed!'),
+          content: Text('Брон тасдиқ шуд!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -264,7 +264,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 8),
           GlassButton(
-            text: 'Load via REST',
+            text: 'Боркунӣ',
             icon: AppIcons.download,
             height: 44,
             fontSize: 14,
@@ -305,7 +305,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 12),
           GlassButton(
-            text: 'Search Trips',
+            text: 'Ҷустуҷӯи сафар',
             icon: AppIcons.search,
             height: 48,
             fontSize: 15,
@@ -347,7 +347,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            _isConnected ? 'No trips found' : 'Not connected',
+            _isConnected ? 'Сафар ёфт нашуд' : 'Пайваст нест',
             style: const TextStyle(
               fontSize: 18,
               color: GlassColors.textSecondary,
@@ -355,13 +355,13 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            _isConnected ? 'Waiting for drivers...' : 'Tap Load via REST',
+            _isConnected ? 'Интизори ронандагон...' : '«Боркунӣ»-ро пахш кунед',
             style: const TextStyle(fontSize: 14, color: GlassColors.textMuted),
           ),
           if (!_isConnected) ...[
             const SizedBox(height: 16),
             GlassButton(
-              text: 'Load via REST',
+              text: 'Боркунӣ',
               icon: AppIcons.download,
               height: 46,
               fontSize: 14,

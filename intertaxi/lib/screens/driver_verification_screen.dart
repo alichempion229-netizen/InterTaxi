@@ -327,7 +327,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 child: TextButton.icon(
                   onPressed: _loading ? null : _loadStatus,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Retry status check'),
+                  label: const Text('Аз нав санҷидани ҳолат'),
                 ),
               ),
             ],
