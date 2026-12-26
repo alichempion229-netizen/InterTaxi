@@ -11,6 +11,19 @@ import 'translations_ru.dart';
 String tr(String text, [Map<String, Object?> args = const {}]) =>
     AppLocalizations.translate(text, args);
 
+/// Like [tr], for bottom navigation labels, which are shorter in Russian.
+String trNav(String text) =>
+    (AppLocalizations.language.value == 'ru' ? _russianNavLabels[text] : null) ??
+    tr(text);
+
+const Map<String, String> _russianNavLabels = {
+  'Асосӣ': 'Главная',
+  'Эълонҳо': 'Лента',
+  'Масир': 'Рейсы',
+  'Паёмҳо': 'Чаты',
+  'Профил': 'Профиль',
+};
+
 /// Localization adapter: the Tajik source string is the lookup key.
 class AppLocalizations {
   const AppLocalizations(this.locale);

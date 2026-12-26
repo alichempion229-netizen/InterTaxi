@@ -6928,10 +6928,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         if (index == 2) _refreshDriverBookings();
       },
       items: [
-        AppNavItem(icon: LucideIcons.house, label: tr('Асосӣ')),
-        AppNavItem(icon: LucideIcons.route, label: tr('Масир')),
-        AppNavItem(icon: LucideIcons.messageCircle, label: tr('Паёмҳо')),
-        AppNavItem(icon: LucideIcons.userRound, label: tr('Профил')),
+        AppNavItem(icon: LucideIcons.house, label: trNav('Асосӣ')),
+        AppNavItem(icon: LucideIcons.route, label: trNav('Масир')),
+        AppNavItem(icon: LucideIcons.messageCircle, label: trNav('Паёмҳо')),
+        AppNavItem(icon: LucideIcons.userRound, label: trNav('Профил')),
       ],
     );
   }

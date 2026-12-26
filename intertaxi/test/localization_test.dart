@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/l10n/translations_en.dart';
@@ -8,6 +9,7 @@ import 'package:intertaxi/l10n/translations_ru.dart';
 import 'package:intertaxi/main.dart';
 import 'package:intertaxi/screens/driver_earnings_screen.dart';
 import 'package:intertaxi/screens/role_selection_screen.dart';
+import 'package:intertaxi/widgets/app_bottom_nav.dart';
 import 'package:intertaxi/widgets/city_selection_modal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,6 +61,59 @@ void main() {
     AppLocalizations.language.value = 'tg';
     await AppLocalizations.load();
     expect(AppLocalizations.language.value, 'ru');
+  });
+
+  testWidgets('Russian nav labels fit one line on a small screen', (
+    tester,
+  ) async {
+    final font = FontLoader('Inter');
+    for (final weight in ['SemiBold', 'Bold']) {
+      final bytes = File('assets/fonts/Inter_18pt-$weight.ttf');
+      font.addFont(
+        Future.value(ByteData.sublistView(bytes.readAsBytesSync())),
+      );
+    }
+    await font.load();
+    AppLocalizations.language.value = 'ru';
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const driver = ['Асосӣ', 'Масир', 'Паёмҳо', 'Профил'];
+    const passenger = ['Асосӣ', 'Эълонҳо', 'Масир', 'Паёмҳо', 'Профил'];
+    for (final keys in [driver, passenger]) {
+      for (var selected = 0; selected < keys.length; selected++) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(fontFamily: 'Inter'),
+            home: Scaffold(
+              bottomNavigationBar: AppBottomNav(
+                currentIndex: selected,
+                onTap: (_) {},
+                items: [
+                  for (final key in keys)
+                    AppNavItem(icon: Icons.circle, label: trNav(key)),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (final key in keys) {
+          final label = find.text(trNav(key));
+          final slot = find.ancestor(
+            of: label,
+            matching: find.byType(FittedBox),
+          );
+          // Not wider than its slot, so it is never shrunk.
+          expect(
+            tester.getSize(label).width,
+            lessThanOrEqualTo(tester.getSize(slot).width),
+            reason: trNav(key),
+          );
+        }
+      }
+    }
   });
 
   final screens = <String, Widget Function()>{

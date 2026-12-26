@@ -2709,11 +2709,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         }
       },
       items: [
-        AppNavItem(icon: LucideIcons.home, label: tr('Асосӣ')),
-        AppNavItem(icon: LucideIcons.clipboardList, label: tr('Эълонҳо')),
-        AppNavItem(icon: LucideIcons.map, label: tr('Масир')),
-        AppNavItem(icon: LucideIcons.messageCircle, label: tr('Паёмҳо')),
-        AppNavItem(icon: LucideIcons.userRound, label: tr('Профил')),
+        AppNavItem(icon: LucideIcons.home, label: trNav('Асосӣ')),
+        AppNavItem(icon: LucideIcons.clipboardList, label: trNav('Эълонҳо')),
+        AppNavItem(icon: LucideIcons.map, label: trNav('Масир')),
+        AppNavItem(icon: LucideIcons.messageCircle, label: trNav('Паёмҳо')),
+        AppNavItem(icon: LucideIcons.userRound, label: trNav('Профил')),
       ],
     );
   }
