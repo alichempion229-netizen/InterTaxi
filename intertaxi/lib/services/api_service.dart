@@ -967,6 +967,7 @@ class ApiService {
     required String passengerName,
     required String passengerPhone,
     required int requestedSeats,
+    String pickup = '',
   }) async {
     try {
       final base = await resolveBaseUrl();
@@ -991,6 +992,7 @@ class ApiService {
               'passenger_name': passengerName,
               'passenger_phone': passengerPhone,
               'requested_seats': requestedSeats,
+              'pickup': pickup,
             }),
           )
           .timeout(const Duration(seconds: 45));

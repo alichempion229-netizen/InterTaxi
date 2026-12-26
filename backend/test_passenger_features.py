@@ -312,6 +312,32 @@ class PassengerFeaturesTest(unittest.TestCase):
             text = f'{title} {body}'.replace('Test Passenger', '')
             self.assertIsNone(re.search('[A-Za-z]', text), text)
 
+    def test_driver_is_told_where_the_passenger_gets_in(self):
+        pushes = self.capture_pushes()
+        booking = self.create_booking()
+        self.assertEqual(booking['pickup'], '')
+        for number, (sent, saved, text) in enumerate((
+            ('station', 'station', 'Ба вокзал меояд'),
+            ('home', 'home', 'Аз хона гирифтан лозим'),
+            ('moon', '', None),
+        )):
+            with backend.app.app_context():
+                backend.db.session.get(
+                    backend.Trip, booking['trip_id']
+                ).available_seats = 9
+                backend.db.session.commit()
+            response = self.client.post(
+                '/api/bookings', headers=self.headers(PASSENGER), json={
+                    'trip_id': booking['trip_id'],
+                    'passenger_phone': f'{PHONE}{number}',
+                    'requested_seats': 1, 'pickup': sent,
+                },
+            )
+            self.assertEqual(response.status_code, 201, response.get_json())
+            self.assertEqual(response.get_json()['booking']['pickup'], saved)
+            body = pushes[-1][1]
+            self.assertTrue(body.endswith(text or 'ҷой мехоҳад'), body)
+
     def test_booking_errors_are_in_tajik(self):
         booking = self.create_booking()
         self.decide(booking)

@@ -146,6 +146,8 @@ class Booking(db.Model):
     decision_message = db.Column(db.String(255), nullable=False, default='')
     driver_message = db.Column(db.String(500), nullable=False, default='')
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
+    # 'station', 'home', or '' for bookings made without a choice.
+    pickup = db.Column(db.String(16), nullable=False, default='')
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def to_dict(self):
@@ -163,6 +165,7 @@ class Booking(db.Model):
             'decision_message': self.decision_message,
             'driver_message': self.driver_message,
             'requested_seats': self.requested_seats,
+            'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
 

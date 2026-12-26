@@ -13,8 +13,10 @@ import '../constants/app_colors.dart';
 import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
+import '../services/phone_dialer.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
+import '../widgets/pickup_choice_dialog.dart';
 import '../data/tajik_location_coordinates.dart';
 
 /// InterTaxi Trip Detail Screen (Подробно).
@@ -460,12 +462,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   Future<void> _bookTrip() async {
     if (_booking || _id.isEmpty || !_bookable) return;
+    final pickup = await showPickupChoiceDialog(context);
+    if (pickup == null || !mounted || _booking) return;
     setState(() => _booking = true);
+    if (pickup == PickupChoice.home) unawaited(_callDriver());
     final result = await ApiService.createBooking(
       tripId: _id,
       passengerName: widget.passengerName,
       passengerPhone: widget.passengerPhone,
       requestedSeats: _requestedSeats,
+      pickup: pickup.value,
     );
     if (!mounted) return;
     setState(() => _booking = false);
@@ -487,6 +493,18 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 'Брон кардан иҷро нашуд',
               ),
         ),
+        backgroundColor: dkBg(Colors.redAccent),
+      ),
+    );
+  }
+
+  /// Opens the call app; the booking is sent at the same time.
+  Future<void> _callDriver() async {
+    final opened = await PhoneDialer.open(_driverPhone);
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('Барномаи занг кушода нашуд')),
         backgroundColor: dkBg(Colors.redAccent),
       ),
     );

@@ -12,5 +12,22 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let phoneChannel = FlutterMethodChannel(
+      name: "intertaxi/phone",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    phoneChannel.setMethodCallHandler { call, result in
+      guard call.method == "dial" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let number = call.arguments as? String, !number.isEmpty,
+        let url = URL(string: "tel:\(number)")
+      else {
+        result(false)
+        return
+      }
+      UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+    }
   }
 }

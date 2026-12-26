@@ -78,7 +78,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [dkPage(Color(0xFFFFFFFF)), dkPage(Color(0xFFF3F8FF))],
+                  colors: dkSignInColors(const [Color(0xFFFFFFFF), Color(0xFFF3F8FF)]),
                 ),
               ),
               child: Stack(
@@ -98,7 +98,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                             maxWidth: size.width * 1.15,
                             minHeight: size.width * 1.15 * (369 / 852),
                             maxHeight: size.width * 1.15 * (369 / 852),
-                            child: dkArt(Image.asset(
+                            child: dkSilhouette(Image.asset(
                               'assets/images/skyline.png',
                               width: size.width * 1.15,
                               height: size.width * 1.15 * (369 / 852),

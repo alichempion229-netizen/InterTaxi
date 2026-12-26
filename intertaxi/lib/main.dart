@@ -55,6 +55,8 @@ import 'widgets/chroma_key_image.dart';
 import 'widgets/app_bottom_nav.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
+import 'widgets/pickup_choice_dialog.dart';
+import 'widgets/splash_loading_line.dart';
 import 'widgets/splash_view.dart';
 import 'widgets/city_selection_modal.dart';
 import 'data/tajik_location_coordinates.dart';
@@ -649,7 +651,7 @@ Future<void> _resetInAppState() async {
   ApiService.resetInMemoryState();
 }
 
-/// Completes when the splash animation has played to the end. Startup
+/// Completes when the loading screen has been shown for [splashDuration]. Startup
 /// navigation waits for it.
 Completer<void>? _splashGate;
 
@@ -675,8 +677,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _startupTime = DateTime.now();
     _splashGate = _animationDone;
-    // Never stay on the splash if the animation cannot play.
-    _animationTimeout = Timer(const Duration(seconds: 15), _finishSplash);
+    _animationTimeout = Timer(splashDuration, _finishSplash);
     _splashController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2850),
@@ -689,10 +690,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.didChangeDependencies();
     if (_backgroundPrecacheStarted) return;
     _backgroundPrecacheStarted = true;
-    Future.wait<void>([
-          precacheImage(const AssetImage('assets/alice.png'), context),
-          precacheImage(const AssetImage('assets/splash_anim.webp'), context),
-        ])
+    precacheImage(const AssetImage('assets/alice.png'), context)
         .timeout(const Duration(milliseconds: 300))
         .catchError((Object _) {})
         .whenComplete(() {
@@ -712,8 +710,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _finishSplash();
-    // The animation plays once, so drop it for the next splash to replay it.
-    unawaited(const AssetImage('assets/splash_anim.webp').evict());
     _splashController.dispose();
     super.dispose();
   }
@@ -734,10 +730,18 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _waitForSplashDelay() async {
-    const minimumSplashDuration = Duration(milliseconds: 3800);
     final elapsed = DateTime.now().difference(_startupTime);
-    final remaining = minimumSplashDuration - elapsed;
+    final remaining = splashDuration - elapsed;
     if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+  }
+
+  /// How long to wait for the saved profile. On the loading screen it must not
+  /// keep the app closed after [splashDuration].
+  Duration get _profileTimeout {
+    if (_animationDone.isCompleted) return const Duration(seconds: 3);
+    final remaining =
+        splashDuration - DateTime.now().difference(_startupTime);
+    return remaining > Duration.zero ? remaining : Duration.zero;
   }
 
   Future<void> _navigateToHome() async {
@@ -785,7 +789,7 @@ class _SplashScreenState extends State<SplashScreen>
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('welcome_back_shown') == true) return;
     final profile = await ApiService.fetchUserProfile().timeout(
-      const Duration(seconds: 3),
+      _profileTimeout,
       onTimeout: () => null,
     );
     final returningAccount =
@@ -828,8 +832,11 @@ class _SplashScreenState extends State<SplashScreen>
         phone == null ||
         storedRole == null ||
         prefs.getString('registration_step') == null) {
+      // Without a saved name, phone and role the profile is really needed.
+      final hasLocalProfile =
+          name != null && phone != null && storedRole != null;
       final profile = await ApiService.fetchUserProfile().timeout(
-        const Duration(seconds: 3),
+        hasLocalProfile ? _profileTimeout : const Duration(seconds: 3),
         onTimeout: () => null,
       );
       if (profile != null) {
@@ -1117,7 +1124,6 @@ class _SplashScreenState extends State<SplashScreen>
           logoAnimation: logoProgress,
           titleAnimation: titleProgress,
           subtitleAnimation: subtitleProgress,
-          onAnimationFinished: _finishSplash,
         ),
       ),
     );
@@ -5970,6 +5976,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       message['requested_seats']?.toString() ?? '',
                     ) ??
                     1;
+                final pickupText = pickupTextForDriver(message['pickup']);
                 final status = message['status']?.toString() ?? 'pending';
                 final statusColor = status == 'approved'
                     ? const Color(0xFF159957)
@@ -6068,6 +6075,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       color: dkFgN(Colors.grey[600]),
                                     ),
                                   ),
+                                  if (pickupText != null) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      pickupText,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: dkFg(Colors.black87),
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 5),
                                   Text(
                                     statusText,
@@ -7042,6 +7060,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
         widget.booking['passenger_phone']?.toString().trim() ?? '';
     final requestedSeats =
         int.tryParse(widget.booking['requested_seats']?.toString() ?? '') ?? 1;
+    final pickupText = pickupTextForDriver(widget.booking['pickup']);
 
     return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
@@ -7076,6 +7095,14 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
+            if (pickupText != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                pickupText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ],
             if (passengerPhone.isNotEmpty) ...[
               const SizedBox(height: 12),
               SelectableText(

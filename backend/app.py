@@ -247,6 +247,7 @@ def create_tables():
             'decision_message': "VARCHAR(255) DEFAULT '' NOT NULL",
             'driver_message': "VARCHAR(500) DEFAULT '' NOT NULL",
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
+            'pickup': "VARCHAR(16) DEFAULT '' NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
         }
         booking_existing = {
@@ -1395,6 +1396,13 @@ def book_trip_rest(trip_id):
     return {'trip': trip.to_dict()}, 200
 
 
+# What the driver reads about where the passenger gets into the car.
+PICKUP_TEXTS = {
+    'station': 'Ба вокзал меояд',
+    'home': 'Аз хона гирифтан лозим',
+}
+
+
 def _create_booking(data, passenger_uid):
     """Persist a booking and notify connected drivers after commit."""
     if not isinstance(data, dict):
@@ -1425,6 +1433,11 @@ def _create_booking(data, passenger_uid):
     if trip.status != 'active' or trip.available_seats - int(pending_seats or 0) < requested_seats:
         return None, 'Дар ин сафар ҷойи холӣ намондааст'
 
+    # Older app versions send no choice.
+    pickup = str(data.get('pickup') or '').strip()
+    if pickup not in PICKUP_TEXTS:
+        pickup = ''
+
     booking = Booking(
         trip_id=trip.id,
         driver_id=trip.driver_id,
@@ -1434,6 +1447,7 @@ def _create_booking(data, passenger_uid):
         from_location=trip.from_location,
         to_location=trip.to_location,
         requested_seats=requested_seats,
+        pickup=pickup,
     )
     db.session.add(booking)
     db.session.commit()
@@ -1444,7 +1458,8 @@ def _create_booking(data, passenger_uid):
         trip.owner_uid,
         'Дархости нави брон',
         f'{booking.passenger_name or booking.passenger_phone}: '
-        f'{booking.requested_seats} ҷой мехоҳад',
+        f'{booking.requested_seats} ҷой мехоҳад'
+        + (f'. {PICKUP_TEXTS[pickup]}' if pickup else ''),
         {'type': 'alert', 'event': 'booking_request', 'booking_id': booking.id},
     )
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None

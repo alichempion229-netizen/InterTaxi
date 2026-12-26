@@ -2,21 +2,20 @@ import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import 'splash_loading_line.dart';
+
 const Color splashBackgroundColor = Color(0xFFF7F9FD);
 
 class SplashView extends StatelessWidget {
   final Animation<double> logoAnimation;
   final Animation<double> titleAnimation;
   final Animation<double> subtitleAnimation;
-  /// Called once the splash animation stops moving (its last frame).
-  final VoidCallback onAnimationFinished;
 
   const SplashView({
     super.key,
     required this.logoAnimation,
     required this.titleAnimation,
     required this.subtitleAnimation,
-    required this.onAnimationFinished,
   });
 
   @override
@@ -108,139 +107,12 @@ class SplashView extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: MediaQuery.sizeOf(context).width * 0.1,
-          right: MediaQuery.sizeOf(context).width * 0.1,
-          bottom: MediaQuery.sizeOf(context).height * 0.06,
-          child: SafeArea(
-            top: false,
-            child: Center(
-              child: RepaintBoundary(
-                child: _OneShotSplashAnimation(
-                  animation: logoAnimation,
-                  width: MediaQuery.sizeOf(context).width * 0.8,
-                  onFinished: onAnimationFinished,
-                ),
-              ),
-            ),
-          ),
+          left: MediaQuery.sizeOf(context).width * 0.2,
+          right: MediaQuery.sizeOf(context).width * 0.2,
+          bottom: MediaQuery.sizeOf(context).height * 0.1,
+          child: const SafeArea(top: false, child: SplashLoadingLine()),
         ),
       ],
-    );
-  }
-}
-
-class _OneShotSplashAnimation extends StatefulWidget {
-  final Animation<double> animation;
-  final double width;
-  final VoidCallback onFinished;
-
-  const _OneShotSplashAnimation({
-    required this.animation,
-    required this.width,
-    required this.onFinished,
-  });
-
-  @override
-  State<_OneShotSplashAnimation> createState() => _OneShotSplashAnimationState();
-}
-
-class _OneShotSplashAnimationState extends State<_OneShotSplashAnimation> {
-  // assets/splash_anim.webp has 84 frames and plays once. The movement ends
-  // on the last one; the file's 3 s hold on it is not waited for.
-  static const int _lastFrameIndex = 83;
-  bool _finishReported = false;
-  bool _lastFrameReached = false;
-  bool _fadeComplete = false;
-  bool _started = false;
-  bool _playing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.animation.addListener(_removeFadeWhenComplete);
-    widget.animation.addListener(_startWhenVisible);
-    _removeFadeWhenComplete();
-    _startWhenVisible();
-  }
-
-  void _startWhenVisible() {
-    if (_started || widget.animation.value <= 0) return;
-    _started = true;
-    widget.animation.removeListener(_startWhenVisible);
-    setState(() => _playing = true);
-  }
-
-  void _removeFadeWhenComplete() {
-    if (_fadeComplete || widget.animation.value < 1) return;
-    widget.animation.removeListener(_removeFadeWhenComplete);
-    setState(() => _fadeComplete = true);
-  }
-
-  void _reportFinished() {
-    if (_finishReported) return;
-    _finishReported = true;
-    // Only completes a future, so it is safe to call from a timer or a build.
-    if (mounted) widget.onFinished();
-  }
-
-  void _holdLastFrame() {
-    if (_lastFrameReached) return;
-    _lastFrameReached = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _lastFrameReached = true);
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _OneShotSplashAnimation oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animation != widget.animation && !_fadeComplete) {
-      oldWidget.animation.removeListener(_removeFadeWhenComplete);
-      widget.animation.addListener(_removeFadeWhenComplete);
-      _removeFadeWhenComplete();
-    }
-    if (oldWidget.animation != widget.animation && !_started) {
-      oldWidget.animation.removeListener(_startWhenVisible);
-      widget.animation.addListener(_startWhenVisible);
-      _startWhenVisible();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.animation.removeListener(_removeFadeWhenComplete);
-    widget.animation.removeListener(_startWhenVisible);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final image = Image.asset(
-      'assets/splash_anim.webp',
-      width: widget.width,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.low,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (_playing && frame != null && frame >= _lastFrameIndex) {
-          _holdLastFrame();
-          _reportFinished();
-        }
-        return child;
-      },
-      errorBuilder: (context, error, stackTrace) {
-        _reportFinished();
-        return const SizedBox.shrink();
-      },
-    );
-    return TickerMode(
-      enabled: _playing && !_lastFrameReached,
-      child: _fadeComplete
-          ? image
-          : FadeTransition(
-              opacity: widget.animation,
-              child: image,
-            ),
     );
   }
 }

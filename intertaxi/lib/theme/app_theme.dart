@@ -36,6 +36,11 @@ abstract final class DarkColors {
   static const Color raised = Color(0xFF233559);
   static const Color line = Color(0xFF3D5282);
 
+  /// The sign-in page background, from top to bottom.
+  static const Color signInTop = Color(0xFF0B1530);
+  static const Color signInMiddle = Color(0xFF16285A);
+  static const Color signInBottom = Color(0xFF2A4A94);
+
   /// Dims the screen behind a pop-up with navy, never black.
   static const Color barrier = Color(0xB3081226);
 
@@ -173,9 +178,28 @@ Color dkShadow(Color color) =>
 Border? get dkCardBorder =>
     _dark ? Border.all(color: DarkColors.line) : null;
 
-/// Dims a pale decorative picture so it does not glare on navy.
-Widget dkArt(Widget picture) =>
-    _dark ? Opacity(opacity: 0.18, child: picture) : picture;
+/// The sign-in page background: the light colours, or a night blue gradient.
+List<Color> dkSignInColors(List<Color> light) => _dark
+    ? const [
+        DarkColors.signInTop,
+        DarkColors.signInMiddle,
+        DarkColors.signInBottom,
+      ]
+    : light;
+
+/// Turns a pale blue-on-white picture into a soft silhouette in the dark
+/// theme: its white parts become transparent, so no edge is visible.
+Widget dkSilhouette(Widget picture) => _dark
+    ? ColorFiltered(
+        colorFilter: const ColorFilter.matrix([
+          0, 0, 0, 0, 140, //
+          0, 0, 0, 0, 175, //
+          0, 0, 0, 0, 245, //
+          -2, 0, 0, 0, 490, //
+        ]),
+        child: picture,
+      )
+    : picture;
 
 /// The blue button gradient, accent in the dark theme.
 LinearGradient get dkPrimaryGradient => _dark
