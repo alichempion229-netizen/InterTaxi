@@ -2741,7 +2741,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       items: [
         AppNavItem(icon: LucideIcons.home, label: trNav('Асосӣ')),
         AppNavItem(icon: LucideIcons.clipboardList, label: trNav('Эълонҳо')),
-        AppNavItem(icon: LucideIcons.map, label: trNav('Масир')),
+        AppNavItem(icon: LucideIcons.road, label: trNav('Масир')),
         AppNavItem(icon: LucideIcons.messageCircle, label: trNav('Паёмҳо')),
         AppNavItem(icon: LucideIcons.userRound, label: trNav('Профил')),
       ],

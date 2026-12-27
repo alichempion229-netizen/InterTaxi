@@ -6996,7 +6996,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       },
       items: [
         AppNavItem(icon: LucideIcons.house, label: trNav('Асосӣ')),
-        AppNavItem(icon: LucideIcons.route, label: trNav('Масир')),
+        AppNavItem(icon: LucideIcons.road, label: trNav('Масир')),
         AppNavItem(icon: LucideIcons.messageCircle, label: trNav('Паёмҳо')),
         AppNavItem(icon: LucideIcons.userRound, label: trNav('Профил')),
       ],
@@ -9573,7 +9573,10 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SettingsEntrance(order: 0, child: _SettingsHero()),
+                const SettingsEntrance(
+                  order: 0,
+                  child: NeonFrame(radius: 28, child: _SettingsHero()),
+                ),
                 const SizedBox(height: 24),
                 SettingsEntrance(
                   order: 1,
@@ -9581,15 +9584,18 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SettingsLabel(tr('Забони барнома')),
-                      const LanguageSelector(),
+                      const NeonFrame(radius: 28, child: LanguageSelector()),
                     ],
                   ),
                 ),
                 const SizedBox(height: 22),
                 const SettingsEntrance(
                   order: 2,
-                  child: SettingsCard(
-                    children: [SnowSwitch(), ThemeSwitch()],
+                  child: NeonFrame(
+                    radius: 24,
+                    child: SettingsCard(
+                      children: [SnowSwitch(), ThemeSwitch()],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 28),

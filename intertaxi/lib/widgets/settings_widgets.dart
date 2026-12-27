@@ -87,3 +87,48 @@ class SettingsEntrance extends StatelessWidget {
     );
   }
 }
+
+/// A gold neon outline and glow around a settings block, in the dark theme
+/// only. [radius] is the corner radius of [child].
+class NeonFrame extends StatelessWidget {
+  const NeonFrame({super.key, required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeSetting.dark,
+      // The tree keeps the same shape in both themes, so switching the theme
+      // does not restart the child's animations.
+      builder: (context, dark, child) {
+        final corners = BorderRadius.circular(radius);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: corners,
+            boxShadow: [
+              if (dark)
+                BoxShadow(
+                  color: DarkColors.accent.withValues(alpha: 0.45),
+                  blurRadius: 14,
+                  blurStyle: BlurStyle.outer,
+                ),
+            ],
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: corners,
+              border: dark
+                  ? Border.all(color: DarkColors.accent, width: 1.2)
+                  : null,
+            ),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}

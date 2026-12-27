@@ -51,8 +51,9 @@
 - This section wins over any other rule here that says to ask.
 
 ## Dark theme look (keep it)
-- Neon (glow and bright outline) only on the bottom navigation panel.
-- No outlines or coloured glows on cards and labels. Separate them with navy shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
+- Neon (glow and bright outline) only on the bottom navigation panel and on the
+  two settings screens (`NeonFrame` in `widgets/settings_widgets.dart`).
+- No outlines or coloured glows on other cards and labels. Separate them with navy shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
 - Accents and background patterns are gold/yellow, not blue.
 - Do not change the light theme for dark-theme tasks.
 

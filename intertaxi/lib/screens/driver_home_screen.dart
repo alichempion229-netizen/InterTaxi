@@ -628,7 +628,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       }),
       items: const [
         AppNavItem(icon: LucideIcons.house, label: 'Асосӣ'),
-        AppNavItem(icon: LucideIcons.route, label: 'Масир'),
+        AppNavItem(icon: LucideIcons.road, label: 'Масир'),
         AppNavItem(icon: LucideIcons.messageCircle, label: 'Паёмҳо'),
         AppNavItem(icon: LucideIcons.userRound, label: 'Профил'),
       ],

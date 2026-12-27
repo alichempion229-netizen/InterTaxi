@@ -382,15 +382,40 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
     super.dispose();
   }
 
-  Widget _placeholder(double width, double height, {double radius = 5}) =>
-      Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: dkBg(Color(0xFFE9EEF5)),
-          borderRadius: BorderRadius.circular(radius),
-        ),
-      );
+  Widget _placeholder(double width, double height, {double radius = 5}) {
+    final block = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: dkBg(Color(0xFFE9EEF5)),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    // In the dark theme each block shimmers by itself, like the search
+    // skeletons: a sweep over the whole card cannot be seen on navy.
+    if (!ThemeSetting.dark.value || _reduceMotion) return block;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: block,
+      builder: (context, child) {
+        final shift = -1.2 + 2.4 * _controller.value;
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(shift, 0),
+            end: Alignment(shift + 1.2, 0),
+            colors: const [
+              DarkColors.raised,
+              DarkColors.background,
+              DarkColors.raised,
+            ],
+            stops: const [0.2, 0.5, 0.8],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+    );
+  }
 
   Widget _infoRow({double labelWidth = 54, double valueWidth = 118}) =>
       Padding(
@@ -478,7 +503,7 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, _) => _card(),
     );
-    if (_reduceMotion) return cards;
+    if (_reduceMotion || ThemeSetting.dark.value) return cards;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) => ShaderMask(

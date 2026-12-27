@@ -101,8 +101,6 @@ class _RouteScreenState extends State<RouteScreen> {
   bool _mapReady = false;
   bool _isLoadingRoute = true;
   bool _routeFailed = false;
-  bool _tilesFailed = false;
-  int _tileRetryCount = 0;
 
   /// Incremented on every route change so stale OSRM responses that arrive
   /// after the user already picked another route are discarded.
@@ -146,7 +144,6 @@ class _RouteScreenState extends State<RouteScreen> {
       _isApproximateDuration = true;
       _isLoadingRoute = true;
       _routeFailed = false;
-      _tilesFailed = false;
     });
     _resolvePoints();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -477,7 +474,6 @@ class _RouteScreenState extends State<RouteScreen> {
           ),
           children: [
             TileLayer(
-              key: ValueKey(_tileRetryCount),
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.intertaxi.app',
               retinaMode: false,
@@ -487,14 +483,12 @@ class _RouteScreenState extends State<RouteScreen> {
                 duration: Duration(milliseconds: 100),
               ),
               maxNativeZoom: 19,
+              // Failed tiles are asked for again when they come back into
+              // view. Rebuilding the whole layer here made the map blink.
+              evictErrorTileStrategy:
+                  EvictErrorTileStrategy.notVisibleRespectMargin,
               errorTileCallback: (tile, error, stackTrace) {
                 debugPrint('OSM tile ${tile.coordinates} failed: $error');
-                if (mounted) {
-                  setState(() => _tilesFailed = true);
-                  Future<void>.delayed(const Duration(seconds: 3), () {
-                    if (mounted) setState(() => _tileRetryCount++);
-                  });
-                }
               },
             ),
             PolylineLayer<Object>(
@@ -505,11 +499,13 @@ class _RouteScreenState extends State<RouteScreen> {
                     strokeWidth: 5,
                     color: const Color(0xFF16A34A),
                   ),
-                Polyline<Object>(
-                  points: points,
-                  strokeWidth: 5,
-                  color: const Color(0xFF1E88E5),
-                ),
+                // No geometry yet while loading; an empty line would throw.
+                if (points.length > 1)
+                  Polyline<Object>(
+                    points: points,
+                    strokeWidth: 5,
+                    color: const Color(0xFF1E88E5),
+                  ),
               ],
             ),
             MarkerLayer(

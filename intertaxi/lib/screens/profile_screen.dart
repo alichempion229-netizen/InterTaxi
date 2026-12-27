@@ -1427,7 +1427,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             ),
             Padding(
               padding: const EdgeInsets.all(AppConstants.screenPadding),
-              child: Container(
+              child: NeonFrame(radius: 16, child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
@@ -1455,7 +1455,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     color: dkFg(AppColors.textPrimary),
                   ),
                 ),
-              ),
+              )),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1468,14 +1468,14 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SettingsLabel(tr('Забони барнома')),
-                        const LanguageSelector(),
+                        const NeonFrame(radius: 28, child: LanguageSelector()),
                       ],
                     ),
                   ),
                   const SizedBox(height: 22),
                   SettingsEntrance(
                     order: 1,
-                    child: SettingsCard(
+                    child: NeonFrame(radius: 24, child: SettingsCard(
                       children: [
                         SwitchListTile(
                           value: _notificationsEnabled,
@@ -1496,12 +1496,12 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                         const SnowSwitch(),
                         const ThemeSwitch(),
                       ],
-                    ),
+                    )),
                   ),
                   const SizedBox(height: 14),
                   SettingsEntrance(
                     order: 2,
-                    child: SettingsCard(
+                    child: NeonFrame(radius: 24, child: SettingsCard(
                       children: [
                         ListTile(
                           onTap: _logout,
@@ -1519,7 +1519,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                           ),
                         ),
                       ],
-                    ),
+                    )),
                   ),
                 ],
               ),

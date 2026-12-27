@@ -114,8 +114,9 @@ class AppBottomNav extends StatelessWidget {
   }
 }
 
-/// The round button behind the selected icon. It swims to the next tab: its
-/// front edge runs ahead, the back edge catches up, and it bobs on the way.
+/// The round button behind the selected icon. It flows to the next tab like
+/// liquid: a drop runs ahead and springs into place, its tail follows on a thin
+/// neck, and a ring ripples out where it lands.
 class _SwimmingButton extends StatefulWidget {
   const _SwimmingButton({
     required this.index,
@@ -135,26 +136,34 @@ class _SwimmingButton extends StatefulWidget {
 
 class _SwimmingButtonState extends State<_SwimmingButton>
     with SingleTickerProviderStateMixin {
+  static const Curve _headCurve = Cubic(0.3, 1.15, 0.45, 1);
+  static const Curve _tailCurve = Curves.easeInOutCubic;
+
   late final AnimationController _swim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 300),
+    duration: const Duration(milliseconds: 460),
     value: 1,
   );
 
-  /// The button's edges when the last swim started, counted in tabs.
-  late double _fromLeft = widget.index.toDouble();
-  late double _fromRight = widget.index.toDouble();
+  /// Where the drop and its tail were when the last swim started, in tabs.
+  late double _fromHead = widget.index.toDouble();
+  late double _fromTail = widget.index.toDouble();
   late int _target = widget.index;
 
   @override
   void didUpdateWidget(_SwimmingButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.index == _target) return;
-    final edges = _edges();
-    _fromLeft = edges.left;
-    _fromRight = edges.right;
+    final head = _position(_fromHead, _headCurve);
+    final tail = _position(_fromTail, _tailCurve);
+    _fromHead = head;
+    _fromTail = tail;
     _target = widget.index;
-    _swim.forward(from: 0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _swim.value = 1;
+    } else {
+      _swim.forward(from: 0);
+    }
   }
 
   @override
@@ -163,57 +172,108 @@ class _SwimmingButtonState extends State<_SwimmingButton>
     super.dispose();
   }
 
-  ({double left, double right}) _edges() {
-    final front = Curves.easeOutCubic.transform(_swim.value);
-    final back = Curves.easeInOutCubic.transform(_swim.value);
-    final movingRight = _target > _fromLeft;
-    return (
-      left: _fromLeft + (_target - _fromLeft) * (movingRight ? back : front),
-      right: _fromRight + (_target - _fromRight) * (movingRight ? front : back),
-    );
-  }
+  double _position(double from, Curve curve) =>
+      from + (_target - from) * curve.transform(_swim.value);
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _swim,
-      builder: (context, _) {
-        final t = _swim.value;
-        final edges = _edges();
-        final stretch = (edges.right - edges.left) * widget.slotWidth;
-        // A stretched button gets thinner, like a swimmer.
-        final squeeze = min(12.0, stretch / widget.slotWidth * 14);
-        final bob = sin(t * pi * 3) * 5 * (1 - t);
-        final start =
-            edges.left * widget.slotWidth +
-            (widget.slotWidth - widget.size) / 2;
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: start,
-              top: widget.top + squeeze / 2 + bob,
-              width: widget.size + stretch,
-              height: widget.size - squeeze,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: dkBg(const Color(0xFF1E5BFF)),
-                  borderRadius: BorderRadius.circular(widget.size),
-                  boxShadow: [
-                    BoxShadow(
-                      color: dkAccent(const Color(0x661E5BFF)),
-                      blurRadius: 14,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (context, _) => CustomPaint(
+        painter: _LiquidPainter(
+          head: (_position(_fromHead, _headCurve) + 0.5) * widget.slotWidth,
+          tail: (_position(_fromTail, _tailCurve) + 0.5) * widget.slotWidth,
+          progress: _swim.value,
+          radius: widget.size / 2,
+          centerY: widget.top + widget.size / 2,
+          color: dkBg(const Color(0xFF1E5BFF)),
+          glow: dkAccent(const Color(0x661E5BFF)),
+        ),
+      ),
     );
   }
+}
+
+class _LiquidPainter extends CustomPainter {
+  const _LiquidPainter({
+    required this.head,
+    required this.tail,
+    required this.progress,
+    required this.radius,
+    required this.centerY,
+    required this.color,
+    required this.glow,
+  });
+
+  final double head;
+  final double tail;
+  final double progress;
+  final double radius;
+  final double centerY;
+  final Color color;
+  final Color glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 0 at both ends of the swim, 1 halfway.
+    final flight = sin(progress * pi);
+    final headRadius = radius * (1 - 0.1 * flight);
+    final tailRadius = radius * (1 - 0.55 * flight);
+    final headCenter = Offset(head, centerY);
+    final tailCenter = Offset(tail, centerY);
+
+    var shape = Path()
+      ..addOval(Rect.fromCircle(center: headCenter, radius: headRadius));
+    if ((head - tail).abs() > 1) {
+      // The longer the drop is stretched, the thinner its neck.
+      final stretch = ((head - tail).abs() / (radius * 7)).clamp(0.0, 1.0);
+      final waist = min(headRadius, tailRadius) * (1 - 0.75 * stretch);
+      final middle = (head + tail) / 2;
+      final neck = Path()
+        ..moveTo(tail, centerY - tailRadius)
+        ..quadraticBezierTo(middle, centerY - waist, head, centerY - headRadius)
+        ..lineTo(head, centerY + headRadius)
+        ..quadraticBezierTo(middle, centerY + waist, tail, centerY + tailRadius)
+        ..close();
+      shape = Path.combine(PathOperation.union, shape, neck);
+      shape = Path.combine(
+        PathOperation.union,
+        shape,
+        Path()
+          ..addOval(Rect.fromCircle(center: tailCenter, radius: tailRadius)),
+      );
+    }
+
+    canvas.drawPath(
+      shape.shift(const Offset(0, 3)),
+      Paint()
+        ..color = glow
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.drawPath(shape, Paint()..color = color);
+
+    final ripple = ((progress - 0.55) / 0.45).clamp(0.0, 1.0);
+    if (ripple > 0 && ripple < 1) {
+      canvas.drawCircle(
+        headCenter,
+        radius + 9 * Curves.easeOut.transform(ripple),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2 * (1 - ripple) + 0.5
+          ..color = color.withValues(alpha: 0.55 * (1 - ripple)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LiquidPainter old) =>
+      old.head != head ||
+      old.tail != tail ||
+      old.progress != progress ||
+      old.radius != radius ||
+      old.centerY != centerY ||
+      old.color != color ||
+      old.glow != glow;
 }
 
 class _AppNavButton extends StatelessWidget {
@@ -263,7 +323,11 @@ class _AppNavButton extends StatelessWidget {
                     SizedBox(
                       height: iconAreaHeight,
                       child: Center(
-                        child: TweenAnimationBuilder<Color?>(
+                        child: AnimatedScale(
+                          scale: selected ? 1.12 : 1,
+                          duration: const Duration(milliseconds: 460),
+                          curve: Curves.easeOutBack,
+                          child: TweenAnimationBuilder<Color?>(
                           tween: ColorTween(end: iconColor),
                           duration: const Duration(milliseconds: 160),
                           builder: (context, animatedColor, _) => Icon(
@@ -271,6 +335,7 @@ class _AppNavButton extends StatelessWidget {
                             size: iconSize,
                             color: dkFgN(animatedColor),
                           ),
+                        ),
                         ),
                       ),
                     ),
