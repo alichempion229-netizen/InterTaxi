@@ -57,4 +57,4 @@
 - Do not change the light theme for dark-theme tasks.
 
 ## Save tokens
-- Do not take or show "before" screenshots or pictures before making a change. Make the change first.
+- Never take, open or show screenshots or pictures, before or after a change. Check work with `flutter analyze` and tests.
