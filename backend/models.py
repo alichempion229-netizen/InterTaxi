@@ -184,6 +184,9 @@ class Booking(db.Model):
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
     # 'station', 'home', or '' for bookings made without a choice.
     pickup = db.Column(db.String(16), nullable=False, default='')
+    # "Clear messages" only hides the booking from the side that cleared it.
+    hidden_for_driver = db.Column(db.Boolean, nullable=False, default=False)
+    hidden_for_passenger = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def to_dict(self):

@@ -20,6 +20,15 @@ void main() {
     expect(formatLocalDateTime(arrival), '01:00 24.11.2026');
   });
 
+  test('a trip has departed once its Tajikistan time has passed', () {
+    // 12:00 in Tajikistan.
+    final now = DateTime.utc(2026, 12, 27, 7);
+    expect(hasDeparted(DateTime.parse('2026-12-27T11:59:00'), now: now), isTrue);
+    expect(hasDeparted(DateTime.parse('2026-12-27T12:01:00'), now: now), isFalse);
+    expect(hasDeparted(DateTime.parse('2026-12-27T06:59:00Z'), now: now), isTrue);
+    expect(hasDeparted(DateTime.parse('2026-12-27T07:01:00Z'), now: now), isFalse);
+  });
+
   test('Kulob to Dushanbe uses mocked OSRM meters and seconds', () {
     final directDistance = haversineMeters(
       latitude1: 37.9146,

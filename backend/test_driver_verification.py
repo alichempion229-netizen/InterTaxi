@@ -254,11 +254,18 @@ class DriverVerificationTest(unittest.TestCase):
             backend.app, auth={'token': 'driver:driver-a'}
         )
         guest = backend.socketio.test_client(backend.app, auth=None)
-        guest.emit('new_order', {'order_id': 'order-approved'})
+        passenger = backend.socketio.test_client(backend.app, auth=None)
+        passenger.emit('new_order', {
+            'order_id': 'order-approved', 'token': 'driver:passenger-a',
+        })
         self.assertTrue(any(
             item['name'] == 'new_order' and item['args'][0]['order_id'] == 'order-approved'
             for item in approved.get_received()
         ))
+        self.assertFalse(any(
+            item['name'] == 'new_order' for item in guest.get_received()
+        ))
+        passenger.disconnect()
         approved.disconnect()
         guest.disconnect()
 

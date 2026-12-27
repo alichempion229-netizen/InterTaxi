@@ -250,6 +250,8 @@ def create_tables():
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
             'pickup': "VARCHAR(16) DEFAULT '' NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
+            'hidden_for_driver': 'BOOLEAN DEFAULT FALSE NOT NULL',
+            'hidden_for_passenger': 'BOOLEAN DEFAULT FALSE NOT NULL',
         }
         booking_existing = {
             column['name']
@@ -1036,10 +1038,31 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     return trip, None
 
 
+TAJIKISTAN_TIME = timezone(timedelta(hours=5))
+
+
+def _has_departed(trip):
+    """Whether the trip has already left. The app sends Tajikistan time."""
+    try:
+        departure = datetime.fromisoformat(str(trip.departure_time).strip())
+    except ValueError:
+        return False
+    if departure.tzinfo is None:
+        departure = departure.replace(tzinfo=TAJIKISTAN_TIME)
+    return departure < datetime.now(timezone.utc)
+
+
 @app.route('/api/trips', methods=['GET'])
 def get_trips_rest():
-    """Return all active trips as JSON."""
+    """Return all active trips as JSON.
+
+    With a route this is a passenger's search, so trips that have left are
+    not returned. The full list keeps them: the driver app looks up its own
+    running trip there.
+    """
     trips = Trip.query.filter_by(status='active').order_by(Trip.created_at.desc()).all()
+    if request.args.get('from', '').strip() or request.args.get('to', '').strip():
+        trips = [trip for trip in trips if not _has_departed(trip)]
     return {'trips': [t.to_dict() for t in trips]}, 200
 
 
@@ -1474,7 +1497,7 @@ def search_trips_rest():
     if to_loc:
         query = query.filter(Trip.to_location.ilike(f'%{to_loc}%'))
     trips = query.order_by(Trip.departure_time.asc()).all()
-    return {'trips': [t.to_dict() for t in trips]}, 200
+    return {'trips': [t.to_dict() for t in trips if not _has_departed(t)]}, 200
 
 
 @app.route('/api/trips/<trip_id>/book', methods=['POST'])
@@ -1596,7 +1619,9 @@ def get_bookings_rest():
         if eligibility_error:
             return eligibility_error
         owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid).subquery()
-        bookings = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids)).order_by(
+        bookings = Booking.query.filter(
+            Booking.trip_id.in_(owned_trip_ids), Booking.hidden_for_driver.is_(False),
+        ).order_by(
             Booking.created_at.desc()
         ).all()
         return {'bookings': _booking_list(bookings)}, 200
@@ -1610,6 +1635,7 @@ def get_bookings_rest():
     bookings = Booking.query.filter_by(
         passenger_uid=passenger_uid,
         passenger_phone=passenger_phone,
+        hidden_for_passenger=False,
     ).order_by(Booking.created_at.desc()).all()
     return {'bookings': _booking_list(bookings)}, 200
 
@@ -1630,6 +1656,7 @@ def create_booking_rest():
 
 @app.route('/api/bookings', methods=['DELETE'])
 def delete_bookings_rest():
+    """Clear the caller's Messages page. The bookings themselves are kept."""
     owner_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
         return _api_error('AUTH_REQUIRED', 'Барои идома ворид шавед.', 401)
@@ -1642,15 +1669,23 @@ def delete_bookings_rest():
         if eligibility_error:
             return eligibility_error
         owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid)
-        bookings = Booking.query.filter(Booking.trip_id.in_(owned_trip_ids)).all()
+        # A request without an answer holds seats, so the driver keeps seeing it.
+        bookings = Booking.query.filter(
+            Booking.trip_id.in_(owned_trip_ids),
+            Booking.hidden_for_driver.is_(False),
+            Booking.status != 'pending',
+        ).all()
+        for booking in bookings:
+            booking.hidden_for_driver = True
     else:
         bookings = Booking.query.filter_by(
             passenger_uid=owner_uid,
             passenger_phone=passenger_phone,
+            hidden_for_passenger=False,
         ).all()
+        for booking in bookings:
+            booking.hidden_for_passenger = True
     deleted = len(bookings)
-    for booking in bookings:
-        db.session.delete(booking)
     db.session.commit()
     return {'ok': True, 'deleted': deleted}, 200
 
@@ -1686,6 +1721,7 @@ def decide_booking_rest(booking_id):
             trip.status = 'booked'
 
     booking.status = decision
+    booking.hidden_for_passenger = False
     booking.decision_message = (
         'Аъло, шумо ҷойро аллакай брон кардед, метавонед ба терминал ҳозир шавед.'
         if decision == 'approved'
@@ -1729,6 +1765,7 @@ def message_booking_rest(booking_id):
     if not message:
         return {'ok': False, 'error': 'Паёмро нависед'}, 400
     booking.driver_message = message[:500]
+    booking.hidden_for_passenger = False
     db.session.commit()
     payload = booking.to_dict()
     _emit_to_passenger('booking_message', booking, payload)
@@ -1803,6 +1840,7 @@ def _delete_trip(trip):
     for booking in cancelled:
         booking.status = 'rejected'
         booking.decision_message = TRIP_CANCELLED_TEXT
+        booking.hidden_for_passenger = False
     db.session.delete(trip)
     db.session.commit()
     socketio.emit('trip_deleted', {'id': trip_id})
@@ -1869,7 +1907,7 @@ def handle_connect(auth=None):
             # Guests may browse passenger trips but never receive ride offers.
             pass
     trips = Trip.query.filter_by(status='active').order_by(Trip.created_at.desc()).all()
-    emit('trips_list', {'trips': [t.to_dict() for t in trips]})
+    emit('trips_list', {'trips': [t.to_dict() for t in trips if not _has_departed(t)]})
 
 
 @socketio.on('disconnect')
@@ -2005,7 +2043,7 @@ def handle_get_trips(data=None):
             query = query.filter(Trip.to_location.ilike(f'%{to_filter}%'))
 
     trips = query.order_by(Trip.departure_time.asc()).all()
-    emit('trips_list', {'trips': [t.to_dict() for t in trips]})
+    emit('trips_list', {'trips': [t.to_dict() for t in trips if not _has_departed(t)]})
 
 
 @socketio.on('book_trip')
@@ -2059,11 +2097,20 @@ def handle_book_trip(data):
 # ---------------------------------------------------------------------------
 @socketio.on('new_order')
 def handle_new_order(data):
-    """Send passenger ride requests only to approved authenticated drivers."""
+    """Send a signed-in passenger's ride request to approved drivers."""
     if not isinstance(data, dict):
         emit('error', {'message': 'Маълумоти дархост нодуруст аст'})
         return
-    order = dict(data)
+    token = data.get('token') or data.get('id_token')
+    try:
+        passenger_uid = _firebase_uid_for_token(str(token)) if token else None
+    except Exception:
+        passenger_uid = None
+    if not passenger_uid:
+        emit('error', {'code': 'AUTH_REQUIRED', 'message': 'Барои идома ворид шавед'})
+        return
+    order = {key: value for key, value in data.items() if key not in {'token', 'id_token'}}
+    order['passenger_uid'] = passenger_uid
     if not order.get('order_id'):
         order['order_id'] = str(uuid.uuid4())
     socketio.emit('new_order', order, to='approved_drivers')

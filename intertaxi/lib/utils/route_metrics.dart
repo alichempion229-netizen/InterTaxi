@@ -99,6 +99,23 @@ DateTime tajikistanLocalDateTime(DateTime value) {
       .add(const Duration(hours: 5));
 }
 
+/// Whether a trip that leaves at [departure] has already left. Departure times
+/// are Tajikistan time, whatever the time zone of the phone is.
+bool hasDeparted(DateTime departure, {DateTime? now}) {
+  final local = tajikistanLocalDateTime(departure);
+  final leaves = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+    local.second,
+  );
+  return leaves.isBefore(
+    tajikistanLocalDateTime((now ?? DateTime.now()).toUtc()),
+  );
+}
+
 DateTime calculateArrival(DateTime departure, double durationSeconds) {
   return tajikistanLocalDateTime(departure)
       .add(Duration(seconds: durationSeconds.round()));

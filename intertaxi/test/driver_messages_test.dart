@@ -59,6 +59,33 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('clearing the messages keeps a request without an answer', (
+    tester,
+  ) async {
+    await openMessages(
+      tester,
+      DriverHomeScreen(
+        driverName: 'Ронанда',
+        driverPhone: '',
+        initialMessagesTab: true,
+        fetchBookings: (_) async => [
+          booking('pending'),
+          {...booking('approved'), 'id': 'b2', 'passenger_name': 'Зафар'},
+        ],
+      ),
+    );
+    expect(find.text('Зафар ҷойи сафарро брон кард'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ҳамаашро тоза кардан'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Зафар ҷойи сафарро брон кард'), findsNothing);
+    expect(find.text('Фирӯз ҷойи сафарро брон кард'), findsOneWidget);
+    expect(find.text('Қабул кардан'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('messages page says when messages could not be loaded', (
     tester,
   ) async {

@@ -980,6 +980,8 @@ class ApiService {
     return const [];
   }
 
+  /// Clears the Messages page of this account. The server only hides the
+  /// bookings; the other side keeps them.
   static Future<bool> deleteAllBookings({
     String? driverId,
     String? passengerPhone,

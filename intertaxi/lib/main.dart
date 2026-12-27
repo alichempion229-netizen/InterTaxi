@@ -6256,14 +6256,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Future<void> _clearDriverMessages() async {
+    // A request without an answer stays: it holds seats in the car.
+    bool isAnswered(Map<String, dynamic> message) =>
+        message['status']?.toString() != 'pending';
     _driverBookingLoadGeneration++;
     _isClearingDriverMessages = true;
     _clearedDriverBookingIds.addAll(
       _passengerMessages
+          .where(isAnswered)
           .map((message) => message['id']?.toString())
           .whereType<String>(),
     );
-    setState(() => _passengerMessages.clear());
+    setState(() => _passengerMessages.removeWhere(isAnswered));
     await ApiService.deleteAllBookings(driverId: widget.driverPhone);
     if (!mounted) return;
     _isClearingDriverMessages = false;

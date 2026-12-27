@@ -13,6 +13,7 @@ import '../services/socket_service.dart';
 import '../widgets/announcement_entry_animation.dart';
 import '../screens/trip_detail_screen.dart';
 import '../utils/app_route.dart';
+import '../utils/route_metrics.dart';
 
 /// InterTaxi — "Все объявления" tab.
 ///
@@ -96,6 +97,8 @@ class _AdItem {
       source: 'local',
     );
   }
+
+  bool get hasLeft => departureTime != null && hasDeparted(departureTime!);
 
   factory _AdItem.fromTrip(Map<String, dynamic> t) {
     final carBrand = '${t['car_brand'] ?? ''}'.trim();
@@ -182,6 +185,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
       for (final t in backendTrips) {
         final item = _AdItem.fromTrip(t);
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
+        if (item.hasLeft) continue;
         items[item.id.isEmpty ? 'backend:${items.length}' : item.id] = item;
       }
       for (final o in localOrders) {
@@ -190,6 +194,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
           avatarUrl: items[o.id]?.driverAvatarUrl ?? '',
         );
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
+        if (item.hasLeft) continue;
         items[item.id.isEmpty ? 'local:${items.length}' : item.id] = item;
       }
 

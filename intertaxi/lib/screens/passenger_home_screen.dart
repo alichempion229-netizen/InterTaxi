@@ -454,7 +454,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   Future<void> _handleTripCompleted(Map<String, dynamic> message) async {
     if (!mounted) return;
     final bookingId = message['booking_id']?.toString() ?? '';
-    if (bookingId.isEmpty) return;
+    if (bookingId.isEmpty || _clearedBookingMessageIds.contains(bookingId)) {
+      return;
+    }
     final booking = _bookingMessages.firstWhere(
       (item) => item['id']?.toString() == bookingId,
       orElse: () => <String, dynamic>{},
@@ -2161,6 +2163,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
         if (_matchesRequestedRoute(ride, from, to) &&
             ride.availableSeats > 0 &&
+            !hasDeparted(ride.departureTime) &&
             seenIds.add(ride.id)) {
           rides.add(ride);
         }
@@ -2178,6 +2181,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         if (ride == null) continue;
 
         if (ride.availableSeats > 0 &&
+            !hasDeparted(ride.departureTime) &&
             ride.isExactMatch(from, to) &&
             seenIds.add(ride.id)) {
           rides.add(ride);
@@ -2232,6 +2236,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         final ride = DriverRide.fromMap(trip);
         if (_matchesRequestedRoute(ride, from, to) &&
             ride.availableSeats > 0 &&
+            !hasDeparted(ride.departureTime) &&
             seenIds.add(ride.id)) {
           rides.add(ride);
         }
@@ -2243,6 +2248,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         final ride = orderToRide(order);
         if (ride == null) continue;
         if (ride.availableSeats > 0 &&
+            !hasDeparted(ride.departureTime) &&
             ride.isExactMatch(from, to) &&
             seenIds.add(ride.id)) {
           rides.add(ride);
@@ -2681,18 +2687,22 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   Future<void> _clearPassengerMessages() async {
     _bookingMessagesLoadGeneration++;
-    _clearedBookingMessageIds.addAll(
-      _bookingMessages
-          .map((message) => message['id']?.toString())
-          .whereType<String>(),
-    );
+    final clearedIds = _bookingMessages
+        .map((message) => message['id']?.toString())
+        .whereType<String>()
+        .toSet();
+    _clearedBookingMessageIds.addAll(clearedIds);
     setState(() {
       _bookingMessages.clear();
       _unreadBookingMessages = 0;
     });
-    await ApiService.deleteAllBookings(
+    final cleared = await ApiService.deleteAllBookings(
       passengerPhone: widget.passengerPhone,
     );
+    if (!mounted || !cleared) return;
+    // The server hides them now, and shows one again when the driver answers.
+    _bookingMessagesLoadGeneration++;
+    _clearedBookingMessageIds.removeAll(clearedIds);
   }
 
   // ==================== PROFILE TAB ====================
