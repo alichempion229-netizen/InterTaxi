@@ -115,8 +115,8 @@ class AppBottomNav extends StatelessWidget {
 }
 
 /// The round button behind the selected icon. It flows to the next tab like
-/// liquid: a drop runs ahead and springs into place, its tail follows on a thin
-/// neck, and a ring ripples out where it lands.
+/// liquid: a drop runs ahead and springs into place, and its tail follows on a
+/// thin neck.
 class _SwimmingButton extends StatefulWidget {
   const _SwimmingButton({
     required this.index,
@@ -251,18 +251,6 @@ class _LiquidPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
     );
     canvas.drawPath(shape, Paint()..color = color);
-
-    final ripple = ((progress - 0.55) / 0.45).clamp(0.0, 1.0);
-    if (ripple > 0 && ripple < 1) {
-      canvas.drawCircle(
-        headCenter,
-        radius + 9 * Curves.easeOut.transform(ripple),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 * (1 - ripple) + 0.5
-          ..color = color.withValues(alpha: 0.55 * (1 - ripple)),
-      );
-    }
   }
 
   @override
