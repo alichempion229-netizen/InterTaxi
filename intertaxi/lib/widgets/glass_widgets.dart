@@ -163,7 +163,7 @@ class GlassCard extends StatelessWidget {
         gradient: gradient,
         borderRadius: br,
         border: Border.all(
-          color: dkLine(Colors.white.withValues(alpha: borderOpacity * 0.55)),
+          color: dkEdge(Colors.white.withValues(alpha: borderOpacity * 0.55)),
           width: 1.2,
         ),
         boxShadow:
@@ -171,7 +171,7 @@ class GlassCard extends StatelessWidget {
             (glow
                 ? [
                     BoxShadow(
-                      color: GlassColors.accentBlue.withValues(alpha: 0.16),
+                      color: dkShadow(GlassColors.accentBlue.withValues(alpha: 0.16)),
                       blurRadius: 12,
                       spreadRadius: -2,
                       offset: const Offset(0, 10),
@@ -258,7 +258,7 @@ class GlassSurface extends StatelessWidget {
         gradient: gradient,
         borderRadius: br,
         border: Border.all(
-          color: dkLine(Colors.white.withValues(alpha: borderOpacity)),
+          color: dkEdge(Colors.white.withValues(alpha: borderOpacity)),
           width: 1.2,
         ),
         boxShadow: boxShadow,
@@ -335,15 +335,15 @@ class GlassButton extends StatelessWidget {
               color: dkAccentN(gradient == null ? fill : null),
               borderRadius: br,
               border: Border.all(
-                color: dkLine(Colors.white.withValues(alpha: 0.12)),
+                color: dkEdge(Colors.white.withValues(alpha: 0.12)),
                 width: 1,
               ),
               boxShadow: isActive
                   ? [
                       BoxShadow(
-                        color: GlassColors.accentBlue.withValues(
+                        color: dkShadow(GlassColors.accentBlue.withValues(
                           alpha: outlined ? 0.10 : 0.16,
-                        ),
+                        )),
                         blurRadius: 12,
                         spreadRadius: -2,
                         offset: const Offset(0, 8),
@@ -445,7 +445,7 @@ class GlassIconButton extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               border: Border.all(
-                color: dkLine(Colors.white.withValues(alpha: 0.28)),
+                color: dkEdge(Colors.white.withValues(alpha: 0.28)),
                 width: 1.2,
               ),
               borderRadius: br,
@@ -486,7 +486,7 @@ class GlassChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: dkBg(accent.withValues(alpha: 0.18)),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: dkLine(accent.withValues(alpha: 0.45)), width: 1),
+        border: Border.all(color: dkEdge(accent.withValues(alpha: 0.45)), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

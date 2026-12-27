@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'theme/app_theme.dart';
 
 class FastBlueWhiteGlassCard extends StatelessWidget {
   final Widget child;
@@ -32,7 +33,7 @@ class FastBlueWhiteGlassCard extends StatelessWidget {
               border: Border.all(color: const Color(0xFFD6E6FA), width: 1.2),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0x160D47A1),
+                  color: dkShadow(Color(0x160D47A1)),
                   blurRadius: 12,
                   spreadRadius: -2,
                 ),

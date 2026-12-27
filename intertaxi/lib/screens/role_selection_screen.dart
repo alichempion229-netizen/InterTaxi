@@ -203,13 +203,13 @@ class _RoleCard extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? dkLine(const Color(0xFF2563EB))
-                  : dkCardBorder?.top.color ?? Colors.transparent,
+                  : Colors.transparent,
               width: selected ? 2.5 : 2,
             ),
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withOpacity(.25),
+                      color: dkShadow(Color(0xFF2563EB).withOpacity(.25)),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
                     ),
@@ -298,7 +298,7 @@ class _RoleCard extends StatelessWidget {
                         border: selected
                             ? null
                             : Border.all(
-                                color: dkLine(Color(0xFFC7CEDB)),
+                                color: dkEdge(Color(0xFFC7CEDB)),
                                 width: 2,
                               ),
                       ),
@@ -354,9 +354,9 @@ class _ContinueButton extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(26),
           boxShadow: enabled
-              ? const [
+              ? [
                   BoxShadow(
-                    color: Color(0x33256DDA),
+                    color: dkShadow(Color(0x33256DDA)),
                     blurRadius: 20,
                     offset: Offset(0, 9),
                   ),

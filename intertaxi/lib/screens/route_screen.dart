@@ -644,7 +644,7 @@ class _RouteScreenState extends State<RouteScreen> {
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -699,7 +699,7 @@ class _RouteScreenState extends State<RouteScreen> {
                           color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: dkLine(AppColors.primaryBlue.withValues(
+                            color: dkEdge(AppColors.primaryBlue.withValues(
                               alpha: 0.12,
                             )),
                           ),
@@ -749,7 +749,7 @@ class _RouteScreenState extends State<RouteScreen> {
                           color: dkBg(Colors.orange.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: dkLine(Colors.orange.withValues(alpha: 0.12)),
+                            color: dkEdge(Colors.orange.withValues(alpha: 0.12)),
                           ),
                         ),
                         child: Column(
@@ -799,7 +799,7 @@ class _RouteScreenState extends State<RouteScreen> {
                           color: dkBg(Colors.green.withValues(alpha: 0.06)),
                         borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: dkLine(Colors.green.withValues(alpha: 0.12)),
+                            color: dkEdge(Colors.green.withValues(alpha: 0.12)),
                           ),
                         ),
                         child: Column(

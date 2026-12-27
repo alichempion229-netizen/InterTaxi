@@ -16,6 +16,7 @@ import '../services/driver_car_info.dart';
 import '../widgets/city_selection_modal.dart';
 import '../data/tajik_location_coordinates.dart';
 import '../utils/route_metrics.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Create Order Screen
 /// Allows drivers to create new ride orders
@@ -1772,7 +1773,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             : null,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1F6BFF).withValues(alpha: filled ? 0.28 : 0.12),
+            color: dkShadow(Color(0xFF1F6BFF).withValues(alpha: filled ? 0.28 : 0.12)),
             blurRadius: filled ? 18 : 12,
             offset: const Offset(0, 6),
           ),
@@ -1816,7 +1817,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF496BA8).withValues(alpha: 0.12),
+            color: dkShadow(Color(0xFF496BA8).withValues(alpha: 0.12)),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),

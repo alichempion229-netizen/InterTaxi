@@ -130,9 +130,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                             height: logoSize,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(40),
-                              boxShadow: const [
+                              boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x1A0B6BFF),
+                                  color: dkShadow(Color(0x1A0B6BFF)),
                                   blurRadius: 24,
                                   offset: Offset(0, 8),
                                 ),
@@ -198,7 +198,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                 )),
                                 foregroundColor: dkOn(Colors.white),
                                 elevation: 12,
-                                shadowColor: const Color(0x400B6BFF),
+                                shadowColor: dkShadow(Color(0x400B6BFF)),
                                 shape: const StadiumBorder(),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 20,

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Custom Text Field (glassmorphism)
 /// Майдони воридот бо заминаи сафеди шаффоф, канори сафед ва hint-и сафеди
@@ -89,7 +90,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
                 boxShadow: _isFocused
                     ? [
                         BoxShadow(
-                          color: GlassColors.accentSky.withValues(alpha: 0.14),
+                          color: dkShadow(GlassColors.accentSky.withValues(alpha: 0.14)),
                           blurRadius: 10,
                           spreadRadius: -4,
                         ),

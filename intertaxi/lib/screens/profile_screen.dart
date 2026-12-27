@@ -280,7 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
@@ -465,7 +465,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: BoxDecoration(
                 color: dkBg(Colors.white),
                 shape: BoxShape.circle,
-                border: Border.all(color: dkLine(Color(0xFF0066FF)), width: 1.5),
+                border: Border.all(color: dkEdge(Color(0xFF0066FF)), width: 1.5),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.15),
@@ -495,7 +495,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         color: dkBg(Colors.white.withValues(alpha: 0.18)),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: dkLine(Colors.white.withValues(alpha: 0.15)),
+          color: dkEdge(Colors.white.withValues(alpha: 0.15)),
           width: 1,
         ),
       ),
@@ -536,7 +536,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Column(children: children),
     );
@@ -742,7 +742,7 @@ class _DetailsSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dkLine(AppColors.cardBorder)),
+        border: Border.all(color: dkEdge(AppColors.cardBorder)),
       ),
       child: Row(
         children: [
@@ -991,7 +991,7 @@ class _TripHistorySheetState extends State<_TripHistorySheet> {
       decoration: BoxDecoration(
         color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dkLine(AppColors.cardBorder)),
+        border: Border.all(color: dkEdge(AppColors.cardBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1279,7 +1279,7 @@ class _FavoritesSheetState extends State<_FavoritesSheet> {
       decoration: BoxDecoration(
         color: dkBg(AppColors.offWhite),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dkLine(AppColors.cardBorder)),
+        border: Border.all(color: dkEdge(AppColors.cardBorder)),
       ),
       child: ListTile(
         leading: Icon(
@@ -1443,7 +1443,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   ),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
+                    color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.18)),
                     width: 1,
                   ),
                 ),

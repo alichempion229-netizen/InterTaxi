@@ -85,11 +85,11 @@ class _SwimTabsState extends State<SwimTabs>
           ],
         ),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: dkLine(const Color(0xFF3B82F6)), width: 1.2),
-        boxShadow: const [
-          BoxShadow(color: Color(0x333B82F6), blurRadius: 18),
+        border: Border.all(color: dkEdge(const Color(0xFF3B82F6)), width: 1.2),
+        boxShadow: [
+          BoxShadow(color: dkShadow(Color(0x333B82F6)), blurRadius: 18),
           BoxShadow(
-            color: Color(0x1F3B82F6),
+            color: dkShadow(Color(0x1F3B82F6)),
             blurRadius: 30,
             offset: Offset(0, 8),
           ),
@@ -160,9 +160,9 @@ class _Pill extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: dkPrimaryGradient,
         borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x661E5BFF),
+            color: dkShadow(Color(0x661E5BFF)),
             blurRadius: 14,
             offset: Offset(0, 3),
           ),

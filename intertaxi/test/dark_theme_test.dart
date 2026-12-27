@@ -45,6 +45,19 @@ void main() {
     expect(dkFg(dkOn(Colors.white)), dkOn(Colors.white));
   });
 
+  test('card outlines and glows are gone in the dark theme only', () {
+    const blue = Color(0xFF3B82F6);
+    expect(dkEdge(blue), blue);
+    expect(dkShadow(blue), blue);
+
+    ThemeSetting.dark.value = true;
+    expect(dkEdge(blue).a, 0);
+    expect(dkShadow(blue), DarkColors.background);
+    // Hero cards keep two navy shades.
+    expect(dkCard(const Color(0xFF0052CC)), DarkColors.card);
+    expect(dkCard(const Color(0xFF4D94FF)), DarkColors.popup);
+  });
+
   test('dark text is readable on the page and on cards', () {
     ThemeSetting.dark.value = true;
     for (final color in [

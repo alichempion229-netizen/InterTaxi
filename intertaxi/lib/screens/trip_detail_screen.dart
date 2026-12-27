@@ -81,7 +81,7 @@ class BookingSentScreen extends StatelessWidget {
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),
-              ], border: dkCardBorder,
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -593,7 +593,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       decoration: BoxDecoration(
         color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.14))),
+        border: Border.all(color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.14))),
       ),
       child: Row(
         children: [
@@ -729,7 +729,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -810,7 +810,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           decoration: BoxDecoration(
             color: dkBg(Colors.white.withValues(alpha: 0.18)),
             shape: BoxShape.circle,
-            border: Border.all(color: dkLine(Colors.white54)),
+            border: Border.all(color: dkEdge(Colors.white54)),
           ),
           child: _driverAvatarUrl.isEmpty
               ? Icon(AppIcons.person_rounded, size: 24, color: dkFg(Colors.white))
@@ -947,7 +947,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       decoration: BoxDecoration(
         color: dkBg(color.withValues(alpha: 0.07)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: dkLine(color.withValues(alpha: 0.14))),
+        border: Border.all(color: dkEdge(color.withValues(alpha: 0.14))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1082,7 +1082,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
+              color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.18)),
             ),
           ),
           child: Row(
@@ -1465,7 +1465,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     return BoxDecoration(
       color: dkBg(AppColors.white),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: dkLine(AppColors.cardBorder)),
+      border: Border.all(color: dkEdge(AppColors.cardBorder)),
     );
   }
 }

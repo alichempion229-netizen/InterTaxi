@@ -8,6 +8,7 @@ import 'route_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/animated_tab_body.dart';
 import '../widgets/somoni_letter.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Driver Home Screen
 /// Professional taxi driver interface with modern design
@@ -101,7 +102,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0066FF).withValues(alpha: 0.22),
+            color: dkShadow(Color(0xFF0066FF).withValues(alpha: 0.22)),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -341,7 +342,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         border: Border.all(color: AppColors.cardBorder),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryBlue.withValues(alpha: 0.1),
+            color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.1)),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),

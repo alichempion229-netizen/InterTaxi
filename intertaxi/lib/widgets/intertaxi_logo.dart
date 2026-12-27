@@ -2,6 +2,7 @@ import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Premium Logo Widget
 /// Minimalist, clean design with smooth animations (glassmorphism palette)
@@ -47,7 +48,7 @@ class InterTaxiLogo extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: GlassColors.accentBlue.withValues(alpha: 0.45),
+            color: dkShadow(GlassColors.accentBlue.withValues(alpha: 0.45)),
             blurRadius: 28,
             spreadRadius: -4,
             offset: const Offset(0, 12),

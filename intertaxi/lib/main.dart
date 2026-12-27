@@ -1919,7 +1919,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       backgroundColor: dkBg(Color(0xFF0B6BFF)),
       foregroundColor: dkOn(Colors.white),
       elevation: 12,
-      shadowColor: const Color(0x550B6BFF),
+      shadowColor: dkShadow(Color(0x550B6BFF)),
       shape: const StadiumBorder(),
     ),
     child: loading
@@ -2013,7 +2013,7 @@ class _AuthInput extends StatelessWidget {
           width: hasFocus || hasError ? 2 : 1,
         ),
         boxShadow: hasFocus
-            ? const [BoxShadow(color: Color(0x260B6BFF), blurRadius: 12)]
+            ? [BoxShadow(color: dkShadow(Color(0x260B6BFF)), blurRadius: 12)]
             : null,
       ),
       child: Row(
@@ -2160,7 +2160,7 @@ class _RegistrationAvatar extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: dkBg(Color(0xFFEAF2FD)),
                 border: Border.all(
-                  color: dkLine(Color(0xFF0B6BFF)),
+                  color: dkEdge(Color(0xFF0B6BFF)),
                   width: 2 * scale,
                 ),
                 image: image == null
@@ -2904,7 +2904,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
                             color: dkBg(Colors.white),
-                            borderRadius: BorderRadius.circular(10), border: dkCardBorder,
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: _CarBrandLogo(brand: brand),
                         ),
@@ -3607,11 +3607,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           borderRadius: BorderRadius.circular(40),
           boxShadow: [
             BoxShadow(
-              color: const Color(0x33496BA8),
+              color: dkShadow(Color(0x33496BA8)),
               blurRadius: 18,
               offset: const Offset(0, 7),
             ),
-          ], border: dkCardBorder,
+          ],
         ),
         child: Row(
           children: [
@@ -3661,11 +3661,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       borderRadius: BorderRadius.circular(40),
       boxShadow: [
         BoxShadow(
-          color: const Color(0x33496BA8),
+          color: dkShadow(Color(0x33496BA8)),
           blurRadius: 18,
           offset: const Offset(0, 7),
         ),
-      ], border: dkCardBorder,
+      ],
     ),
     child: Row(
       children: [
@@ -3740,7 +3740,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
-          ], border: dkCardBorder,
+          ],
         ),
         child: Row(
           children: [
@@ -3780,7 +3780,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     decoration: BoxDecoration(
       color: dkBg(Color(0xFFE6EDFB)),
       borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.6))),
+      border: Border.all(color: dkEdge(Colors.white.withValues(alpha: 0.6))),
       boxShadow: [
         BoxShadow(
           color: dkShadow(const Color(0xFF0A5CFF)).withValues(alpha: 0.10),
@@ -3864,7 +3864,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             end: Alignment.bottomCenter,
             colors: [dkAccent(Color(0xFF0A5CFF)), dkAccent(Color(0xFF0B7BFF))],
           ),
-          border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.5))),
+          border: Border.all(color: dkEdge(Colors.white.withValues(alpha: 0.5))),
           boxShadow: [
             BoxShadow(
               color: dkShadow(const Color(0xFF0A5CFF)).withValues(alpha: 0.35),
@@ -4162,7 +4162,7 @@ class OrderDetailsScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: dkBgN(Colors.grey[50]),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: dkLine(Colors.grey[300]!), width: 1),
+                border: Border.all(color: dkEdge(Colors.grey[300]!), width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -4282,7 +4282,7 @@ class OrderDetailsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: dkBgN(Colors.grey[50]),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dkLine(Colors.grey[300]!), width: 1),
+        border: Border.all(color: dkEdge(Colors.grey[300]!), width: 1),
       ),
       child: Row(
         children: [
@@ -4699,7 +4699,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         decoration: BoxDecoration(
           color: dkBg(Colors.white),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+          border: Border.all(color: dkEdge(Color(0xFFE7ECF3))),
           boxShadow: [
             BoxShadow(
               color: dkShadow(Color(0x0A173B73)),
@@ -4780,7 +4780,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                               color: dkBg(Colors.white),
                               borderRadius: BorderRadius.circular(15),
                               border: Border.all(
-                                color: dkLine(Color(0xFFE8EDF5)),
+                                color: dkEdge(Color(0xFFE8EDF5)),
                               ),
                               boxShadow: [
                                 BoxShadow(
@@ -5424,7 +5424,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0A6CFF).withValues(alpha: 0.25),
+                  color: dkShadow(Color(0xFF0A6CFF).withValues(alpha: 0.25)),
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),
@@ -5475,7 +5475,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           height: 48,
                           decoration: BoxDecoration(
                             color: dkBg(Colors.white.withValues(alpha: 0.6)),
-                            borderRadius: BorderRadius.circular(2), border: dkCardBorder,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -5641,7 +5641,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           decoration: BoxDecoration(
             color: dkBg(Colors.white),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: dkLine(Colors.grey[200]!), width: 1),
+            border: Border.all(color: dkEdge(Colors.grey[200]!), width: 1),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.05),
@@ -6034,11 +6034,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       color: dkBg(Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: dkLine(statusColor.withValues(alpha: 0.2)),
+                        color: dkEdge(statusColor.withValues(alpha: 0.2)),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: statusColor.withValues(alpha: 0.08),
+                          color: dkShadow(statusColor.withValues(alpha: 0.08)),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),
@@ -6213,7 +6213,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
+                color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.18)),
                 width: 1,
               ),
             ),
@@ -6633,7 +6633,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   ),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: dkLine(Colors.white.withValues(alpha: 0.24)),
+                    color: dkEdge(Colors.white.withValues(alpha: 0.24)),
                   ),
                 ),
                 child: Stack(
@@ -6682,7 +6682,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     color: dkBg(Colors.white),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: dkLine(Color(0xFF0066FF)),
+                                      color: dkEdge(Color(0xFF0066FF)),
                                       width: 2,
                                     ),
                                   ),
@@ -6723,7 +6723,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     color: dkBg(Colors.white.withValues(alpha: 0.16)),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: dkLine(Colors.white.withValues(
+                                      color: dkEdge(Colors.white.withValues(
                                         alpha: 0.24,
                                       )),
                                     ),
@@ -6805,7 +6805,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       decoration: BoxDecoration(
         color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: dkLine(Color(0xFFE7EBF1))),
+        border: Border.all(color: dkEdge(Color(0xFFE7EBF1))),
         boxShadow: [
           BoxShadow(
             color: dkShadow(Color(0x0A173B73)),
@@ -6942,7 +6942,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       decoration: BoxDecoration(
         color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: dkLine(Color(0xFFE5EAF2))),
+        border: Border.all(color: dkEdge(Color(0xFFE5EAF2))),
         boxShadow: [
           BoxShadow(
             color: dkShadow(Color(0x0A173B73)),
@@ -7672,7 +7672,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
-          ], border: dkCardBorder,
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -8043,7 +8043,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                                     color: dkBg(Color(0xFF0066FF)),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: dkLine(Colors.white),
+                                      color: dkEdge(Colors.white),
                                       width: 3,
                                     ),
                                     boxShadow: const [
@@ -8151,7 +8151,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(color: Colors.black26, blurRadius: 8),
-                        ], border: dkCardBorder,
+                        ],
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -8520,7 +8520,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                 decoration: BoxDecoration(
                   color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  border: Border.all(color: dkEdge(Color(0xFFE7ECF3))),
                 ),
                 child: Row(
                   children: [
@@ -8567,7 +8567,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
                 decoration: BoxDecoration(
                   color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  border: Border.all(color: dkEdge(Color(0xFFE7ECF3))),
                 ),
                 child: Column(
                   children: [
@@ -8771,7 +8771,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                 decoration: BoxDecoration(
                   color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  border: Border.all(color: dkEdge(Color(0xFFE7ECF3))),
                   boxShadow: [
                     BoxShadow(
                       color: dkShadow(Color(0x0A173B73)),
@@ -8814,9 +8814,9 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: dkBg(Color(0xFFF8FAFF)),
+                          color: dkPopup(Color(0xFFF8FAFF)),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: dkLine(Color(0xFFE3EAF4))),
+                          border: Border.all(color: dkEdge(Color(0xFFE3EAF4))),
                         ),
                         child: Row(
                           children: [
@@ -9010,7 +9010,7 @@ class _DriverPersonalInfoEditPageState
                 decoration: BoxDecoration(
                   color: dkBg(Colors.white),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: dkLine(Color(0xFFE7ECF3))),
+                  border: Border.all(color: dkEdge(Color(0xFFE7ECF3))),
                   boxShadow: [
                     BoxShadow(
                       color: dkShadow(Color(0x0A173B73)),
@@ -9094,7 +9094,7 @@ class _ProfileRatingBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: dkBg(Colors.white.withValues(alpha: 0.16)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: dkLine(Colors.white.withValues(alpha: 0.28))),
+        border: Border.all(color: dkEdge(Colors.white.withValues(alpha: 0.28))),
       ),
       child: Row(
         children: [
@@ -9418,7 +9418,7 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                       decoration: BoxDecoration(
                         color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: dkLine(Color(0xFFE5EAF1))),
+                        border: Border.all(color: dkEdge(Color(0xFFE5EAF1))),
                         boxShadow: [
                           BoxShadow(
                             color: dkShadow(Color(0x0A173B73)),
@@ -9651,7 +9651,6 @@ class _SettingsHero extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(28),
-        border: dkCardBorder,
         boxShadow: [
           BoxShadow(
             color: dkShadow(const Color(0x550066FF)),
@@ -10056,7 +10055,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                             18,
                                           ),
                                           border: Border.all(
-                                            color: dkLine(Color(0xFFDCE6F5)),
+                                            color: dkEdge(Color(0xFFDCE6F5)),
                                           ),
                                         ),
                                         child: TextFormField(
@@ -10602,7 +10601,7 @@ class _DriverPhotoCollectionScreenState
                       decoration: BoxDecoration(
                         color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
+                        border: Border.all(color: dkEdge(Color(0xFFE0E5ED))),
                       ),
                       child: Row(
                         children: [
@@ -10628,7 +10627,7 @@ class _DriverPhotoCollectionScreenState
                       decoration: BoxDecoration(
                         color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
+                        border: Border.all(color: dkEdge(Color(0xFFE0E5ED))),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x120D2445),
@@ -10687,7 +10686,7 @@ class _DriverPhotoCollectionScreenState
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             border: Border.all(
-                                              color: dkLine(Colors.black.withValues(
+                                              color: dkEdge(Colors.black.withValues(
                                                 alpha: 0.38,
                                               )),
                                               width: 5,
@@ -10698,7 +10697,7 @@ class _DriverPhotoCollectionScreenState
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: dkLine(Colors.white),
+                                                color: dkEdge(Colors.white),
                                                 width: 2,
                                               ),
                                             ),
@@ -10756,7 +10755,7 @@ class _DriverPhotoCollectionScreenState
                       decoration: BoxDecoration(
                         color: dkBg(Color(0xFFF0F3F8)),
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: dkLine(Color(0xFFDCE2EB))),
+                        border: Border.all(color: dkEdge(Color(0xFFDCE2EB))),
                       ),
                       child: Row(
                         children: List<Widget>.generate(3, (index) {
@@ -10807,7 +10806,7 @@ class _DriverPhotoCollectionScreenState
                       decoration: BoxDecoration(
                         color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: dkLine(Color(0xFFE0E5ED))),
+                        border: Border.all(color: dkEdge(Color(0xFFE0E5ED))),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x0F000000),
@@ -10830,7 +10829,7 @@ class _DriverPhotoCollectionScreenState
                                   ? sampledColor!
                                   : _colorValue(selectedColor!),
                               shape: BoxShape.circle,
-                              border: Border.all(color: dkLine(Colors.grey.shade300)),
+                              border: Border.all(color: dkEdge(Colors.grey.shade300)),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -10894,7 +10893,7 @@ class _DriverPhotoCollectionScreenState
                                     shape: BoxShape.circle,
                                     border: selected
                                         ? Border.all(
-                                            color: dkLine(Color(0xFF0066FF)),
+                                            color: dkEdge(Color(0xFF0066FF)),
                                             width: 2.5,
                                           )
                                         : null,
@@ -10909,7 +10908,7 @@ class _DriverPhotoCollectionScreenState
                                           color: _colorValue(color),
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: dkLine(Colors.grey.shade400),
+                                            color: dkEdge(Colors.grey.shade400),
                                             width: selected ? 0.5 : 0.75,
                                           ),
                                         ),
@@ -10952,7 +10951,7 @@ class _DriverPhotoCollectionScreenState
                           foregroundColor: dkOn(Colors.white),
                           disabledForegroundColor: dkOn(Colors.white),
                           elevation: 6,
-                          shadowColor: const Color(0x552454D8),
+                          shadowColor: dkShadow(Color(0x552454D8)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -11212,10 +11211,10 @@ class _DriverPhotoCollectionScreenState
         decoration: BoxDecoration(
           color: dkBg(Colors.white.withOpacity(.94)),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: dkLine(Colors.white), width: 1.5),
-          boxShadow: const [
+          border: Border.all(color: dkEdge(Colors.white), width: 1.5),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x1C6A9DD9),
+              color: dkShadow(Color(0x1C6A9DD9)),
               blurRadius: 24,
               offset: Offset(0, 10),
             ),
@@ -11755,7 +11754,7 @@ class _AppFieldState extends State<AppField> {
             width: 1,
           ),
           boxShadow: active
-              ? [BoxShadow(color: blue.withOpacity(.15), blurRadius: 12)]
+              ? [BoxShadow(color: dkShadow(blue.withOpacity(.15)), blurRadius: 12)]
               : const [],
         ),
         child: Row(
@@ -11917,7 +11916,7 @@ class AppButton extends StatelessWidget {
         boxShadow: enabled
             ? [
                 BoxShadow(
-                  color: const Color(0xFF2563EB).withOpacity(.25),
+                  color: dkShadow(Color(0xFF2563EB).withOpacity(.25)),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -11942,7 +11941,7 @@ Widget _sectionTitlePill(Widget title) => Container(
   decoration: BoxDecoration(
     color: dkBg(LightGlassColors.surface),
     borderRadius: BorderRadius.circular(LightGlassRadius.card),
-    border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
+    border: Border.all(color: dkEdge(LightGlassColors.glassBorderSubtle)),
   ),
   child: DefaultTextStyle.merge(
     maxLines: 1,

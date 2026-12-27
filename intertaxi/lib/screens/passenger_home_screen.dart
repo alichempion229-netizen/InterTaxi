@@ -763,7 +763,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
                   offset: const Offset(0, 8),
                 ),
-              ], border: dkCardBorder,
+              ],
             ),
 
             child: ClipRRect(
@@ -820,7 +820,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                         decoration: BoxDecoration(
                           color: dkBg(Colors.white.withValues(alpha: 0.15)),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: dkLine(Colors.white24)),
+                          border: Border.all(color: dkEdge(Colors.white24)),
                         ),
                         child: Column(
                           children: [
@@ -846,7 +846,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [dkCard(Colors.white38), dkCard(Colors.white)],
-                                      ), border: dkCardBorder,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -961,7 +961,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   color: dkBg(Colors.white.withValues(alpha: 0.16)),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: dkLine(Colors.white.withValues(alpha: 0.4)),
+                                    color: dkEdge(Colors.white.withValues(alpha: 0.4)),
                                   ),
                                 ),
                                 child: IconButton(
@@ -1027,7 +1027,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               blurRadius: 16,
               offset: const Offset(0, 7),
             ),
-          ], border: dkCardBorder,
+          ],
         ),
         child: Row(
           children: [
@@ -1710,7 +1710,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
             offset: const Offset(0, 4),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
 
       child: Row(
@@ -1825,7 +1825,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Builder(
         builder: (context) {
@@ -2331,7 +2331,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
               borderRadius: BorderRadius.circular(16),
 
-              border: Border.all(color: dkLine(Colors.grey[200]!), width: 1),
+              border: Border.all(color: dkEdge(Colors.grey[200]!), width: 1),
             ),
 
             child: Column(
@@ -2442,9 +2442,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: dkBg(Color(0xFFF8FAFC)),
+        color: dkPopup(Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: dkLine(Colors.grey[200]!)),
+        border: Border.all(color: dkEdge(Colors.grey[200]!)),
       ),
       child: Column(
         children: [
@@ -2503,10 +2503,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   decoration: BoxDecoration(
                     color: dkBg(Colors.white),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: dkLine(color.withValues(alpha: 0.16))),
+                    border: Border.all(color: dkEdge(color.withValues(alpha: 0.16))),
                     boxShadow: [
                       BoxShadow(
-                        color: color.withValues(alpha: 0.08),
+                        color: dkShadow(color.withValues(alpha: 0.08)),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -2652,7 +2652,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
+                color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.18)),
                 width: 1,
               ),
             ),

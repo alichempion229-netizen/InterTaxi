@@ -245,7 +245,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                 shape: BoxShape.circle,
                 color: dkBg(LightGlassColors.lightBlue),
                 border: Border.all(
-                  color: dkLine(LightGlassColors.glassBorderSubtle),
+                  color: dkEdge(LightGlassColors.glassBorderSubtle),
                   width: 1.5,
                 ),
                 image: hasAvatar

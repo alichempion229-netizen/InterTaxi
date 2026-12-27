@@ -235,7 +235,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                   decoration: BoxDecoration(
                     color: dkBg(Color(0xFFEAF2FF)),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: dkLine(Color(0x260066FF))),
+                    border: Border.all(color: dkEdge(Color(0x260066FF))),
                   ),
                   child: Text(
                     tr('Ҳамаи эълонҳо'),
@@ -417,7 +417,7 @@ class _AllAdsSkeletonListState extends State<_AllAdsSkeletonList>
     decoration: BoxDecoration(
       color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: dkLine(Color(0x260066FF))),
+      border: Border.all(color: dkEdge(Color(0x260066FF))),
       boxShadow: const [
         BoxShadow(
           color: Color(0x0D000000),
@@ -623,7 +623,7 @@ class _AdCard extends StatelessWidget {
         color: dkBg(Colors.white),
       borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: dkLine(const Color(0xFF0066FF).withValues(alpha: 0.15)),
+          color: dkEdge(const Color(0xFF0066FF).withValues(alpha: 0.15)),
         ),
         boxShadow: [
           BoxShadow(
@@ -777,7 +777,7 @@ class _AdCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: _carColor(item.carColor),
                       shape: BoxShape.circle,
-                      border: Border.all(color: dkLine(Colors.black26)),
+                      border: Border.all(color: dkEdge(Colors.black26)),
                     ),
                   ),
                 Text(

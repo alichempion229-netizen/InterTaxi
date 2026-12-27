@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../constants/app_constants.dart';
 import 'role_selection_screen.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Welcome Registration Screen
 /// Glassmorphism (blue & white theme), fully self-contained
@@ -583,7 +584,7 @@ class _GlassButton extends StatelessWidget {
             boxShadow: enabled
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF38BDF8).withOpacity(0.4),
+                      color: dkShadow(Color(0xFF38BDF8).withOpacity(0.4)),
                       blurRadius: 20,
                       offset: const Offset(0, 8),
                     ),

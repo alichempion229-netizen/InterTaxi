@@ -6,6 +6,7 @@ import '../constants/glass_theme.dart';
 import '../widgets/glass_widgets.dart';
 import 'socket_passenger_screen.dart';
 import 'socket_driver_screen.dart';
+import '../theme/app_theme.dart';
 
 /// Launcher screen for the Socket.IO real-time demo.
 ///
@@ -141,7 +142,7 @@ class SocketLauncherScreen extends StatelessWidget {
               border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
               boxShadow: [
                 BoxShadow(
-                  color: GlassColors.accentBlue.withValues(alpha: 0.35),
+                  color: dkShadow(GlassColors.accentBlue.withValues(alpha: 0.35)),
                   blurRadius: 16,
                   spreadRadius: -3,
                 ),

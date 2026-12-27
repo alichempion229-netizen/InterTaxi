@@ -1,6 +1,7 @@
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Location Selection Screen
 /// Simple screen for selecting cities
@@ -69,7 +70,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0066FF).withValues(alpha: 0.22),
+                      color: dkShadow(Color(0xFF0066FF).withValues(alpha: 0.22)),
                       blurRadius: 16,
                       offset: const Offset(0, 8),
                     ),

@@ -10,6 +10,7 @@ import '../constants/app_constants.dart';
 import '../models/driver_ride_model.dart';
 import '../widgets/city_selection_modal.dart';
 import 'route_screen.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Home Screen — the passenger dashboard.
 ///
@@ -666,7 +667,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryBlue.withValues(alpha: 0.3),
+              color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.3)),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),

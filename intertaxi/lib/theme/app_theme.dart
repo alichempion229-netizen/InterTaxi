@@ -34,7 +34,7 @@ abstract final class DarkColors {
 
   /// Fields and tinted areas that sit on a card.
   static const Color raised = Color(0xFF233559);
-  static const Color line = Color(0xFF3D5282);
+  static const Color line = Color(0xFF2A3D63);
 
   /// The sign-in page background, from top to bottom.
   static const Color signInTop = Color(0xFF0B1530);
@@ -101,7 +101,9 @@ Color dkCard(Color color) {
   if (!_dark || color.a == 0) return color;
   final hsl = HSLColor.fromColor(color);
   if (_isBlue(hsl) && hsl.lightness <= 0.72) {
-    return DarkColors.card.withValues(alpha: color.a);
+    // The lightest stop is a second navy, so hero cards keep two shades.
+    final shade = hsl.lightness > 0.6 ? DarkColors.popup : DarkColors.card;
+    return shade.withValues(alpha: color.a);
   }
   return dkBg(color);
 }
@@ -174,9 +176,9 @@ Color dkPage(Color color) => _dark ? DarkColors.background : color;
 Color dkShadow(Color color) =>
     _dark ? DarkColors.background.withValues(alpha: color.a) : color;
 
-/// The outline of a card. The light theme has none.
-Border? get dkCardBorder =>
-    _dark ? Border.all(color: DarkColors.line) : null;
+/// For the outline of a card or label. The dark theme has none: surfaces are
+/// told apart by their shade, so nothing looks like neon.
+Color dkEdge(Color color) => _dark ? Colors.transparent : color;
 
 /// The sign-in page background: the light colours, or a night blue gradient.
 List<Color> dkSignInColors(List<Color> light) => _dark
@@ -266,7 +268,6 @@ ThemeData buildDarkTheme() {
       color: DarkColors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(LightGlassRadius.card),
-        side: const BorderSide(color: DarkColors.line),
       ),
     ),
     dialogTheme: DialogThemeData(
@@ -274,7 +275,6 @@ ThemeData buildDarkTheme() {
       barrierColor: DarkColors.barrier,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(28),
-        side: const BorderSide(color: DarkColors.line),
       ),
     ),
     bottomSheetTheme: base.bottomSheetTheme.copyWith(

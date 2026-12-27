@@ -93,7 +93,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
                     color: dkBg(Colors.white),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: dkLine(LightGlassColors.glassBorderSubtle),
+                      color: dkEdge(LightGlassColors.glassBorderSubtle),
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -215,7 +215,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: color.withValues(alpha: 0.22),
+            color: dkShadow(color.withValues(alpha: 0.22)),
             blurRadius: 9,
             spreadRadius: 3,
           ),
@@ -237,7 +237,7 @@ class _DriverRideCardState extends State<DriverRideCard> {
     return Container(
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: dkBg(LightGlassColors.surfaceTint), borderRadius: BorderRadius.circular(14), border: dkCardBorder),
+      decoration: BoxDecoration(color: dkBg(LightGlassColors.surfaceTint), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -524,7 +524,7 @@ class DriverRideCardSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
+        border: Border.all(color: dkEdge(LightGlassColors.glassBorderSubtle)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -700,7 +700,7 @@ class _SkeletonInfo extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
       color: dkBg(LightGlassColors.surfaceTint),
-      borderRadius: BorderRadius.circular(14), border: dkCardBorder,
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -470,7 +470,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 blurRadius: 20,
                 offset: Offset(0, 8),
               ),
-            ], border: dkCardBorder,
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -591,7 +591,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                 blurRadius: 18,
                 offset: Offset(0, 8),
               ),
-            ], border: dkCardBorder,
+            ],
           ),
           child: Row(
             children: [
@@ -641,7 +641,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
     decoration: BoxDecoration(
       color: dkBg(background),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: dkLine(foreground.withValues(alpha: .14))),
+      border: Border.all(color: dkEdge(foreground.withValues(alpha: .14))),
     ),
     child: Text(
       text,
@@ -819,7 +819,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                                   ),
                                   decoration: BoxDecoration(
                                     color: dkBg(Colors.white.withValues(alpha: .94)),
-                                    borderRadius: BorderRadius.circular(12), border: dkCardBorder,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -854,7 +854,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
                           color: dkBg(surface),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: dkLine(blue.withValues(alpha: .28)),
+                            color: dkEdge(blue.withValues(alpha: .28)),
                             width: 1.2,
                           ),
                         ),

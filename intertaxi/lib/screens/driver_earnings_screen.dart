@@ -329,7 +329,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             blurRadius: 16,
             offset: Offset(0, 5),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Row(
         children: [
@@ -392,7 +392,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
       decoration: BoxDecoration(
         color: dkBg(Colors.white),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: dkLine(Color(0xFFB8D2FF)), width: 1.5),
+        border: Border.all(color: dkEdge(Color(0xFFB8D2FF)), width: 1.5),
         boxShadow: [
           BoxShadow(
             color: dkShadow(Color(0x101769E0)),
@@ -497,7 +497,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
             blurRadius: 16,
             offset: Offset(0, 5),
           ),
-        ], border: dkCardBorder,
+        ],
       ),
       child: Row(
         children: [
@@ -579,7 +579,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           blurRadius: 16,
           offset: Offset(0, 5),
         ),
-      ], border: dkCardBorder,
+      ],
     ),
     child: Column(
       children: [
@@ -606,7 +606,7 @@ Widget _sectionTitlePill(Widget title) => Container(
   decoration: BoxDecoration(
     color: dkBg(LightGlassColors.surface),
     borderRadius: BorderRadius.circular(LightGlassRadius.card),
-    border: Border.all(color: dkLine(LightGlassColors.glassBorderSubtle)),
+    border: Border.all(color: dkEdge(LightGlassColors.glassBorderSubtle)),
   ),
   child: DefaultTextStyle.merge(maxLines: 1, overflow: TextOverflow.ellipsis, child: title),
 );

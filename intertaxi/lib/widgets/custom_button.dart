@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import '../constants/app_constants.dart';
 import '../constants/glass_theme.dart';
+import '../theme/app_theme.dart';
 
 /// InterTaxi Custom Button (glassmorphism)
 /// Тугмаи асосӣ: гради ент [#38BDF8, #3B82F6] + канори сафед + сояи кабуд
@@ -50,7 +51,7 @@ class CustomButton extends StatelessWidget {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: GlassColors.accentBlue.withValues(alpha: 0.15),
+                      color: dkShadow(GlassColors.accentBlue.withValues(alpha: 0.15)),
                       blurRadius: 12,
                       spreadRadius: -2,
                       offset: const Offset(0, 8),

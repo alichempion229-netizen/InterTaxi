@@ -439,7 +439,7 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                     gradient: GlassGradients.accent,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: dkLine(Colors.white.withValues(alpha: 0.3)),
+                      color: dkEdge(Colors.white.withValues(alpha: 0.3)),
                     ),
                   ),
                   child: Icon(

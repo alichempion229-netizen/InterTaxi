@@ -108,12 +108,12 @@ class LightGlassCard extends StatelessWidget {
             color: dkBg(LightGlassColors.glassFill),
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: dkLine(Colors.white.withValues(alpha: 0.95)),
+              color: dkEdge(Colors.white.withValues(alpha: 0.95)),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: LightGlassColors.shadow,
+                color: dkShadow(LightGlassColors.shadow),
                 blurRadius: 18,
                 offset: const Offset(0, 7),
               ),
@@ -295,7 +295,7 @@ class LightGlassTextField extends StatelessWidget {
                 color: dkBg(Colors.white.withValues(alpha: 0.85)),
                 borderRadius: BorderRadius.circular(LightGlassRadius.field),
                 border: Border.all(
-                  color: dkLine(LightGlassColors.glassBorderSubtle),
+                  color: dkEdge(LightGlassColors.glassBorderSubtle),
                   width: 1.2,
                 ),
               ),
@@ -399,7 +399,7 @@ class StatusBadge extends StatelessWidget {
     decoration: BoxDecoration(
       color: dkBg(color.withValues(alpha: 0.10)),
       borderRadius: BorderRadius.circular(LightGlassRadius.pill),
-      border: Border.all(color: dkLine(color.withValues(alpha: 0.18))),
+      border: Border.all(color: dkEdge(color.withValues(alpha: 0.18))),
     ),
     child: Text(
       label,

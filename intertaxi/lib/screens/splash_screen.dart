@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../constants/app_constants.dart';
 import '../utils/app_route.dart';
 import 'registration_screen.dart';
+import '../theme/app_theme.dart';
 
 const double _videoSize = 160;
 const String _backgroundFile = 'assets/alice.png';
@@ -206,7 +207,7 @@ class _SplashScreenState extends State<SplashScreen>
                           decoration: BoxDecoration(
                             boxShadow: [
                               BoxShadow(
-                                color: _brandBlue.withValues(alpha: 0.16),
+                                color: dkShadow(_brandBlue.withValues(alpha: 0.16)),
                                 blurRadius: 24,
                                 offset: const Offset(0, 10),
                               ),
@@ -229,7 +230,7 @@ class _SplashScreenState extends State<SplashScreen>
                           decoration: BoxDecoration(
                             boxShadow: [
                               BoxShadow(
-                                color: _brandBlue.withValues(alpha: 0.28),
+                                color: dkShadow(_brandBlue.withValues(alpha: 0.28)),
                                 blurRadius: 28,
                                 spreadRadius: 2,
                                 offset: const Offset(0, 12),
