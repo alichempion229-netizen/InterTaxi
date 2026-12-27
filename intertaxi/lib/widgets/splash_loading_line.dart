@@ -6,8 +6,7 @@ import '../theme/app_theme.dart';
 /// How long the loading screen is shown before the app opens.
 const Duration splashDuration = Duration(seconds: 3);
 
-/// A hairline that fills once in [splashDuration], with a soft glow at its head
-/// and a small percentage below.
+/// A hairline that fills once in [splashDuration], with a soft glow at its head.
 class SplashLoadingLine extends StatefulWidget {
   const SplashLoadingLine({super.key});
 
@@ -39,29 +38,10 @@ class _SplashLoadingLineState extends State<SplashLoadingLine>
   Widget build(BuildContext context) {
     final color = dkFg(AppColors.primaryBlue);
     return RepaintBoundary(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: 12,
-            width: double.infinity,
-            child: CustomPaint(painter: _LinePainter(_progress, color)),
-          ),
-          const SizedBox(height: 10),
-          AnimatedBuilder(
-            animation: _progress,
-            builder: (context, _) => Text(
-              '${(_progress.value * 100).round()}%',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 3,
-                color: color.withValues(alpha: 0.7),
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
+      child: SizedBox(
+        height: 12,
+        width: double.infinity,
+        child: CustomPaint(painter: _LinePainter(_progress, color)),
       ),
     );
   }
