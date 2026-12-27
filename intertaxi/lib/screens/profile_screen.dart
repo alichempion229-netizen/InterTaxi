@@ -1,4 +1,5 @@
 import 'package:intertaxi/theme/app_theme.dart';
+import '../widgets/settings_widgets.dart';
 import '../widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:convert';
@@ -1457,61 +1458,70 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 28),
-              child: Text(
-                tr('Хабарномаҳо'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: dkFg(AppColors.textTertiary),
-                ),
-              ),
-            ),
-            SwitchListTile(
-              value: _notificationsEnabled,
-              onChanged: _toggleNotifications,
-              secondary: Icon(
-                AppIcons.notifications_rounded,
-                color: dkFg(AppColors.primaryBlue),
-              ),
-              title: Text(
-                tr('Хабарномаҳо'),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: dkFg(AppColors.textPrimary),
-                ),
-              ),
-            ),
-            const Divider(height: 24, indent: 16, endIndent: 16),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 28),
-              child: Text(
-                tr('Забони барнома'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: dkFg(AppColors.textTertiary),
-                ),
-              ),
-            ),
-            const LanguageSelector(),
-            const SnowSwitch(),
-            const ThemeSwitch(),
-            const Divider(height: 24, indent: 16, endIndent: 16),
-            ListTile(
-              onTap: _logout,
-              leading: Icon(
-                AppIcons.logout_rounded,
-                color: dkFg(AppColors.error),
-              ),
-              title: Text(
-                tr('Баромадан'),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: dkFg(AppColors.error),
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SettingsEntrance(
+                    order: 0,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SettingsLabel(tr('Забони барнома')),
+                        const LanguageSelector(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SettingsEntrance(
+                    order: 1,
+                    child: SettingsCard(
+                      children: [
+                        SwitchListTile(
+                          value: _notificationsEnabled,
+                          onChanged: _toggleNotifications,
+                          secondary: Icon(
+                            AppIcons.notifications_rounded,
+                            color: dkFg(AppColors.primaryBlue),
+                          ),
+                          title: Text(
+                            tr('Хабарномаҳо'),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: dkFg(AppColors.textPrimary),
+                            ),
+                          ),
+                        ),
+                        const SnowSwitch(),
+                        const ThemeSwitch(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SettingsEntrance(
+                    order: 2,
+                    child: SettingsCard(
+                      children: [
+                        ListTile(
+                          onTap: _logout,
+                          leading: Icon(
+                            AppIcons.logout_rounded,
+                            color: dkFg(AppColors.error),
+                          ),
+                          title: Text(
+                            tr('Баромадан'),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: dkFg(AppColors.error),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(

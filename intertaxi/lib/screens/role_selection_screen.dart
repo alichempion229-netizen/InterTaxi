@@ -1,5 +1,4 @@
 import 'package:intertaxi/theme/app_theme.dart';
-import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 
@@ -105,7 +104,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SnowOverlay(child: Scaffold(
+    return Scaffold(
       backgroundColor: dkPage(Color(0xFFF5F8FD)),
       body: SafeArea(
         child: Padding(
@@ -161,7 +160,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
           ),
         ),
       ),
-    ));
+    );
   }
 }
 

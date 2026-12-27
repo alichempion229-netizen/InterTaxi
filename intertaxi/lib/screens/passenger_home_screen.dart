@@ -1,5 +1,4 @@
 import 'package:intertaxi/theme/app_theme.dart';
-import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:async';
@@ -612,7 +611,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     // While loading, show lightweight skeleton UI to prevent ANR
 
     if (_isLoading && _currentIndex != 2) {
-      return SnowOverlay(child: Scaffold(
+      return Scaffold(
         backgroundColor: dkPage(Color(0xFFF4F8FF)),
         extendBody: true,
 
@@ -667,12 +666,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             Positioned(left: 0, right: 0, bottom: 0, child: _buildBottomNavigation()),
           ],
         ),
-      ));
+      );
     }
 
     // Full UI once loading completes
 
-    return SnowOverlay(active: _currentIndex != 2, child: Scaffold(
+    return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBody: true,
 
@@ -713,7 +712,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Positioned(left: 0, right: 0, bottom: 0, child: _buildBottomNavigation()),
         ],
       ),
-    ));
+    );
   }
 
   // ==================== HOME TAB ====================

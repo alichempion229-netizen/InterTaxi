@@ -1,5 +1,4 @@
 import 'package:intertaxi/theme/app_theme.dart';
-import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +57,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SnowOverlay(child: AnnotatedRegion<SystemUiOverlayStyle>(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: dkIconBrightness,
@@ -285,7 +284,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
           },
         ),
       ),
-    ));
+    );
   }
 }
 

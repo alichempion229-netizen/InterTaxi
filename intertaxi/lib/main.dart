@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'widgets/language_selector.dart';
+import 'widgets/settings_widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -559,7 +560,8 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       ),
       builder: (context, child) => ColoredBox(
         color: dkBg(LightGlassColors.bgLight1),
-        child: child ?? const SizedBox.shrink(),
+        // Above the navigator, so snow falls on every page, pop-up and map.
+        child: SnowOverlay(child: child ?? const SizedBox.shrink()),
       ),
       home: const SplashScreen(),
     );
@@ -1135,7 +1137,7 @@ class ReturningWelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SnowOverlay(child: Scaffold(
+    return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       body: SafeArea(
         child: Container(
@@ -1200,7 +1202,7 @@ class ReturningWelcomeScreen extends StatelessWidget {
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -1553,7 +1555,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SnowOverlay(child: AnnotatedRegion<SystemUiOverlayStyle>(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: dkIconBrightness,
@@ -1872,7 +1874,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           ],
         ),
       ),
-    ));
+    );
   }
 
   double _compactFieldHeight(
@@ -5341,7 +5343,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       'DriverHomeScreen build: tab=$_currentIndex, '
       'animationsDisabled=${MediaQuery.of(context).disableAnimations}',
     );
-    return SnowOverlay(active: _currentIndex != 1, child: Scaffold(
+    return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBody: true,
       body: Stack(
@@ -5375,7 +5377,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
         ],
       ),
-    ));
+    );
   }
 
   Widget _buildHomeTab() {
@@ -9543,32 +9545,15 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                dkCard(AppColors.primaryBlue.withValues(alpha: 0.06)),
-                dkCard(AppColors.primaryBlue.withValues(alpha: 0.14)),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: dkLine(AppColors.primaryBlue.withValues(alpha: 0.18)),
-              width: 1,
-            ),
-          ),
-          child: Text(
-            tr('Танзимот'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: dkFg(AppColors.textPrimary),
-            ),
+        title: Text(
+          tr('Танзимот'),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: dkFg(AppColors.textPrimary),
           ),
         ),
+        centerTitle: true,
         backgroundColor: Colors.transparent,
         foregroundColor: dkFg(Colors.black87),
         surfaceTintColor: Colors.transparent,
@@ -9578,72 +9563,163 @@ class SettingsScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
-          Padding(
+          SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              24,
-              MediaQuery.paddingOf(context).top + kToolbarHeight + 24,
-              24,
-              24,
+              20,
+              MediaQuery.paddingOf(context).top + kToolbarHeight + 12,
+              20,
+              MediaQuery.paddingOf(context).bottom + 24,
             ),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.zero,
-              child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 16),
-                Text(
-                  tr('Танзимоти ҳисоби корбар'),
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: dkFg(Colors.black87),
+                const SettingsEntrance(order: 0, child: _SettingsHero()),
+                const SizedBox(height: 24),
+                SettingsEntrance(
+                  order: 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SettingsLabel(tr('Забони барнома')),
+                      const LanguageSelector(),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  tr('Бо зер кардани тугмаи зерин, ҳамаи маълумоти профил аз нав оғоз карда мешавад.'),
-                  style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  tr('Забони барнома'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: dkFg(AppColors.textTertiary),
+                const SizedBox(height: 22),
+                const SettingsEntrance(
+                  order: 2,
+                  child: SettingsCard(
+                    children: [SnowSwitch(), ThemeSwitch()],
                   ),
-                ),
-                const Material(
-                  type: MaterialType.transparency,
-                  child: LanguageSelector(),
-                ),
-                const Material(
-                  type: MaterialType.transparency,
-                  child: SnowSwitch(),
-                ),
-                const Material(
-                  type: MaterialType.transparency,
-                  child: ThemeSwitch(),
                 ),
                 const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _resetProfileAndRestart(context),
-                    icon: const Icon(AppIcons.restart_alt_rounded),
-                    label: Text(tr('Аз нав оғоз кардан')),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: dkBg(Color(0xFF0066FF)),
-                      foregroundColor: dkOn(Colors.white),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                SettingsEntrance(
+                  order: 3,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: dkPrimaryGradient,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: dkShadow(const Color(0x550066FF)),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton.icon(
+                      onPressed: () => _resetProfileAndRestart(context),
+                      icon: const Icon(AppIcons.restart_alt_rounded),
+                      label: Text(tr('Аз нав оғоз кардан')),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        foregroundColor: dkOn(Colors.white),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ],
-              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The blue card at the top of the settings screen.
+class _SettingsHero extends StatelessWidget {
+  const _SettingsHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            dkCard(const Color(0xFF0047B3)),
+            dkCard(const Color(0xFF0066FF)),
+            dkCard(const Color(0xFF3385FF)),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: dkCardBorder,
+        boxShadow: [
+          BoxShadow(
+            color: dkShadow(const Color(0x550066FF)),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -18,
+            top: -22,
+            child: Icon(
+              LucideIcons.snowflake,
+              size: 120,
+              color: Colors.white.withValues(alpha: 0.12),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: -0.5, end: 0),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutBack,
+                    builder: (context, turns, child) =>
+                        Transform.rotate(angle: turns * 2 * pi, child: child),
+                    child: const Icon(
+                      LucideIcons.settings,
+                      size: 30,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'InterTaxi',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'v1.0.0',
+                        style: TextStyle(fontSize: 13, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],

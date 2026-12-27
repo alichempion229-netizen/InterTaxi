@@ -36,14 +36,10 @@ void main() {
     expect(_snow, findsOneWidget);
   });
 
-  testWidgets('snow is hidden when off or on a map tab', (tester) async {
-    Widget app({bool active = true}) => MaterialApp(
-      home: SnowOverlay(active: active, child: const SizedBox.expand()),
+  testWidgets('snow is hidden when switched off', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: SnowOverlay(child: SizedBox.expand())),
     );
-    await tester.pumpWidget(app(active: false));
-    expect(_snow, findsNothing);
-
-    await tester.pumpWidget(app());
     expect(_snow, findsOneWidget);
 
     SnowSetting.enabled.value = false;

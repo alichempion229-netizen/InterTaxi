@@ -28,12 +28,9 @@ class SnowSetting {
 
 /// Draws light falling snow over [child]. Touches pass through it.
 class SnowOverlay extends StatelessWidget {
-  const SnowOverlay({super.key, required this.child, this.active = true});
+  const SnowOverlay({super.key, required this.child});
 
   final Widget child;
-
-  /// False hides the snow, for example on a map tab.
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +41,7 @@ class SnowOverlay extends StatelessWidget {
         Positioned.fill(
           child: ValueListenableBuilder<bool>(
             valueListenable: SnowSetting.enabled,
-            builder: (context, enabled, _) => enabled && active
+            builder: (context, enabled, _) => enabled
                 ? const IgnorePointer(child: RepaintBoundary(child: _Snow()))
                 : const SizedBox.shrink(),
           ),
