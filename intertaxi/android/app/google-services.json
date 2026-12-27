@@ -51,6 +51,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "251684910058-6rbsmjfj8jhqkgn0ger3ion8ru0c3lk2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.intertaxi.intertaxi",
+            "certificate_hash": "db641aa7da9e3b05c506f68aa3956bc280479850"
+          }
+        },
+        {
+          "client_id": "251684910058-tiab198av47t2e9gl0g5850k80679eem.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.intertaxi.intertaxi",
+            "certificate_hash": "741a3a8e40cccb0c76f9b869e4986cd95e53b42a"
+          }
+        },
+        {
           "client_id": "251684910058-lne6ocupc1fq9dlnmmim992dvfi5fa35.apps.googleusercontent.com",
           "client_type": 3
         }

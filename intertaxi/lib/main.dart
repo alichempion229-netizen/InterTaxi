@@ -7966,7 +7966,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
       final response = await http.get(
         uri,
         headers: const {
-          'User-Agent': 'InterTaxi/1.0 (com.example.intertaxi)',
+          'User-Agent': 'InterTaxi/1.0 (com.intertaxi.intertaxi)',
           'Accept-Language': 'tg,ru;q=0.9,en;q=0.8',
         },
       );
