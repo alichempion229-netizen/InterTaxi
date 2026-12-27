@@ -107,8 +107,8 @@ class SplashView extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: MediaQuery.sizeOf(context).width * 0.2,
-          right: MediaQuery.sizeOf(context).width * 0.2,
+          left: MediaQuery.sizeOf(context).width * 0.16,
+          right: MediaQuery.sizeOf(context).width * 0.16,
           bottom: MediaQuery.sizeOf(context).height * 0.1,
           child: const SafeArea(top: false, child: SplashLoadingLine()),
         ),

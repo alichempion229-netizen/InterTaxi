@@ -487,4 +487,8 @@ const Map<String, String> englishTranslations = {
   'Аз хона гирифтан лозим': 'Needs pickup from home',
   'Барфи зимистона': 'Winter snow',
   'Намуди торик': 'Dark theme',
+  'Барномаро барои худ танзим кунед': 'Set up the app your way',
+  'Намуди барнома': 'Appearance',
+  'Равшан': 'Light',
+  'Торик': 'Dark',
 };

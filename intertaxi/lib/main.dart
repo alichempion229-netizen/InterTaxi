@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'widgets/language_selector.dart';
+import 'screens/first_setup_screen.dart';
 import 'widgets/settings_widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
@@ -170,6 +171,7 @@ Future<void> main() async {
     await AppLocalizations.load();
     await SnowSetting.load();
     await ThemeSetting.load();
+    await FirstSetup.load();
   } catch (error) {
     debugPrint('Could not load the app language: $error');
   }
@@ -563,9 +565,14 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
         // Above the navigator, so snow falls on every page, pop-up and map.
         child: SnowOverlay(child: child ?? const SizedBox.shrink()),
       ),
-      home: const SplashScreen(),
+      // The first launch starts with the setup page, then the loading screen.
+      home: FirstSetup.done ? const SplashScreen() : _firstSetupScreen,
     );
   }
+
+  static final Widget _firstSetupScreen = FirstSetupScreen(
+    nextPage: (_) => const SplashScreen(),
+  );
 }
 
 Future<void> _showDriverVerificationGate() async {
