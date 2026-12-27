@@ -518,7 +518,6 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       'assets/icon.png',
       'assets/iconcar1.png',
       dkAsset('assets/informationcar.png'),
-      'assets/images/background_announce.png',
       'assets/images/google_g.png',
       'assets/images/skyline.png',
       'assets/tojik_plate.png',
@@ -11005,7 +11004,13 @@ class _DriverPhotoCollectionScreenState
         ),
       );
       if (!mounted || source == null) return;
-      final photo = await _imagePicker.pickImage(source: source);
+      // A full-size camera photo is too big for the server to accept.
+      final photo = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 85,
+      );
       if (!mounted || photo == null) return;
       final documentsDirectory = await getApplicationDocumentsDirectory();
       final draftDirectory = Directory(

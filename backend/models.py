@@ -143,6 +143,19 @@ class AvatarImage(db.Model):
     data = db.Column(db.LargeBinary, nullable=False)
 
 
+class CarImage(db.Model):
+    """A car photo kept in the database, for the same reason as AvatarImage.
+
+    [filename] is made from the picture itself, so a driver who sends the same
+    photo with every trip is stored only once.
+    """
+
+    __tablename__ = 'car_images'
+
+    filename = db.Column(db.String(255), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+
+
 def _driver_avatar_url(trip_id):
     owner_uid = Trip.query.filter_by(id=trip_id).with_entities(Trip.owner_uid).scalar()
     if not owner_uid:

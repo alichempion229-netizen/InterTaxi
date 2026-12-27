@@ -135,7 +135,7 @@ class AdminPanelTest(unittest.TestCase):
                     f'/api/admin/verifications/{verification_id}/images/{kind}',
                     headers=headers,
                 )
-                self.assertEqual(image.status_code, 200, image.get_data(as_text=True))
+                self.assertEqual(image.status_code, 200)
                 self.assertEqual(image.mimetype, 'image/jpeg')
                 self.assertTrue(image.get_data().startswith(b'\xff\xd8\xff'))
                 self.assertIn('no-store', image.headers['Cache-Control'])

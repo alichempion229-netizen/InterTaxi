@@ -491,7 +491,53 @@ class ApiService {
     return null;
   }
 
+  /// A smaller copy of a car photo, or the photo itself if it cannot be made.
+  /// Photos saved by older app versions can be too big for the server.
+  static Future<File> _smallPhoto(File photo, String label) async {
+    try {
+      final compressed = await FlutterImageCompress.compressAndGetFile(
+        photo.path,
+        '${Directory.systemTemp.path}${Platform.pathSeparator}upload_$label.jpg',
+        minWidth: 1280,
+        minHeight: 1280,
+        quality: 82,
+      );
+      if (compressed != null && await File(compressed.path).length() > 0) {
+        return File(compressed.path);
+      }
+    } catch (error) {
+      debugPrint('[ApiService] photo compression failed: $error');
+    }
+    return photo;
+  }
+
+  /// Sends the three car photos of a trip. A sleeping server or a weak network
+  /// often fails the first try, so it tries three times.
   static Future<Map<String, dynamic>?> uploadTripPhotos(
+    String tripId,
+    File front,
+    File rear,
+    File side,
+  ) async {
+    final photos = [
+      await _smallPhoto(front, 'front'),
+      await _smallPhoto(rear, 'rear'),
+      await _smallPhoto(side, 'side'),
+    ];
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      final result = await _sendTripPhotos(
+        tripId,
+        photos[0],
+        photos[1],
+        photos[2],
+      );
+      if (result != null) return result;
+      if (attempt < 3) await Future<void>.delayed(Duration(seconds: attempt * 3));
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _sendTripPhotos(
     String tripId,
     File front,
     File rear,

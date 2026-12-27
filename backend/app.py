@@ -30,7 +30,7 @@ from flask_socketio import SocketIO, emit, join_room
 from sqlalchemy import MetaData, Table, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 from models import (
-    AvatarImage,
+    AvatarImage, CarImage,
     db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt,
@@ -959,15 +959,20 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     except (ValueError, TypeError):
         return None, 'Price and available_seats must be positive integers'
 
+    try:
+        duration_minutes = max(int(data.get('duration_minutes') or 0), 0)
+    except (ValueError, TypeError):
+        duration_minutes = 0
+
     trip = Trip(
         driver_id=owner_uid,
         owner_uid=owner_uid,
-        driver_name=data.get('driver_name', '').strip(),
-        driver_phone=data.get('driver_phone', '').strip(),
-        from_location=data['from_location'].strip(),
-        to_location=data['to_location'].strip(),
-        departure_time=data['departure_time'],
-        duration_minutes=int(data.get('duration_minutes') or 0),
+        driver_name=str(data.get('driver_name') or '').strip(),
+        driver_phone=str(data.get('driver_phone') or '').strip(),
+        from_location=str(data['from_location']).strip(),
+        to_location=str(data['to_location']).strip(),
+        departure_time=str(data['departure_time']),
+        duration_minutes=duration_minutes,
         car_brand=str(data.get('car_brand') or '').strip() or None,
         car_model=str(data.get('car_model') or '').strip() or None,
         car_color=str(data.get('car_color') or '').strip() or None,
@@ -1034,6 +1039,7 @@ def upload_trip_photos(trip_id):
         return {'ok': False, 'error': 'Ҳар се акс лозим аст'}, 400
 
     safe_trip_id = trip.id.replace('/', '_').replace('\\', '_')
+    # Photos saved by older server versions.
     trip_directory = os.path.join(UPLOAD_ROOT, f'trip_{safe_trip_id}')
     os.makedirs(UPLOAD_ROOT, exist_ok=True)
     staging_directory = tempfile.mkdtemp(
@@ -1080,8 +1086,33 @@ def upload_trip_photos(trip_id):
             ):
                 return {'ok': False, 'error': 'Яке аз аксҳо дуруст нест'}, 400
 
+        # The disk is emptied on every restart: keep a copy in the database
+        # and name it after its content.
+        for label, paths in generated_paths.items():
+            stored_paths = []
+            for path in paths:
+                saved_name = path.rsplit('/', 1)[1]
+                with open(os.path.join(staging_directory, saved_name), 'rb') as saved:
+                    picture = saved.read()
+                name = f'{hashlib.sha256(picture).hexdigest()}.webp'
+                if db.session.get(CarImage, name) is None:
+                    db.session.add(CarImage(filename=name, data=picture))
+                    db.session.flush()
+                os.replace(
+                    os.path.join(staging_directory, saved_name),
+                    os.path.join(staging_directory, name),
+                )
+                stored_paths.append(f'/uploads/cars/{name}')
+            generated_paths[label] = tuple(stored_paths)
+
+        cars_directory = os.path.join(UPLOAD_ROOT, 'cars')
+        os.makedirs(cars_directory, exist_ok=True)
+        for name in os.listdir(staging_directory):
+            os.replace(
+                os.path.join(staging_directory, name),
+                os.path.join(cars_directory, name),
+            )
         shutil.rmtree(trip_directory, ignore_errors=True)
-        os.replace(staging_directory, trip_directory)
         trip.car_photo_front, trip.car_thumb_front = generated_paths['front']
         trip.car_photo_rear, trip.car_thumb_rear = generated_paths['rear']
         trip.car_photo_side, trip.car_thumb_side = generated_paths['side']
@@ -1173,8 +1204,9 @@ def save_push_token(user_id):
 @app.route('/uploads/<path:filename>', methods=['GET'])
 def uploaded_trip_photo(filename):
     folder, _, name = filename.partition('/')
-    if folder == 'avatars' and not os.path.isfile(os.path.join(UPLOAD_ROOT, folder, name)):
-        picture = db.session.get(AvatarImage, name)
+    stored = {'avatars': AvatarImage, 'cars': CarImage}.get(folder)
+    if stored is not None and not os.path.isfile(os.path.join(UPLOAD_ROOT, folder, name)):
+        picture = db.session.get(stored, name)
         if picture is not None:
             return Response(
                 picture.data,
@@ -1398,7 +1430,10 @@ def search_trips_rest():
 @app.route('/api/trips/<trip_id>/book', methods=['POST'])
 def book_trip_rest(trip_id):
     """Book one seat on a trip (REST fallback)."""
-    trip = Trip.query.get(trip_id)
+    _, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    trip = db.session.get(Trip, trip_id)
     if not trip:
         return {'error': 'Сафар ёфт нашуд'}, 404
     if trip.status != 'active' or trip.available_seats <= 0:
@@ -1581,10 +1616,10 @@ def decide_booking_rest(booking_id):
         return eligibility_error
     data = request.get_json(silent=True) or {}
     decision = str(data.get('decision', '')).strip().lower()
-    booking = db.session.get(Booking, booking_id)
+    booking = Booking.query.filter_by(id=booking_id).with_for_update().first()
     if booking is None:
         return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
-    booking_trip = db.session.get(Trip, booking.trip_id)
+    booking_trip = Trip.query.filter_by(id=booking.trip_id).with_for_update().first()
     if booking_trip is None or booking_trip.owner_uid != owner_uid:
         return {'ok': False, 'error': 'Ин брон ба шумо тааллуқ надорад'}, 403
     if decision not in ('approved', 'rejected'):
@@ -1703,6 +1738,34 @@ def create_review_rest():
     return {'ok': True, **payload}, 201
 
 
+TRIP_CANCELLED_TEXT = 'Ронанда ин сафарро бекор кард.'
+
+
+def _delete_trip(trip):
+    """Delete a trip and tell the passengers who were waiting for it."""
+    trip_id = str(trip.id)
+    cancelled = []
+    if trip.status != 'completed':
+        cancelled = Booking.query.filter(
+            Booking.trip_id == trip.id,
+            Booking.status.in_(('pending', 'approved')),
+        ).all()
+    for booking in cancelled:
+        booking.status = 'rejected'
+        booking.decision_message = TRIP_CANCELLED_TEXT
+    db.session.delete(trip)
+    db.session.commit()
+    socketio.emit('trip_deleted', {'id': trip_id})
+    for booking in cancelled:
+        _emit_to_passenger('booking_decision', booking, booking.to_dict())
+        send_push(
+            booking.passenger_uid,
+            'Сафар бекор шуд',
+            TRIP_CANCELLED_TEXT,
+            {'type': 'alert', 'event': 'booking_decision', 'booking_id': booking.id},
+        )
+
+
 @app.route('/api/trips/<trip_id>', methods=['DELETE'])
 def delete_trip_rest(trip_id):
     """PERMANENTLY delete a trip announcement (REST).
@@ -1722,10 +1785,8 @@ def delete_trip_rest(trip_id):
         return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
     if trip.owner_uid != owner_uid:
         return _api_error('NOT_AUTHORIZED', 'Ин сафар ба шумо тааллуқ надорад.', 403)
-    db.session.delete(trip)
-    db.session.commit()
+    _delete_trip(trip)
     logger.info(f'Trip deleted via REST: {trip_id}')
-    socketio.emit('trip_deleted', {'id': str(trip_id)})
     return {'ok': True, 'id': str(trip_id)}, 200
 
 
@@ -1870,10 +1931,8 @@ def handle_delete_trip(data):
     if trip.owner_uid != owner_uid:
         return {'ok': False, 'error': 'Иҷозат нест'}
 
-    db.session.delete(trip)
-    db.session.commit()
+    _delete_trip(trip)
     logger.info(f'Trip deleted via socket: {trip_id}')
-    socketio.emit('trip_deleted', {'id': trip_id})
     return {'ok': True, 'id': trip_id}
 
 

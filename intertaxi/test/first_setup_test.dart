@@ -73,7 +73,6 @@ void main() {
     await tester.tap(find.text('Русский'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Продолжить'), findsOneWidget);
-    // The app already asks to precache a picture that is not in the project.
-    expect('${tester.takeException()}', contains('background_announce'));
+    expect(tester.takeException(), isNull);
   });
 }
