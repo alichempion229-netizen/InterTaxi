@@ -129,6 +129,29 @@ def _upload_url(path):
     return path
 
 
+class AvatarImage(db.Model):
+    """A profile picture kept in the database.
+
+    The server's disk is emptied on every restart, so the uploaded file alone
+    would disappear.
+    """
+
+    __tablename__ = 'avatar_images'
+
+    filename = db.Column(db.String(255), primary_key=True)
+    uid = db.Column(db.String(128), nullable=False, index=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+
+
+def _driver_avatar_url(trip_id):
+    owner_uid = Trip.query.filter_by(id=trip_id).with_entities(Trip.owner_uid).scalar()
+    if not owner_uid:
+        return ''
+    return _upload_url(
+        UserProfile.query.filter_by(uid=owner_uid).with_entities(UserProfile.avatar_url).scalar()
+    )
+
+
 class Booking(db.Model):
     """A passenger booking stored for the driver's Messages page."""
 
@@ -156,6 +179,7 @@ class Booking(db.Model):
             'trip_id': self.trip_id,
             'driver_id': self.driver_id,
             'driver_phone': Trip.query.filter_by(id=self.trip_id).with_entities(Trip.driver_phone).scalar() or '',
+            'driver_avatar_url': _driver_avatar_url(self.trip_id),
             'passenger_name': self.passenger_name,
             'passenger_phone': self.passenger_phone,
             'passenger_avatar_url': UserProfile.query.filter_by(uid=self.passenger_uid).with_entities(UserProfile.avatar_url).scalar() if self.passenger_uid else None,

@@ -59,14 +59,14 @@ class AppBottomNav extends StatelessWidget {
               color: dkLine(Color(0xFF3B82F6)),
               width: 1.2,
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x403B82F6),
+                color: dkAccent(const Color(0x403B82F6)),
                 blurRadius: 18,
-                offset: Offset(0, 0),
+                offset: Offset.zero,
               ),
               BoxShadow(
-                color: Color(0x1F3B82F6),
+                color: dkAccent(const Color(0x1F3B82F6)),
                 blurRadius: 30,
                 offset: Offset(0, 8),
               ),
@@ -137,7 +137,7 @@ class _SwimmingButtonState extends State<_SwimmingButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _swim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
+    duration: const Duration(milliseconds: 900),
     value: 1,
   );
 
@@ -190,25 +190,6 @@ class _SwimmingButtonState extends State<_SwimmingButton>
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // Two drops trail behind while it swims.
-            if (t < 1)
-              for (final (distance, radius) in const [(10.0, 4.0), (20.0, 2.5)])
-                Positioned(
-                  left: _target > _fromLeft
-                      ? start - distance
-                      : start + widget.size + stretch + distance - radius * 2,
-                  top: widget.top + widget.size / 2 - radius - bob,
-                  width: radius * 2,
-                  height: radius * 2,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: dkBg(
-                        const Color(0xFF1E5BFF),
-                      ).withValues(alpha: 0.45 * (1 - t)),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
             Positioned(
               left: start,
               top: widget.top + squeeze / 2 + bob,
@@ -218,9 +199,9 @@ class _SwimmingButtonState extends State<_SwimmingButton>
                 decoration: BoxDecoration(
                   color: dkBg(const Color(0xFF1E5BFF)),
                   borderRadius: BorderRadius.circular(widget.size),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x661E5BFF),
+                      color: dkAccent(const Color(0x661E5BFF)),
                       blurRadius: 14,
                       offset: Offset(0, 3),
                     ),

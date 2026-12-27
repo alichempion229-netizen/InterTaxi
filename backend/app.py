@@ -23,13 +23,14 @@ import uuid
 import warnings
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import Flask, request, render_template_string, send_from_directory, send_file, g
+from flask import Flask, request, render_template_string, send_from_directory, send_file, g, Response
 from flask_cors import CORS
 from dotenv import load_dotenv
 from flask_socketio import SocketIO, emit, join_room
 from sqlalchemy import MetaData, Table, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 from models import (
+    AvatarImage,
     db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt,
@@ -1133,13 +1134,18 @@ def upload_user_avatar(user_id):
         directory = os.path.join(UPLOAD_ROOT, 'avatars')
         os.makedirs(directory, exist_ok=True)
         filename = f'{user_id}_{int(datetime.now(timezone.utc).timestamp() * 1000)}.webp'
-        image.save(os.path.join(directory, filename), 'WEBP', quality=80)
+        path = os.path.join(directory, filename)
+        image.save(path, 'WEBP', quality=80)
+        with open(path, 'rb') as saved:
+            picture = saved.read()
     except (Image.DecompressionBombError, OSError, UnidentifiedImageError, ValueError):
         return {'ok': False, 'error': 'Акс нодуруст аст'}, 400
     avatar_url = f'/uploads/avatars/{filename}'
     profile = db.session.get(UserProfile, user_id) or UserProfile(uid=user_id)
     profile.avatar_url = avatar_url
     db.session.add(profile)
+    AvatarImage.query.filter_by(uid=user_id).delete()
+    db.session.add(AvatarImage(filename=filename, uid=user_id, data=picture))
     db.session.commit()
     return {'ok': True, 'avatar_url': f'{request.url_root.rstrip("/")}{avatar_url}'}, 200
 
@@ -1166,6 +1172,15 @@ def save_push_token(user_id):
 
 @app.route('/uploads/<path:filename>', methods=['GET'])
 def uploaded_trip_photo(filename):
+    folder, _, name = filename.partition('/')
+    if folder == 'avatars' and not os.path.isfile(os.path.join(UPLOAD_ROOT, folder, name)):
+        picture = db.session.get(AvatarImage, name)
+        if picture is not None:
+            return Response(
+                picture.data,
+                mimetype='image/webp',
+                headers={'Cache-Control': 'public, max-age=31536000, immutable'},
+            )
     response = send_from_directory(
         UPLOAD_ROOT,
         filename,

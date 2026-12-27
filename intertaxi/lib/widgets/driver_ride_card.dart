@@ -1,3 +1,4 @@
+import 'user_avatar.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:io';
@@ -279,31 +280,30 @@ class _DriverRideCardState extends State<DriverRideCard> {
           width: 36,
           height: 36,
           decoration: BoxDecoration(color: dkBg(LightGlassColors.lightBlue), shape: BoxShape.circle),
-          child: carPhoto.isNotEmpty
-              ? ClipOval(
-                  child: Image.network(
-                    ApiService.resolvePhotoUrl(carPhoto),
-                    width: 36,
-                    height: 36,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Icon(
-                      AppIcons.directions_car_rounded,
-                      size: 20,
-                      color: dkFg(LightGlassColors.primaryBlue),
+          child: UserAvatar(
+            url: widget.ride.driverAvatarUrl,
+            size: 36,
+            // Without a driver picture, show the car, then a person icon.
+            fallback: _localAvatarPath != null
+                ? ClipOval(
+                    child: Image.file(File(_localAvatarPath!), width: 36, height: 36, fit: BoxFit.cover),
+                  )
+                : carPhoto.isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      ApiService.resolvePhotoUrl(carPhoto),
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Icon(
+                        AppIcons.directions_car_rounded,
+                        size: 20,
+                        color: dkFg(LightGlassColors.primaryBlue),
+                      ),
                     ),
-                  ),
-                )
-              : widget.ride.driverAvatarUrl.isEmpty
-              ? Icon(AppIcons.person_rounded, size: 20, color: dkFg(LightGlassColors.primaryBlue))
-              : ClipOval(
-                  child: Image.network(
-                    ApiService.resolvePhotoUrl(widget.ride.driverAvatarUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _localAvatarPath == null
-                        ? Icon(AppIcons.person_rounded, size: 20, color: dkFg(LightGlassColors.primaryBlue))
-                        : Image.file(File(_localAvatarPath!), width: 36, height: 36, fit: BoxFit.cover),
-                  ),
-                ),
+                  )
+                : Icon(AppIcons.person_rounded, size: 20, color: dkFg(LightGlassColors.primaryBlue)),
+          ),
         ),
         const SizedBox(width: 7),
         Expanded(

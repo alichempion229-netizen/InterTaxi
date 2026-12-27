@@ -1,3 +1,4 @@
+import '../widgets/user_avatar.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 
@@ -44,6 +45,7 @@ class _AdItem {
   final DateTime? departureTime;
   final DateTime? createdAt;
   final String driverName;
+  final String driverAvatarUrl;
   final String driverPhone;
   final String carBrand;
   final String carModel;
@@ -62,6 +64,7 @@ class _AdItem {
     required this.departureTime,
     required this.createdAt,
     required this.driverName,
+    this.driverAvatarUrl = '',
     required this.driverPhone,
     required this.carBrand,
     required this.carModel,
@@ -71,7 +74,8 @@ class _AdItem {
     required this.source,
   });
 
-  factory _AdItem.fromOrder(models.Order o) {
+  /// [avatarUrl] comes from the server copy of the same announcement.
+  factory _AdItem.fromOrder(models.Order o, {String avatarUrl = ''}) {
     return _AdItem(
       id: o.id,
       fromLocation: o.fromLocation,
@@ -82,6 +86,7 @@ class _AdItem {
       departureTime: DateTime.tryParse(o.departureTime),
       createdAt: DateTime.tryParse(o.createdAt),
       driverName: o.driverName,
+      driverAvatarUrl: avatarUrl,
       driverPhone: o.driverPhone,
       carBrand: o.carBrand,
       carModel: o.carModel,
@@ -110,6 +115,7 @@ class _AdItem {
       departureTime: DateTime.tryParse('${t['departure_time'] ?? ''}'),
       createdAt: DateTime.tryParse('${t['created_at'] ?? ''}'),
       driverName: '${t['driver_name'] ?? ''}',
+      driverAvatarUrl: '${t['driver_avatar_url'] ?? ''}',
       driverPhone: '${t['driver_phone'] ?? ''}',
       carBrand: carBrand,
       carModel: carModel,
@@ -179,7 +185,10 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
         items[item.id.isEmpty ? 'backend:${items.length}' : item.id] = item;
       }
       for (final o in localOrders) {
-        final item = _AdItem.fromOrder(o);
+        final item = _AdItem.fromOrder(
+          o,
+          avatarUrl: items[o.id]?.driverAvatarUrl ?? '',
+        );
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
         items[item.id.isEmpty ? 'local:${items.length}' : item.id] = item;
       }
@@ -559,6 +568,38 @@ class _AdCard extends StatelessWidget {
 
   Color _carColor(String value) => carColorSwatch(value, fallback: Colors.grey);
 
+  /// The driver's picture and name.
+  Widget _driverRow() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          UserAvatar(
+            url: item.driverAvatarUrl,
+            size: 40,
+            fallback: Icon(
+              AppIcons.person_rounded,
+              color: dkFg(const Color(0xFF0066FF)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.driverName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: dkFg(Colors.black87),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final carParts = <String>[
@@ -664,6 +705,7 @@ class _AdCard extends StatelessWidget {
             tr('Ҷойҳо'),
             item.seats <= 0 ? '—' : tr('{seats} ҷой', {'seats': item.seats}),
           ),
+          if (item.driverAvatarUrl.isNotEmpty) _driverRow(),
           if (false) ...[
           if (_formatDuration(item.durationMinutes).isNotEmpty)
             _infoRow(

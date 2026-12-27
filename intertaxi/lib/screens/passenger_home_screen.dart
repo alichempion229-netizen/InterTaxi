@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/user_avatar.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:intertaxi/app_icons.dart';
@@ -2312,7 +2313,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           ],
         ),
 
-        SizedBox(height: _isSearching ? 18 : 0),
+        const SizedBox(height: 18),
 
         if (_isSearching)
           DriverRideCardSkeletonList(
@@ -2394,6 +2395,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
         else
           ListView.separated(
             shrinkWrap: true,
+
+            // Without this the list adds the status bar height above itself.
+            padding: EdgeInsets.zero,
 
             physics: const NeverScrollableScrollPhysics(),
 
@@ -2511,21 +2515,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: dkBg(color.withValues(alpha: 0.1)),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          approved
-                              ? AppIcons.check_rounded
-                              : rejected
-                              ? AppIcons.close_rounded
-                              : AppIcons.hourglass_top_rounded,
-                          color: dkFg(color),
-                        ),
+                      _bookingMessageAvatar(
+                        message['driver_avatar_url']?.toString() ?? '',
+                        approved
+                            ? AppIcons.check_rounded
+                            : rejected
+                            ? AppIcons.close_rounded
+                            : AppIcons.hourglass_top_rounded,
+                        color,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -2602,6 +2599,38 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// The status icon, or the driver's picture with a small status badge.
+  Widget _bookingMessageAvatar(String url, IconData icon, Color color) {
+    final statusCircle = Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: dkBg(color.withValues(alpha: 0.1)),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, color: dkFg(color)),
+    );
+    if (url.isEmpty) return statusCircle;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        UserAvatar(url: url, size: 46, fallback: statusCircle),
+        Positioned(
+          right: -3,
+          bottom: -3,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: dkBg(Colors.white),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 14, color: dkFg(color)),
+          ),
+        ),
+      ],
     );
   }
 
