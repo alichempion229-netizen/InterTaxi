@@ -5,6 +5,7 @@ import 'package:intertaxi/main.dart';
 import 'package:intertaxi/screens/first_setup_screen.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
+import 'package:intertaxi/widgets/splash_loading_line.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -25,10 +26,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    var continued = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: FirstSetupScreen(nextPage: (_) => const Text('next page')),
-      ),
+      MaterialApp(home: FirstSetupScreen(onContinue: () => continued++)),
     );
     await tester.pumpAndSettle();
     Future<void> choose(Finder finder) async {
@@ -43,7 +43,7 @@ void main() {
     await choose(find.text('Идома додан'));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('next page'), findsOneWidget);
+    expect(continued, 1);
     expect(ThemeSetting.dark.value, isTrue);
     expect(SnowSetting.enabled.value, isFalse);
     expect(AppLocalizations.language.value, 'ru');
@@ -55,15 +55,20 @@ void main() {
     expect(FirstSetup.done, isTrue);
   });
 
-  testWidgets('the app starts with the setup page and translates it at once', (
+  testWidgets('loading comes first, then the setup page, translated at once', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     FirstSetup.done = false;
     await tester.pumpWidget(const InterTaxiApp());
     await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SplashLoadingLine), findsOneWidget);
+    expect(find.byType(FirstSetupScreen), findsNothing);
+
+    await tester.pump(splashDuration);
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(FirstSetupScreen), findsOneWidget);
-    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(SplashLoadingLine), findsNothing);
 
     await tester.tap(find.text('Русский'));
     await tester.pump(const Duration(seconds: 1));

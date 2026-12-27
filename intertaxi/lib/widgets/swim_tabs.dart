@@ -33,7 +33,7 @@ class _SwimTabsState extends State<SwimTabs>
 
   late final AnimationController _swim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 620),
+    duration: const Duration(milliseconds: 260),
     value: 1,
   );
 
@@ -229,10 +229,10 @@ class _TabButton extends StatelessWidget {
         child: Center(
           child: AnimatedScale(
             scale: selected ? 1.06 : 1,
-            duration: const Duration(milliseconds: 420),
+            duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutBack,
             child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 260),
+              duration: const Duration(milliseconds: 140),
               style: DefaultTextStyle.of(context).style.copyWith(color: color),
               child: IconTheme.merge(
                 data: IconThemeData(color: color, size: 22),

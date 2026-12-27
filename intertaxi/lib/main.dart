@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'widgets/language_selector.dart';
+import 'widgets/map_credit.dart';
 import 'screens/first_setup_screen.dart';
 import 'widgets/settings_widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -565,14 +566,9 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
         // Above the navigator, so snow falls on every page, pop-up and map.
         child: SnowOverlay(child: child ?? const SizedBox.shrink()),
       ),
-      // The first launch starts with the setup page, then the loading screen.
-      home: FirstSetup.done ? const SplashScreen() : _firstSetupScreen,
+      home: const SplashScreen(),
     );
   }
-
-  static final Widget _firstSetupScreen = FirstSetupScreen(
-    nextPage: (_) => const SplashScreen(),
-  );
 }
 
 Future<void> _showDriverVerificationGate() async {
@@ -681,6 +677,9 @@ class _SplashScreenState extends State<SplashScreen>
   final Completer<void> _animationDone = Completer<void>();
   Timer? _animationTimeout;
 
+  /// Set while the first-launch setup page is shown after the loading screen.
+  Completer<void>? _setup;
+
   @override
   void initState() {
     super.initState();
@@ -768,6 +767,16 @@ class _SplashScreenState extends State<SplashScreen>
     }
 
     if (!mounted) return;
+
+    // The first launch asks for language, mode and snow after the loading.
+    if (!FirstSetup.done) {
+      await _animationDone.future;
+      if (!mounted) return;
+      final setup = Completer<void>();
+      setState(() => _setup = setup);
+      await setup.future;
+      if (!mounted) return;
+    }
 
     if (firebaseUser == null) {
       if (!mounted) return;
@@ -1125,6 +1134,8 @@ class _SplashScreenState extends State<SplashScreen>
         curve: Curves.easeOutCubic,
       ),
     );
+    final setup = _setup;
+    if (setup != null) return FirstSetupScreen(onContinue: setup.complete);
     return Scaffold(
       backgroundColor: dkPage(splashBackgroundColor),
       body: Container(
@@ -7960,8 +7971,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
   @override
   Widget build(BuildContext context) {
     if (kDebugMode) debugPrint('driver map build'); // TEMP DEBUG
-    final double navClearance =
-        76 + 14 + 14 + MediaQuery.of(context).padding.bottom + 16;
     return Stack(
       children: [
         FutureBuilder<FileCacheStore>(
@@ -8069,23 +8078,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
                           ],
                   ),
                 ),
-                Positioned(
-                  right: 8,
-                  bottom: navClearance,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: dkBg(Colors.white.withValues(alpha: 0.8)),
-                      borderRadius: BorderRadius.circular(4), border: dkCardBorder,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      child: Text(
-                        'В© OpenStreetMap contributors',
-                        style: TextStyle(fontSize: 9, color: dkFg(Colors.black87)),
-                      ),
-                    ),
-                  ),
-                ),
+                const MapCredit(),
               ],
             );
           },

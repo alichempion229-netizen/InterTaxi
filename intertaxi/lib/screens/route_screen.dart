@@ -12,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
+import '../widgets/map_credit.dart';
 import '../data/tajik_location_coordinates.dart';
 import '../utils/route_metrics.dart';
 import '../utils/route_strings.dart';
@@ -595,25 +596,7 @@ class _RouteScreenState extends State<RouteScreen> {
               ),
             ),
           ),
-        Positioned(
-          left: 8,
-          bottom: 8,
-          child: SafeArea(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: dkBg(Color(0xEFFFFFFF)),
-                borderRadius: BorderRadius.all(Radius.circular(4)),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                child: Text(
-                  '© OpenStreetMap contributors',
-                  style: TextStyle(fontSize: 10, color: dkFg(Color(0xFF333333))),
-                ),
-              ),
-            ),
-          ),
-        ),
+        const MapCredit(),
       ],
     );
   }

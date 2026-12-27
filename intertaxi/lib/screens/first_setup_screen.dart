@@ -29,12 +29,12 @@ class FirstSetup {
   }
 }
 
-/// Shown once, before the loading screen: language, light or dark, and snow.
+/// Shown once, after the loading screen: language, light or dark, and snow.
 class FirstSetupScreen extends StatefulWidget {
-  const FirstSetupScreen({super.key, required this.nextPage});
+  const FirstSetupScreen({super.key, required this.onContinue});
 
-  /// Builds the screen that follows this one.
-  final WidgetBuilder nextPage;
+  /// Called once the choices are saved, to open what follows.
+  final VoidCallback onContinue;
 
   @override
   State<FirstSetupScreen> createState() => _FirstSetupScreenState();
@@ -53,14 +53,7 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
       debugPrint('Could not save the first setup: $error');
     }
     if (!mounted) return;
-    Navigator.of(context).pushReplacement<void, void>(
-      PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 350),
-        pageBuilder: (context, _, _) => widget.nextPage(context),
-        transitionsBuilder: (context, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+    widget.onContinue();
   }
 
   @override
