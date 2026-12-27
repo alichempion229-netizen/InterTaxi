@@ -332,6 +332,9 @@
         card.append(actionBar);
         if (state.showReason) card.append(reasonForm());
       }
+      const dangerBar = node('div', 'action-bar');
+      dangerBar.append(button(t('deleteDriver'), 'start-delete', 'button danger'));
+      card.append(dangerBar);
       main.append(card);
     }
     wrapper.append(main); app.replaceChildren(wrapper);
@@ -418,7 +421,7 @@
     state.pendingAction = action;
     confirmDialog.replaceChildren();
     const title = action === 'approve' ? t('approveQuestion') : t('rejectQuestion');
-    const body = action === 'approve' ? t('approveQuestion') : state.reason;
+    const body = { approve: t('approveQuestion'), delete: t('deleteQuestion') }[action] || state.reason;
     confirmDialog.append(node('h2', '', t('confirm')), node('p', '', body));
     const actions = node('div', 'dialog-actions');
     actions.append(button(t('cancel'), 'cancel-confirm', 'button secondary'));
@@ -433,7 +436,14 @@
     if (!state.detail || !action) return;
     state.actionError = ''; renderDetail();
     try {
-      if (demo) {
+      if (action === 'delete') {
+        if (demo) {
+          const index = mockItems.findIndex((entry) => entry.id === state.detail.id);
+          if (index >= 0) mockItems.splice(index, 1);
+        } else {
+          await api(`/api/admin/drivers/${encodeURIComponent(state.detail.driver_id)}`, { method: 'DELETE' });
+        }
+      } else if (demo) {
         const item = mockItems.find((entry) => entry.id === state.detail.id);
         if (item) item.status = action === 'approve' ? 'approved' : 'rejected';
         state.counts = { pending: 2, approved: 2, rejected: 1 };
@@ -506,6 +516,7 @@
     } else if (action === 'open-detail') openDetail(target.dataset.id);
     else if (action === 'back') { releaseImageUrls(); state.screen = 'dashboard'; state.detail = null; loadList(); }
     else if (action === 'start-approve') showConfirm('approve');
+    else if (action === 'start-delete') showConfirm('delete');
     else if (action === 'start-reject') {
       state.showReason = true;
       renderDetail();

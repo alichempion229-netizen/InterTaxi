@@ -880,6 +880,56 @@ def reject_admin_verification(verification_id):
     return _review_verification(verification_id, 'rejected', reason)
 
 
+@app.route('/api/admin/drivers/<driver_id>', methods=['DELETE'])
+@require_admin
+def delete_admin_driver(driver_id):
+    """Remove everything kept about a driver.
+
+    The next time the driver opens the app they are unverified, so they must
+    send the document and the selfie again. The audit log is kept.
+    """
+    verifications = DriverVerification.query.filter_by(driver_id=driver_id).all()
+    if not verifications:
+        return _api_error('NOT_FOUND', 'Driver not found.', 404)
+
+    # Before the profile, which holds the address for notifications, is gone.
+    send_push(
+        driver_id, 'Маълумоти ронанда нест шуд',
+        'Барои идома ҳуҷҷатҳоро аз нав равон кунед.',
+        data={'type': 'driver_verification', 'status': 'deleted'},
+    )
+    for trip in Trip.query.filter_by(owner_uid=driver_id).all():
+        _delete_trip(trip)
+
+    image_keys = []
+    for verification in verifications:
+        image_keys += [verification.document_image_key, verification.selfie_image_key]
+        db.session.add(VerificationAuditLog(
+            verification_id=verification.id, actor_admin_id=g.admin_account.id,
+            action='deleted',
+        ))
+        db.session.delete(verification)
+    for model in (DriverNotification, VerificationSubmissionAttempt, Review):
+        model.query.filter_by(driver_id=driver_id).delete()
+    Earning.query.filter_by(owner_uid=driver_id).delete()
+    avatar_names = [
+        name for (name,) in db.session.query(AvatarImage.filename).filter_by(uid=driver_id)
+    ]
+    AvatarImage.query.filter_by(uid=driver_id).delete()
+    UserProfile.query.filter_by(uid=driver_id).delete()
+    db.session.commit()
+
+    # Files go last: if the database fails, the driver stays complete.
+    for key in image_keys:
+        _delete_verification_image(key)
+    for name in avatar_names:
+        try:
+            os.remove(os.path.join(UPLOAD_ROOT, 'avatars', name))
+        except OSError:
+            pass
+    return {'ok': True}, 200
+
+
 # ---------------------------------------------------------------------------
 # REST endpoints
 # ---------------------------------------------------------------------------

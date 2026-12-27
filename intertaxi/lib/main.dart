@@ -1017,10 +1017,20 @@ class _SplashScreenState extends State<SplashScreen>
         } else {
           // Cached status gets the first frame; refresh it without delaying startup.
           unawaited(
-            ApiService.fetchDriverVerification().catchError((Object error) {
-              debugPrint('Background verification refresh failed: $error');
-              return null;
-            }),
+            ApiService.fetchDriverVerification()
+                .then((verification) {
+                  // An administrator may have deleted or rejected the driver
+                  // since the status was cached.
+                  if (cachedStatus == DriverVerificationStatus.approved &&
+                      verification != null &&
+                      verification.status != DriverVerificationStatus.approved &&
+                      verification.status != DriverVerificationStatus.unknown) {
+                    unawaited(_showDriverVerificationGate());
+                  }
+                })
+                .catchError((Object error) {
+                  debugPrint('Background verification refresh failed: $error');
+                }),
           );
         }
         if (!context.mounted) return;
@@ -1303,7 +1313,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _firstNameController.text = prefs.getString('user_first_name') ?? '';
       _lastNameController.text = prefs.getString('user_last_name') ?? '';
       _birthYearController.text = prefs.getString('user_birth_year') ?? '';
-      _phoneController.text = prefs.getString('user_phone') ?? '';
+      _phoneController.text = _nineDigits(prefs.getString('user_phone') ?? '');
       _selectedGender = prefs.getString('user_gender');
     });
   }
@@ -1416,9 +1426,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return null;
   }
 
+  /// The last 9 digits, so a number saved as +992... still fits the field.
+  String _nineDigits(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    return digits.length <= 9 ? digits : digits.substring(digits.length - 9);
+  }
+
   String? _validatePhone(String? value) {
     if (value == null || value.isEmpty) return tr('Рақами телефонро ворид кунед');
-    if (value.length < 9) {
+    if (value.length != 9) {
       return tr('Рақами телефон бояд на камтар аз 9 рақам бошад');
     }
     return null;
@@ -1755,6 +1771,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       focusNode: _phoneFocus,
                       validator: _validatePhone,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(9),
+                      ],
                       scrollPadding: const EdgeInsets.only(bottom: 120),
                       style: _registrationValueStyle(scale),
                       decoration: _registrationInputDecoration(scale),
@@ -2620,8 +2640,6 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
               onChanged: (value) => setState(() => _query = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText:
-                    tr('Нарх (сомонӣ)'),
                 prefixIcon: const Icon(AppIcons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -2855,8 +2873,6 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
             child: TextField(
               onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
-                hintText:
-                    tr('Нарх (сомонӣ)'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: dkBg(Color(0xFFF4F6F9)),

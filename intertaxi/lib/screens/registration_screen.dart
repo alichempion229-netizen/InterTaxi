@@ -274,13 +274,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           SizedBox(height: AppConstants.fieldSpacing),
                           _GlassTextField(
                             label: 'Рақами телефон',
-                            hintText: 'Масалан: +992 90 123 45 67',
+                            hintText: 'Масалан: 901234567',
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             validator: _validatePhone,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(15),
+                              LengthLimitingTextInputFormatter(9),
                             ],
                             textInputAction: TextInputAction.done,
                           ),
