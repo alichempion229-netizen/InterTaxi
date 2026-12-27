@@ -23,7 +23,7 @@ import uuid
 import warnings
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import Flask, request, render_template_string, send_from_directory, send_file, g, Response
+from flask import Flask, request, render_template, render_template_string, send_from_directory, send_file, g, Response
 from flask_cors import CORS
 from dotenv import load_dotenv
 from flask_socketio import SocketIO, emit, join_room
@@ -363,23 +363,51 @@ def _firebase_uid_from_request():
         return None, ({'ok': False, 'error': 'Иҷозат нест'}, 401)
 
 
+def _firebase_admin_ready():
+    """Start the Firebase Admin SDK. False without a service account."""
+    import firebase_admin
+    from firebase_admin import credentials
+
+    try:
+        firebase_admin.get_app()
+    except ValueError:
+        service_account = os.environ.get('FIREBASE_SERVICE_ACCOUNT_JSON', '').strip()
+        if not service_account:
+            return False
+        firebase_admin.initialize_app(
+            credentials.Certificate(json.loads(service_account))
+        )
+    return True
+
+
+def _delete_firebase_user(uid):
+    """Delete the sign-in account. True when it no longer exists."""
+    try:
+        if not _firebase_admin_ready():
+            return False
+        from firebase_admin import auth
+
+        try:
+            auth.delete_user(uid)
+        except auth.UserNotFoundError:
+            pass
+        return True
+    except Exception as error:
+        logger.warning(
+            'Could not delete a Firebase user (error type: %s).', type(error).__name__,
+        )
+        return False
+
+
 def send_push(user_id, title, body, data=None):
     profile = db.session.get(UserProfile, str(user_id)) if user_id else None
     if profile is None or not profile.push_token:
         return False
     try:
-        import firebase_admin
-        from firebase_admin import credentials, messaging
+        if not _firebase_admin_ready():
+            return False
+        from firebase_admin import messaging
 
-        try:
-            firebase_admin.get_app()
-        except ValueError:
-            service_account = os.environ.get('FIREBASE_SERVICE_ACCOUNT_JSON', '').strip()
-            if not service_account:
-                return False
-            firebase_admin.initialize_app(
-                credentials.Certificate(json.loads(service_account))
-            )
         messaging.send(messaging.Message(
             token=profile.push_token,
             notification=messaging.Notification(title=title, body=body),
@@ -882,6 +910,38 @@ def reject_admin_verification(verification_id):
     return _review_verification(verification_id, 'rejected', reason)
 
 
+def _delete_user_records(uid, actor_id):
+    """Delete what is kept about a user as a driver, and their profile.
+
+    The caller commits. Returns the verification images and the avatar files
+    that are left to remove.
+    """
+    image_keys = []
+    for verification in DriverVerification.query.filter_by(driver_id=uid).all():
+        image_keys += [verification.document_image_key, verification.selfie_image_key]
+        db.session.add(VerificationAuditLog(
+            verification_id=verification.id, actor_admin_id=actor_id,
+            action='deleted',
+        ))
+        db.session.delete(verification)
+    for model in (DriverNotification, VerificationSubmissionAttempt, Review):
+        model.query.filter_by(driver_id=uid).delete()
+    Earning.query.filter_by(owner_uid=uid).delete()
+    avatar_names = [
+        name for (name,) in db.session.query(AvatarImage.filename).filter_by(uid=uid)
+    ]
+    AvatarImage.query.filter_by(uid=uid).delete()
+    UserProfile.query.filter_by(uid=uid).delete()
+    return image_keys, avatar_names
+
+
+def _remove_upload(folder, name):
+    try:
+        os.remove(os.path.join(UPLOAD_ROOT, folder, name))
+    except OSError:
+        pass
+
+
 @app.route('/api/admin/drivers/<driver_id>', methods=['DELETE'])
 @require_admin
 def delete_admin_driver(driver_id):
@@ -890,8 +950,7 @@ def delete_admin_driver(driver_id):
     The next time the driver opens the app they are unverified, so they must
     send the document and the selfie again. The audit log is kept.
     """
-    verifications = DriverVerification.query.filter_by(driver_id=driver_id).all()
-    if not verifications:
+    if DriverVerification.query.filter_by(driver_id=driver_id).first() is None:
         return _api_error('NOT_FOUND', 'Driver not found.', 404)
 
     # Before the profile, which holds the address for notifications, is gone.
@@ -903,33 +962,143 @@ def delete_admin_driver(driver_id):
     for trip in Trip.query.filter_by(owner_uid=driver_id).all():
         _delete_trip(trip)
 
-    image_keys = []
-    for verification in verifications:
-        image_keys += [verification.document_image_key, verification.selfie_image_key]
-        db.session.add(VerificationAuditLog(
-            verification_id=verification.id, actor_admin_id=g.admin_account.id,
-            action='deleted',
-        ))
-        db.session.delete(verification)
-    for model in (DriverNotification, VerificationSubmissionAttempt, Review):
-        model.query.filter_by(driver_id=driver_id).delete()
-    Earning.query.filter_by(owner_uid=driver_id).delete()
-    avatar_names = [
-        name for (name,) in db.session.query(AvatarImage.filename).filter_by(uid=driver_id)
-    ]
-    AvatarImage.query.filter_by(uid=driver_id).delete()
-    UserProfile.query.filter_by(uid=driver_id).delete()
+    image_keys, avatar_names = _delete_user_records(driver_id, g.admin_account.id)
     db.session.commit()
 
     # Files go last: if the database fails, the driver stays complete.
     for key in image_keys:
         _delete_verification_image(key)
     for name in avatar_names:
-        try:
-            os.remove(os.path.join(UPLOAD_ROOT, 'avatars', name))
-        except OSError:
-            pass
+        _remove_upload('avatars', name)
     return {'ok': True}, 200
+
+
+def _last_nine_digits(phone):
+    return ''.join(filter(str.isdigit, str(phone or '')))[-9:]
+
+
+def _delete_passenger_bookings(uid):
+    """Remove a passenger's bookings and give back seats of trips to come.
+
+    The caller commits. Returns the trips that got seats back.
+    """
+    freed_trips = {}
+    for booking in Booking.query.filter_by(passenger_uid=uid).all():
+        Review.query.filter_by(booking_id=booking.id).delete()
+        trip = Trip.query.filter_by(id=booking.trip_id).with_for_update().first()
+        if (booking.status == 'approved' and trip is not None
+                and trip.status in {'active', 'booked'}):
+            if trip.started_at is not None:
+                # The passenger is on the way: the driver's earnings still
+                # need the seats, but not who sits there.
+                booking.passenger_uid = None
+                booking.passenger_name = ''
+                booking.passenger_phone = ''
+                continue
+            trip.available_seats += booking.requested_seats
+            trip.status = 'active'
+            freed_trips[trip.id] = trip
+        db.session.delete(booking)
+
+    # Bookings from before accounts were stored carry only a phone number.
+    profile = db.session.get(UserProfile, uid)
+    phone = _last_nine_digits(profile.phone if profile else '')
+    if len(phone) == 9:
+        for booking in Booking.query.filter(
+                Booking.passenger_uid.is_(None), Booking.passenger_phone != ''):
+            if _last_nine_digits(booking.passenger_phone) == phone:
+                booking.passenger_name = ''
+                booking.passenger_phone = ''
+    return list(freed_trips.values())
+
+
+def _delete_unused_car_images():
+    """Delete car photos that no trip shows any more. The caller commits."""
+    columns = (
+        Trip.car_photo_front, Trip.car_photo_rear, Trip.car_photo_side,
+        Trip.car_thumb_front, Trip.car_thumb_rear, Trip.car_thumb_side,
+    )
+    used = {
+        path.rsplit('/', 1)[-1]
+        for row in db.session.query(*columns).all() for path in row if path
+    }
+    unused = [
+        name for (name,) in db.session.query(CarImage.filename) if name not in used
+    ]
+    for name in unused:
+        CarImage.query.filter_by(filename=name).delete()
+    return unused
+
+
+@app.route('/api/users/<user_id>', methods=['DELETE'])
+def delete_own_account(user_id):
+    """Delete the caller's account and everything kept about them.
+
+    It is safe to call again after a failure. The admin audit log keeps the
+    decision on a verification, without a name, phone or picture.
+    """
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    if owner_uid != user_id:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
+
+    # The documents go first: once their records are gone nobody could find
+    # them again.
+    try:
+        for verification in DriverVerification.query.filter_by(driver_id=user_id).all():
+            for key in (verification.document_image_key, verification.selfie_image_key):
+                _verification_storage().delete(key)
+    except Exception as error:
+        logger.error(
+            'Account deletion stopped: verification storage failed (error type: %s).',
+            type(error).__name__,
+        )
+        return {'ok': False, 'error': 'Ҳисоб нест нашуд. Баъдтар аз нав кӯшиш кунед.'}, 503
+
+    for trip in Trip.query.filter_by(owner_uid=user_id).all():
+        trip_id = trip.id
+        _delete_trip(trip)
+        # Photos saved by older server versions.
+        folder = trip_id.replace('/', '_').replace('\\', '_')
+        shutil.rmtree(os.path.join(UPLOAD_ROOT, f'trip_{folder}'), ignore_errors=True)
+    Booking.query.filter_by(driver_id=user_id).update(
+        {'driver_id': '', 'driver_message': ''}
+    )
+    freed_trips = _delete_passenger_bookings(user_id)
+    _, avatar_names = _delete_user_records(user_id, 'account-owner')
+    car_names = _delete_unused_car_images()
+    db.session.commit()
+
+    for name in avatar_names:
+        _remove_upload('avatars', name)
+    for name in car_names:
+        _remove_upload('cars', name)
+    for trip in freed_trips:
+        socketio.emit('trip_updated', trip.to_dict())
+        send_push(
+            trip.owner_uid, 'Мусофир сафарро бекор кард',
+            'Ҷойи ӯ дар сафари шумо холӣ шуд.',
+            {'type': 'alert', 'event': 'booking_cancelled'},
+        )
+    logger.info('An account was deleted by its owner.')
+    return {'ok': True, 'firebase_user_deleted': _delete_firebase_user(user_id)}, 200
+
+
+@app.route('/delete-account', methods=['GET'])
+def delete_account_page():
+    """The public page Google Play links to for account deletion."""
+    project_id = os.environ.get('FIREBASE_PROJECT_ID', 'intertaxi-5b711')
+    api_key = os.environ.get('FIREBASE_WEB_API_KEY', '').strip()
+    return render_template(
+        'delete_account.html',
+        firebase_config={
+            'apiKey': api_key,
+            'authDomain': f'{project_id}.firebaseapp.com',
+            'projectId': project_id,
+        } if api_key else None,
+        support_email=os.environ.get('SUPPORT_EMAIL', '').strip(),
+    )
 
 
 # ---------------------------------------------------------------------------

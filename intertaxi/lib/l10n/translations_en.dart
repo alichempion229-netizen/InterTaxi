@@ -491,4 +491,11 @@ const Map<String, String> englishTranslations = {
   'Намуди барнома': 'Appearance',
   'Равшан': 'Light',
   'Торик': 'Dark',
+  'Нест кардани ҳисоб': 'Delete account',
+  'Ҳисобро нест мекунед?': 'Delete your account?',
+  'Профил, аксҳо, ҳуҷҷатҳо, сафарҳо, бронҳо ва таърихи даромади шумо барои ҳамеша нест мешаванд. Онҳоро барқарор кардан мумкин нест.': 'Your profile, photos, documents, trips, bookings and earnings history will be deleted forever. They cannot be restored.',
+  'Ҳисоб нест мешавад…': 'Deleting the account…',
+  'Ҳисоб нест нашуд': 'The account was not deleted',
+  'Ҳисоб нест нашуд. Интернетро санҷед ва аз нав кӯшиш кунед.': 'The account was not deleted. Check your internet and try again.',
+  'Маълумот нест шуд, аммо ҳисоби воридшавӣ боқӣ монд. Аз нав кӯшиш кунед.': 'Your data was deleted, but the sign-in account is still there. Please try again.',
 };

@@ -48,6 +48,7 @@ import 'models/intertaxi_models.dart'
         deleteDriverTripHistory,
         loadOrders,
         saveDriverTripHistory;
+import 'services/account_deletion.dart';
 import 'services/api_service.dart';
 import 'services/driver_car_info.dart';
 import 'services/socket_service.dart';
@@ -56,6 +57,7 @@ import 'services/push_notification_service.dart';
 import 'services/user_role.dart';
 import 'widgets/chroma_key_image.dart';
 import 'widgets/app_bottom_nav.dart';
+import 'widgets/delete_account_tile.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
 import 'widgets/pickup_choice_dialog.dart';
@@ -167,6 +169,7 @@ Future<void> main() async {
   PushNotificationService.onVerificationNotificationTap =
       _openVerificationFromNotification;
   PushNotificationService.onBookingNotificationTap = _openDriverBookingMessages;
+  AccountDeletion.onDeleted = _restartFromSplash;
   await splashBackgroundPreload;
   try {
     await AppLocalizations.load();
@@ -622,6 +625,15 @@ void _openDriverHome(String name, String phone) {
       DriverHomeScreen(driverName: name, driverPhone: phone),
     );
   }());
+}
+
+void _restartFromSplash() {
+  _driverVerificationGateOpen = false;
+  _startupNavigationCommitted = false;
+  _appNavigatorKey.currentState?.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
+    (_) => false,
+  );
 }
 
 Future<void> _resetInAppState() async {
@@ -9650,6 +9662,14 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                const SettingsEntrance(
+                  order: 4,
+                  child: NeonFrame(
+                    radius: 24,
+                    child: SettingsCard(children: [DeleteAccountTile()]),
                   ),
                 ),
               ],

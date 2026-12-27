@@ -12,7 +12,7 @@ InterTaxi is a taxi-ordering app for Tajikistan:
 Repository layout (git root is `intertaxii/`):
 - `AGENTS.md` — mandatory rules for every task.
 - `intertaxi/` — Flutter app (`pubspec.yaml`, `lib/`, `test/`, `android/`, `ios/`, `web/`, `windows/`, …).
-- `backend/` — Flask app: `app.py`, `models.py`, `storage.py`, `requirements.txt`, `test_*.py`, `admin_panel/`, `.env.example`.
+- `backend/` — Flask app: `app.py`, `models.py`, `storage.py`, `requirements.txt`, `test_*.py`, `admin_panel/`, `templates/` (public pages), `.env.example`.
 - `.github/workflows/backend-tests.yml` — CI for the backend only.
 - Untracked clutter at the root (`*_routes.txt`, `analyze_*.txt`, `*_backup/` folders, `intertaxi/.dart-local/`). Do not delete or commit these unless asked.
 
@@ -79,7 +79,7 @@ Repository layout (git root is `intertaxii/`):
 ## 7. Testing requirements
 
 - **Flutter:** `cd intertaxi && flutter analyze` and `flutter test` must pass before a task is done. Existing tests in `intertaxi/test/` cover nav, dark theme, driver/passenger home, localization, route metrics, splash, snow overlay, pickup choice, user role, first setup. Add widget tests for new UI, unit tests for pure logic.
-- **Backend:** same command CI runs: `python -m unittest discover -s backend -p "test_*.py" -v` (run from the repo root). Test files: `backend/test_admin_panel.py`, `test_avatars.py`, `test_driver_verification.py`, `test_passenger_features.py`, `test_start_trip.py`.
+- **Backend:** same command CI runs: `python -m unittest discover -s backend -p "test_*.py" -v` (run from the repo root). Test files: `backend/test_admin_panel.py`, `test_avatars.py`, `test_bugfixes.py`, `test_delete_account.py`, `test_delete_driver.py`, `test_driver_verification.py`, `test_passenger_features.py`, `test_start_trip.py`.
 - Regression check: after any change, run the tests that touch the changed screen or endpoint, not just the new ones.
 - Do not commit files that fail `flutter analyze` with new errors you caused.
 

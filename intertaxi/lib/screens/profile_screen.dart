@@ -19,6 +19,7 @@ import '../models/intertaxi_models.dart';
 import '../screens/driver_earnings_screen.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/city_selection_modal.dart';
+import '../widgets/delete_account_tile.dart';
 import '../widgets/profile_edit_sheet.dart';
 
 /// InterTaxi Profile Screen
@@ -1518,6 +1519,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                             ),
                           ),
                         ),
+                        const DeleteAccountTile(),
                       ],
                     )),
                   ),

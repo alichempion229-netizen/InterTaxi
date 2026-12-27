@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Нест кардани ҳисоб — InterTaxi</title>
+  <style>
+    :root { --blue: #0066ff; --ink: #0b1b3a; --muted: #52637d; --line: #dfe7f3; --red: #c62f33; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f8ff; color: var(--ink); font: 16px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: min(680px, 100% - 32px); margin: 32px auto 56px; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; text-wrap: balance; }
+    h2 { margin: 0 0 8px; font-size: 19px; }
+    p, ul, ol { margin: 0 0 12px; }
+    li { margin-bottom: 4px; }
+    .brand { margin-bottom: 20px; font-weight: 800; font-size: 20px; }
+    .brand span { color: var(--blue); }
+    section { margin-top: 16px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 20px; }
+    .muted { color: var(--muted); }
+    button { width: 100%; min-height: 50px; padding: 12px 18px; border: 0; border-radius: 16px; background: var(--blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button.danger { background: var(--red); }
+    button:disabled { opacity: .55; cursor: default; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #0066ff66; outline-offset: 2px; }
+    label { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
+    input[type=checkbox] { width: 22px; height: 22px; flex: none; margin: 1px 0 0; }
+    #status { margin: 12px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    #status:empty { display: none; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">Inter<span>Taxi</span></div>
+  <h1>Нест кардани ҳисоб</h1>
+  <p class="muted">Дар ин ҷо шумо метавонед ҳисоби InterTaxi ва маълумоти худро нест кунед.</p>
+
+  {% if firebase_config %}
+  <section>
+    <h2>Нест кардан дар ин саҳифа</h2>
+    <div id="step-sign-in">
+      <p>Бо ҳамон ҳисоби Google, ки дар барнома истифода мебаред, ворид шавед.</p>
+      <button id="sign-in" type="button">Воридшавӣ бо Google</button>
+    </div>
+    <div id="step-delete" hidden>
+      <p>Шумо ворид шудед: <strong id="account"></strong></p>
+      <label><input id="agree" type="checkbox"> <span>Ман мефаҳмам, ки маълумот барнамегардад.</span></label>
+      <button id="delete" class="danger" type="button" disabled>Ҳисобро нест кардан</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Нест кардан дар барнома</h2>
+    <ol>
+      <li>InterTaxi-ро кушоед ва ворид шавед.</li>
+      <li>«Профил», баъд «Танзимот»-ро кушоед.</li>
+      <li>«Нест кардани ҳисоб»-ро пахш ва тасдиқ кунед.</li>
+    </ol>
+    {% if support_email %}
+    <p>Агар ворид шуда натавонед, ба <a href="mailto:{{ support_email }}">{{ support_email }}</a> нависед.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Чӣ нест мешавад</h2>
+    <ul>
+      <li>ном, рақами телефон, соли таваллуд, ҷинс ва акси профил;</li>
+      <li>ҳуҷҷатҳо ва селфи барои тасдиқи ронанда;</li>
+      <li>сафарҳо, аксҳои мошин, бронҳо, паёмҳо, баҳоҳо ва таърихи даромад;</li>
+      <li>ҳисоби воридшавӣ ба InterTaxi. Ҳисоби Google-и шумо боқӣ мемонад.</li>
+    </ul>
+    <h2>Чӣ боқӣ мемонад</h2>
+    <p>Барои амният сабти қарори администратор дар бораи тасдиқи ронанда мемонад, бе ном, телефон ва акс. Агар сафари шумо ҳоло дар роҳ бошад, шумораи ҷойҳо бе маълумоти шумо мемонад.</p>
+  </section>
+
+  <section lang="en">
+    <h2>Delete your account</h2>
+    <p>This page deletes your InterTaxi account and its data.
+      {% if firebase_config %}Sign in above with the Google account you use in the app and confirm.{% endif %}
+      In the app, open Profile, then Settings, then “Delete account”.
+      {% if support_email %}If you cannot sign in, write to <a href="mailto:{{ support_email }}">{{ support_email }}</a>.{% endif %}</p>
+    <p>Deleted: name, phone, birth year, gender, profile picture, driver documents and selfie, trips, car photos, bookings, messages, reviews, earnings and the InterTaxi sign-in. Your Google account is not affected.</p>
+    <p>Kept for security: the administrator’s decision on a driver verification, without a name, phone or picture. If you are on a trip right now, the number of seats is kept without your details.</p>
+  </section>
+</main>
+
+{% if firebase_config %}
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import {
+    getAuth, GoogleAuthProvider, signInWithPopup, deleteUser, inMemoryPersistence, setPersistence,
+  } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+  const auth = getAuth(initializeApp({{ firebase_config | tojson }}));
+  const byId = (id) => document.getElementById(id);
+  const say = (text) => { byId('status').textContent = text; };
+  // Nothing stays signed in on a shared computer.
+  const ready = setPersistence(auth, inMemoryPersistence);
+
+  byId('sign-in').addEventListener('click', async () => {
+    say('');
+    try {
+      await ready;
+      const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
+      byId('account').textContent = user.email || user.displayName || user.uid;
+      byId('step-sign-in').hidden = true;
+      byId('step-delete').hidden = false;
+    } catch (error) {
+      if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
+      say('Воридшавӣ нашуд. Аз нав кӯшиш кунед.');
+    }
+  });
+
+  byId('agree').addEventListener('change', (event) => {
+    byId('delete').disabled = !event.target.checked;
+  });
+
+  byId('delete').addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    byId('delete').disabled = true;
+    byId('agree').disabled = true;
+    say('Интизор шавед…');
+    try {
+      const response = await fetch(`/api/users/${encodeURIComponent(user.uid)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${await user.getIdToken(true)}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error('deletion failed');
+      if (!result.firebase_user_deleted) await deleteUser(user);
+      byId('step-delete').hidden = true;
+      say('Ҳисоб ва маълумоти шумо нест шуд.');
+    } catch (error) {
+      byId('agree').disabled = false;
+      byId('delete').disabled = false;
+      say('Ҳисоб пурра нест нашуд. Аз нав кӯшиш кунед.');
+    }
+  });
+</script>
+{% endif %}
+</body>
+</html>

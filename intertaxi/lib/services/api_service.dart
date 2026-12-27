@@ -770,6 +770,36 @@ class ApiService {
     } catch (_) {}
   }
 
+  /// Deletes the signed-in account and its data on the server.
+  static Future<Map<String, dynamic>> deleteAccount() async {
+    try {
+      final headers = await _freshAuthenticatedHeaders();
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (headers == null || uid == null) {
+        return {'ok': false, 'error': _firebaseAuthErrorMessage};
+      }
+      final base = await resolveBaseUrl();
+      // The free server may need most of a minute to wake up.
+      final response = await http
+          .delete(
+            Uri.parse('$base/api/users/${Uri.encodeComponent(uid)}'),
+            headers: headers..remove('Content-Type'),
+          )
+          .timeout(const Duration(seconds: 90));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      debugPrint('[ApiService] account deletion: ${response.statusCode}');
+    } catch (error) {
+      debugPrint('[ApiService] account deletion failed: $error');
+    }
+    return {
+      'ok': false,
+      'error': tr('Ҳисоб нест нашуд. Интернетро санҷед ва аз нав кӯшиш кунед.'),
+    };
+  }
+
   static Future<bool> deleteDriverEarning({required String tripId}) async {
     try {
       final base = await resolveBaseUrl();
