@@ -12,10 +12,11 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "intertaxi/phone")
             .setMethodCallHandler { call, result ->
-                if (call.method == "dial") {
-                    result.success(openDialer(call.arguments as? String ?: ""))
-                } else {
-                    result.notImplemented()
+                val argument = call.arguments as? String ?: ""
+                when (call.method) {
+                    "dial" -> result.success(openDialer(argument))
+                    "openUrl" -> result.success(openBrowser(argument))
+                    else -> result.notImplemented()
                 }
             }
     }
@@ -26,6 +27,17 @@ class MainActivity : FlutterActivity() {
         if (number.isEmpty()) return false
         return try {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    private fun openBrowser(address: String): Boolean {
+        val uri = Uri.parse(address)
+        if (uri.scheme != "https" && uri.scheme != "http") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
             true
         } catch (_: ActivityNotFoundException) {
             false

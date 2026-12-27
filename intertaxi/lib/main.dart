@@ -58,6 +58,7 @@ import 'services/user_role.dart';
 import 'widgets/chroma_key_image.dart';
 import 'widgets/app_bottom_nav.dart';
 import 'widgets/delete_account_tile.dart';
+import 'widgets/privacy_policy_tile.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
 import 'widgets/pickup_choice_dialog.dart';
@@ -9669,7 +9670,7 @@ class SettingsScreen extends StatelessWidget {
                   order: 4,
                   child: NeonFrame(
                     radius: 24,
-                    child: SettingsCard(children: [DeleteAccountTile()]),
+                    child: SettingsCard(children: [PrivacyPolicyTile(), DeleteAccountTile()]),
                   ),
                 ),
               ],

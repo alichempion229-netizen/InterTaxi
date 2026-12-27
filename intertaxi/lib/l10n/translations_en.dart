@@ -498,4 +498,5 @@ const Map<String, String> englishTranslations = {
   'Ҳисоб нест нашуд': 'The account was not deleted',
   'Ҳисоб нест нашуд. Интернетро санҷед ва аз нав кӯшиш кунед.': 'The account was not deleted. Check your internet and try again.',
   'Маълумот нест шуд, аммо ҳисоби воридшавӣ боқӣ монд. Аз нав кӯшиш кунед.': 'Your data was deleted, but the sign-in account is still there. Please try again.',
+  'Сиёсати махфият': 'Privacy policy',
 };

@@ -1101,6 +1101,16 @@ def delete_account_page():
     )
 
 
+@app.route('/privacy', methods=['GET'])
+def privacy_page():
+    """The public privacy policy. Update it when the app collects new data."""
+    return render_template(
+        'privacy.html',
+        developer_name=os.environ.get('DEVELOPER_NAME', '').strip(),
+        support_email=os.environ.get('SUPPORT_EMAIL', '').strip(),
+    )
+
+
 # ---------------------------------------------------------------------------
 # REST endpoints
 # ---------------------------------------------------------------------------

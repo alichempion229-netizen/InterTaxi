@@ -20,6 +20,7 @@ import '../screens/driver_earnings_screen.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/city_selection_modal.dart';
 import '../widgets/delete_account_tile.dart';
+import '../widgets/privacy_policy_tile.dart';
 import '../widgets/profile_edit_sheet.dart';
 
 /// InterTaxi Profile Screen
@@ -1504,6 +1505,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     order: 2,
                     child: NeonFrame(radius: 24, child: SettingsCard(
                       children: [
+                        const PrivacyPolicyTile(),
                         ListTile(
                           onTap: _logout,
                           leading: Icon(
