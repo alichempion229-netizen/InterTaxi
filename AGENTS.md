@@ -49,3 +49,12 @@
 - Do not show choice buttons.
 - Ask only before a push, before deleting files or data, or before anything that affects the live server.
 - This section wins over any other rule here that says to ask.
+
+## Dark theme look (keep it)
+- Neon (glow and bright outline) only on the bottom navigation panel.
+- No outlines or coloured glows on cards and labels. Separate them with navy shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
+- Accents and background patterns are gold/yellow, not blue.
+- Do not change the light theme for dark-theme tasks.
+
+## Save tokens
+- Do not take or show "before" screenshots or pictures before making a change. Make the change first.
