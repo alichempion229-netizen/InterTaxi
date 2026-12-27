@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,25 +77,12 @@ class AppBottomNav extends StatelessWidget {
               final slotWidth = constraints.maxWidth / items.length;
               return Stack(
                 children: [
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    left: slotWidth * safeIndex + (slotWidth - circleSize) / 2,
-                    top: circleTop,
-                    width: circleSize,
-                    height: circleSize,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: dkBg(Color(0xFF1E5BFF)),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x661E5BFF),
-                            blurRadius: 14,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
+                  Positioned.fill(
+                    child: _SwimmingButton(
+                      index: safeIndex,
+                      slotWidth: slotWidth,
+                      size: circleSize,
+                      top: circleTop,
                     ),
                   ),
                   Row(
@@ -121,6 +110,127 @@ class AppBottomNav extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The round button behind the selected icon. It swims to the next tab: its
+/// front edge runs ahead, the back edge catches up, and it bobs on the way.
+class _SwimmingButton extends StatefulWidget {
+  const _SwimmingButton({
+    required this.index,
+    required this.slotWidth,
+    required this.size,
+    required this.top,
+  });
+
+  final int index;
+  final double slotWidth;
+  final double size;
+  final double top;
+
+  @override
+  State<_SwimmingButton> createState() => _SwimmingButtonState();
+}
+
+class _SwimmingButtonState extends State<_SwimmingButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _swim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 460),
+    value: 1,
+  );
+
+  /// The button's edges when the last swim started, counted in tabs.
+  late double _fromLeft = widget.index.toDouble();
+  late double _fromRight = widget.index.toDouble();
+  late int _target = widget.index;
+
+  @override
+  void didUpdateWidget(_SwimmingButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index == _target) return;
+    final edges = _edges();
+    _fromLeft = edges.left;
+    _fromRight = edges.right;
+    _target = widget.index;
+    _swim.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _swim.dispose();
+    super.dispose();
+  }
+
+  ({double left, double right}) _edges() {
+    final front = Curves.easeOutCubic.transform(_swim.value);
+    final back = Curves.easeInOutCubic.transform(_swim.value);
+    final movingRight = _target > _fromLeft;
+    return (
+      left: _fromLeft + (_target - _fromLeft) * (movingRight ? back : front),
+      right: _fromRight + (_target - _fromRight) * (movingRight ? front : back),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _swim,
+      builder: (context, _) {
+        final t = _swim.value;
+        final edges = _edges();
+        final stretch = (edges.right - edges.left) * widget.slotWidth;
+        // A stretched button gets thinner, like a swimmer.
+        final squeeze = min(12.0, stretch / widget.slotWidth * 14);
+        final bob = sin(t * pi * 3) * 5 * (1 - t);
+        final start =
+            edges.left * widget.slotWidth +
+            (widget.slotWidth - widget.size) / 2;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Two drops trail behind while it swims.
+            if (t < 1)
+              for (final (distance, radius) in const [(10.0, 4.0), (20.0, 2.5)])
+                Positioned(
+                  left: _target > _fromLeft
+                      ? start - distance
+                      : start + widget.size + stretch + distance - radius * 2,
+                  top: widget.top + widget.size / 2 - radius - bob,
+                  width: radius * 2,
+                  height: radius * 2,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: dkBg(
+                        const Color(0xFF1E5BFF),
+                      ).withValues(alpha: 0.45 * (1 - t)),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            Positioned(
+              left: start,
+              top: widget.top + squeeze / 2 + bob,
+              width: widget.size + stretch,
+              height: widget.size - squeeze,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: dkBg(const Color(0xFF1E5BFF)),
+                  borderRadius: BorderRadius.circular(widget.size),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x661E5BFF),
+                      blurRadius: 14,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
