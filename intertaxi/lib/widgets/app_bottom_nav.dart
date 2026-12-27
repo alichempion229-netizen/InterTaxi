@@ -137,7 +137,7 @@ class _SwimmingButtonState extends State<_SwimmingButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _swim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 300),
     value: 1,
   );
 
