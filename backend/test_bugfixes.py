@@ -198,6 +198,45 @@ class BugFixTests(unittest.TestCase):
             }
         self.assertLessEqual(set(names), columns)
 
+    # --- driver earnings ---
+
+    def finish_trip(self):
+        self.client.post('/api/trips/trip-1/start', headers=self.headers(DRIVER))
+        response = self.client.post(
+            '/api/trips/trip-1/complete', headers=self.headers(DRIVER),
+        )
+        self.assertEqual(response.status_code, 200, response.get_json())
+        return response.get_json()
+
+    def earnings(self):
+        return self.client.get(
+            '/api/earnings?period=all', headers=self.headers(DRIVER),
+        ).get_json()
+
+    def test_earnings_count_only_approved_seats(self):
+        with backend.app.app_context():
+            trip = backend.db.session.get(backend.Trip, 'trip-1')
+            trip.price, trip.available_seats = 100, 6
+            backend.db.session.commit()
+        self.decide(self.book(seats=3))
+        self.decide(self.book('passenger-b', '900000002', seats=2), 'rejected')
+        self.book('passenger-c', '900000003', seats=1)  # never answered
+
+        done = self.finish_trip()
+        self.assertEqual((done['seats'], done['amount'], done['earnings']), (3, 300, 300))
+        earned = self.earnings()
+        self.assertEqual(earned['total'], 300)
+        self.assertEqual(earned['trips'][0]['seats'], 3)
+
+    def test_an_empty_trip_earns_nothing(self):
+        self.assertEqual(self.finish_trip()['amount'], 0)
+        self.assertEqual(self.earnings()['total'], 0)
+
+    def test_clearing_messages_does_not_change_earnings(self):
+        self.decide(self.book(seats=2))
+        self.clear(DRIVER, 'driver_id=me')
+        self.assertEqual(self.finish_trip()['amount'], 20)
+
     # --- past trips ---
 
     def add_trips(self):
