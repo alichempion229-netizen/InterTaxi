@@ -10,7 +10,7 @@ void main() {
 
     test('rounds duration before splitting hours and minutes', () {
       expect(formatRouteDuration(59 * 60 + 59), '1 соат');
-      expect(formatRouteDuration(3 * 3600 + 42 * 60), '3 соат 42 дақиқа');
+      expect(formatRouteDuration(3 * 3600 + 42 * 60), '3 соат 42 дақ');
     });
   });
 
@@ -41,7 +41,7 @@ void main() {
     expect(metrics.durationSeconds, 13500);
     expect(metrics.distanceMeters, greaterThanOrEqualTo(directDistance));
     expect(formatRouteDistance(metrics.distanceMeters), '201 км');
-    expect(formatRouteDuration(metrics.durationSeconds), '3 соат 45 дақиқа');
+    expect(formatRouteDuration(metrics.durationSeconds), '3 соат 45 дақ');
   });
 
   test('fallback labels a realistic estimate above straight-line distance', () {

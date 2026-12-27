@@ -7229,15 +7229,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
   static const _cameraPauseDuration = Duration(seconds: 1);
   final _mapController = MapController();
   final Future<FileCacheStore> _tileCacheStore = MapTileCache.store;
-  late final AnimationController _cameraAnimationController =
-      AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1100),
-      );
-  late final AnimationController _routeDrawController = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 5),
-  );
+  late final AnimationController _cameraAnimationController;
+  late final AnimationController _routeDrawController;
   final _searchController = TextEditingController();
   double _zoom = 13;
   LatLng _selectedLocation = _initialLocation;
@@ -7284,6 +7277,16 @@ class _RouteMapTabState extends State<_RouteMapTab>
   @override
   void initState() {
     super.initState();
+    // Created here, not on first use: dispose() may be the first use, and a
+    // controller cannot be created while the screen is closing.
+    _cameraAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    _routeDrawController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 5),
+    );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
@@ -7314,6 +7317,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
 
   Future<void> _loadActiveRoute() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final tripId = prefs.getString('active_trip_id');
     final started = prefs.getBool('trip_started') ?? false;
     if (tripId == null || !started) {
