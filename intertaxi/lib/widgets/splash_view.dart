@@ -58,28 +58,14 @@ class SplashView extends StatelessWidget {
                         opacity: logoAnimation,
                         child: ScaleTransition(
                           scale: Tween<double>(begin: 0.88, end: 1).animate(logoAnimation),
-                          child: Stack(
-                            // The cap sticks out over the corner of the logo.
-                            clipBehavior: Clip.none,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(iconSize * 0.22),
-                                child: Image.asset(
-                                  'assets/icon.png',
-                                  width: iconSize,
-                                  height: iconSize,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              Positioned(
-                                top: -iconSize * 0.32,
-                                left: -iconSize * 0.16,
-                                child: Transform.rotate(
-                                  angle: -0.22,
-                                  child: NewYearHat(width: iconSize * 0.72),
-                                ),
-                              ),
-                            ],
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(iconSize * 0.22),
+                            child: Image.asset(
+                              'assets/icon.png',
+                              width: iconSize,
+                              height: iconSize,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                       ),

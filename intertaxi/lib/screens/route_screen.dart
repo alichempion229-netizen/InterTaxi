@@ -13,6 +13,7 @@ import 'package:latlong2/latlong.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 import '../widgets/map_credit.dart';
+import '../widgets/snow_overlay.dart';
 import '../data/tajik_location_coordinates.dart';
 import '../utils/route_metrics.dart';
 import '../utils/route_strings.dart';
@@ -522,6 +523,8 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ],
         ),
+        // On top of the map itself; the cards stay clear of it.
+        const Positioned.fill(child: SnowLayer()),
         if (_isLoadingRoute)
           const Positioned(
             top: 18,

@@ -1,5 +1,6 @@
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
+import 'package:intertaxi/widgets/theme_reveal.dart';
 import 'package:intertaxi/constants/app_constants.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
@@ -565,9 +566,12 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
           },
         ),
       ),
-      builder: (context, child) => ColoredBox(
-        color: dkBg(LightGlassColors.bgLight1),
-        child: child ?? const SizedBox.shrink(),
+      // Above the navigator, so the change of look covers pop-ups too.
+      builder: (context, child) => ThemeReveal(
+        child: ColoredBox(
+          color: dkBg(LightGlassColors.bgLight1),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: const SplashScreen(),
     );
@@ -8152,6 +8156,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
             );
           },
         ),
+        // On top of the map itself; the panels below stay clear of it.
+        const Positioned.fill(child: SnowLayer()),
         Positioned(top: 18, right: 16, child: _buildSpeedIndicator()),
         if (_searchResults.isNotEmpty || _searchError != null)
           Positioned(

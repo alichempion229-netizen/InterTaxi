@@ -38,7 +38,7 @@ void main() {
     expect(find.byType(SnowCappedText), paints..paragraph()..path());
   });
 
-  testWidgets('the loading screen wears the cap and the snow', (tester) async {
+  testWidgets('the loading screen has snow on the name and no cap', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -52,7 +52,6 @@ void main() {
       ),
     );
 
-    expect(find.byType(NewYearHat), findsOneWidget);
     expect(find.byType(SnowCappedText), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

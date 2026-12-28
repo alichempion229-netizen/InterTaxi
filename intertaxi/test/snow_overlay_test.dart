@@ -34,6 +34,14 @@ void main() {
     );
   });
 
+  testWidgets('the flakes have arms, with small specks among them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SnowLayer()));
+
+    expect(_snow, paints..path()..circle());
+  });
+
   testWidgets('snow lets taps through', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
