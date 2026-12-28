@@ -347,10 +347,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   void initState() {
     super.initState();
 
-    _fromCity = 'Душанбе';
-
-    _toCity = 'Кӯлоб';
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
@@ -1545,9 +1541,19 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// (fromCity → toCity) showing interactive map, markers, and route summary.
 
   Widget _buildMapTab() {
-    final fromCity = _fromCity ?? 'Душанбе';
+    final fromCity = _fromCity;
 
-    final toCity = _toCity ?? 'Кӯлоб';
+    final toCity = _toCity;
+
+    // No route is shown until the passenger has chosen both ends.
+    if (fromCity == null || toCity == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: _buildMapHeaderCard(),
+        ),
+      );
+    }
 
     final routeKey = '$fromCity->$toCity';
     if (_mapTabWidget == null || _mapTabRouteKey != routeKey) {

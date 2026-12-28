@@ -43,9 +43,12 @@ class SettingsCard extends StatelessWidget {
 
 /// The small heading above a group of settings.
 class SettingsLabel extends StatelessWidget {
-  const SettingsLabel(this.text, {super.key});
+  const SettingsLabel(this.text, {super.key, this.neon = false});
 
   final String text;
+
+  /// Gold, glowing letters in the dark theme.
+  final bool neon;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +59,10 @@ class SettingsLabel extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: dkFg(AppColors.textSecondary),
+          color: neon && ThemeSetting.dark.value
+              ? DarkColors.accent
+              : dkFg(AppColors.textSecondary),
+          shadows: neon ? dkNeonText : null,
         ),
       ),
     );
@@ -87,6 +93,16 @@ class SettingsEntrance extends StatelessWidget {
     );
   }
 }
+
+/// The gold glow behind neon letters, in the dark theme only.
+List<Shadow>? get dkNeonText => ThemeSetting.dark.value
+    ? [
+        Shadow(
+          color: DarkColors.accent.withValues(alpha: 0.85),
+          blurRadius: 10,
+        ),
+      ]
+    : null;
 
 /// A gold neon outline and glow around a settings block, in the dark theme
 /// only. [radius] is the corner radius of [child].

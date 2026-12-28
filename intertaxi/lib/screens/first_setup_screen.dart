@@ -81,8 +81,11 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                SettingsLabel(tr('Забони барнома')),
-                                const LanguageSelector(),
+                                SettingsLabel(tr('Забони барнома'), neon: true),
+                                const NeonFrame(
+                                  radius: 28,
+                                  child: LanguageSelector(),
+                                ),
                               ],
                             ),
                           ),
@@ -92,15 +95,21 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                SettingsLabel(tr('Намуди барнома')),
-                                const _ModeSelector(),
+                                SettingsLabel(tr('Намуди барнома'), neon: true),
+                                const NeonFrame(
+                                  radius: 28,
+                                  child: _ModeSelector(),
+                                ),
                               ],
                             ),
                           ),
                           const SizedBox(height: 20),
                           const SettingsEntrance(
                             order: 3,
-                            child: SettingsCard(children: [SnowSwitch()]),
+                            child: NeonFrame(
+                              radius: 24,
+                              child: SettingsCard(children: [SnowSwitch()]),
+                            ),
                           ),
                         ],
                       ),
@@ -111,7 +120,9 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   child: SettingsEntrance(
                     order: 4,
-                    child: SizedBox(
+                    child: NeonFrame(
+                      radius: 18,
+                      child: SizedBox(
                       width: double.infinity,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -146,6 +157,7 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
                         ),
                       ),
                     ),
+                    ),
                   ),
                 ),
               ],
@@ -165,9 +177,12 @@ class _Welcome extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: Image.asset('assets/icon.png', width: 84, height: 84),
+        NeonFrame(
+          radius: 22,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset('assets/icon.png', width: 84, height: 84),
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -178,6 +193,7 @@ class _Welcome extends StatelessWidget {
             height: 1.15,
             fontWeight: FontWeight.w800,
             color: dkFg(AppColors.textPrimary),
+            shadows: dkNeonText,
           ),
         ),
         const SizedBox(height: 8),

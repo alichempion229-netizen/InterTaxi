@@ -1262,6 +1262,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final ImagePicker _imagePicker = ImagePicker();
   Uint8List? _avatarBytes;
   bool _isLoading = false;
+  Future<void> _profileUpload = Future<void>.value();
   String? _passengerName;
   String? _selectedGender;
   bool _hasSubmitted = false;
@@ -1499,7 +1500,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (_avatarBytes != null) {
       await prefs.setString('user_avatar_base64', base64Encode(_avatarBytes!));
     }
-    await ApiService.saveUserProfile({
+    // The server can take most of a minute to wake up, so the upload runs in
+    // the background: the phone already has everything the next page needs.
+    _profileUpload = ApiService.saveUserProfile({
       'first_name': firstName,
       'last_name': lastName,
       'phone': phone,
@@ -1509,6 +1512,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _handleSubmit() {
+    if (_isLoading) return;
     setState(() => _hasSubmitted = true);
     if (_selectedGender == null) {
       ScaffoldMessenger.of(
@@ -1517,15 +1521,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       return;
     }
     if (_formKey.currentState!.validate()) {
+      FocusScope.of(context).unfocus();
       setState(() {
         _isLoading = true;
         _passengerName =
             '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
       });
-      Future.delayed(const Duration(seconds: 2), () async {
+      // The next frame shows the loading car, which stays until the next page.
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (mounted) {
-          setState(() => _isLoading = false);
           await _saveUserBasicInfo(_passengerName!, _phoneController.text);
+          if (!mounted) return;
           final roleName = _passengerName!;
           final rolePhone = _phoneController.text;
           AppRoute.replace<void, void>(
@@ -1562,7 +1568,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       ? 'complete'
                       : 'driver_car',
                 );
-                await ApiService.saveUserProfile({
+                final roleProfile = {
                   'first_name': firstName,
                   'last_name': lastName,
                   'phone': rolePhone,
@@ -1574,7 +1580,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   'registration_step': role == role_selection.UserRole.passenger
                       ? 'complete'
                       : 'driver_car',
-                });
+                };
+                // Sent after the first upload, so the two never overlap.
+                unawaited(
+                  _profileUpload.then(
+                    (_) => ApiService.saveUserProfile(roleProfile),
+                  ),
+                );
               },
               destinationBuilder: (role) {
                 if (role == role_selection.UserRole.passenger) {
@@ -1950,6 +1962,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     style: ElevatedButton.styleFrom(
       backgroundColor: dkBg(Color(0xFF0B6BFF)),
       foregroundColor: dkOn(Colors.white),
+      // Stays in colour while the loading car turns.
+      disabledBackgroundColor: dkBg(Color(0xFF0B6BFF)),
       elevation: 12,
       shadowColor: dkShadow(Color(0x550B6BFF)),
       shape: const StadiumBorder(),
