@@ -16,7 +16,7 @@ if (keyPropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.intertaxi.intertaxi"
+    namespace = "com.intertaxi.app"
     compileSdk = 37
     ndkVersion = "30.0.16138531"
 
@@ -27,7 +27,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.intertaxi.intertaxi"
+        applicationId = "com.intertaxi.app"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode

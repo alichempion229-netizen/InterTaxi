@@ -1,4 +1,4 @@
-package com.intertaxi.intertaxi
+package com.intertaxi.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
