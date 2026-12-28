@@ -30,14 +30,17 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a circle reveals the new look, both ways', (tester) async {
+  testWidgets('the old look blurs away, both ways', (tester) async {
     await open(tester);
     for (final dark in [true, false]) {
       await flip(tester);
       expect(ThemeSetting.dark.value, dark);
       await tester.pump(ThemeReveal.duration ~/ 2);
       expect(_reveal, findsOneWidget);
-      expect(_reveal, paints..clipPath()..drawImageRect());
+      expect(
+        find.descendant(of: _reveal, matching: find.byType(ImageFiltered)),
+        findsOneWidget,
+      );
 
       await tester.pumpAndSettle();
       expect(_reveal, findsNothing);

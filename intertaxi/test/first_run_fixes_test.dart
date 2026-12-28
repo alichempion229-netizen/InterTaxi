@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intertaxi/main.dart';
 import 'package:intertaxi/screens/first_setup_screen.dart';
@@ -160,7 +161,27 @@ void main() {
     expect(find.text('Ба куҷо рафтан мехоҳед?'), findsOneWidget);
     expect(find.text('Душанбе'), findsNothing);
     expect(find.text('Кӯлоб'), findsNothing);
-    expect(find.byType(RouteScreen, skipOffstage: false), findsNothing);
+
+    // The map tab is there, but it holds only the map.
+    final map = find.byType(RouteScreen, skipOffstage: false);
+    expect(tester.widget<RouteScreen>(map).hasRoute, isFalse);
+    Finder onMap(Type type) => find.descendant(
+      of: map,
+      matching: find.byType(type, skipOffstage: false),
+      skipOffstage: false,
+    );
+    expect(onMap(FlutterMap), findsOneWidget);
+    expect(
+      tester
+          .widget<MarkerLayer>(onMap(MarkerLayer))
+          .markers,
+      isEmpty,
+    );
+    expect(
+      tester.widget<PolylineLayer<Object>>(onMap(PolylineLayer<Object>)).polylines,
+      isEmpty,
+    );
+    expect(onMap(CircularProgressIndicator), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 15));

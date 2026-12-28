@@ -1544,19 +1544,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// (fromCity → toCity) showing interactive map, markers, and route summary.
 
   Widget _buildMapTab() {
-    final fromCity = _fromCity;
+    // Until both ends are chosen the tab is a plain map.
+    final chosen = _fromCity != null && _toCity != null;
 
-    final toCity = _toCity;
+    final fromCity = chosen ? _fromCity : null;
 
-    // No route is shown until the passenger has chosen both ends.
-    if (fromCity == null || toCity == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: _buildMapHeaderCard(),
-        ),
-      );
-    }
+    final toCity = chosen ? _toCity : null;
 
     final routeKey = '$fromCity->$toCity';
     if (_mapTabWidget == null || _mapTabRouteKey != routeKey) {

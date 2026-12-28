@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -6,15 +5,17 @@ import 'package:flutter/rendering.dart';
 
 import '../theme/app_theme.dart';
 
-/// Changes between light and dark with a circle that starts at the finger.
+/// Changes between light and dark through a short blur, as Telegram does.
 ///
-/// Going dark, the night spreads out from the tap. Going light, the night
-/// draws back into it. A picture of the old look covers [child] while the new
-/// one is built underneath, so nothing flickers.
+/// A picture of the old look covers [child] while the new one is built
+/// underneath. It blurs and dissolves, so nothing flickers or cuts.
 class ThemeReveal extends StatefulWidget {
   const ThemeReveal({super.key, required this.child});
 
-  static const Duration duration = Duration(milliseconds: 600);
+  static const Duration duration = Duration(milliseconds: 320);
+
+  /// How soft the old look gets before it is gone.
+  static const double blur = 18;
 
   final Widget child;
 
@@ -26,12 +27,8 @@ class _ThemeRevealState extends State<ThemeReveal>
     with SingleTickerProviderStateMixin {
   final GlobalKey _page = GlobalKey();
   late final AnimationController _spread;
-  late final Animation<double> _progress;
 
-  Offset? _lastTap;
   ui.Image? _before;
-  Offset? _origin;
-  bool _toDark = false;
 
   /// Lets a newer change take over from one that is still running.
   int _change = 0;
@@ -40,7 +37,6 @@ class _ThemeRevealState extends State<ThemeReveal>
   void initState() {
     super.initState();
     _spread = AnimationController(vsync: this, duration: ThemeReveal.duration);
-    _progress = CurvedAnimation(parent: _spread, curve: Curves.easeInOutCubic);
     ThemeSetting.dark.addListener(_reveal);
   }
 
@@ -72,11 +68,7 @@ class _ThemeRevealState extends State<ThemeReveal>
     final change = ++_change;
     final old = _before;
     _spread.value = 0;
-    setState(() {
-      _before = picture;
-      _origin = _lastTap;
-      _toDark = ThemeSetting.dark.value;
-    });
+    setState(() => _before = picture);
     _disposeLater(old);
 
     // The new backgrounds are decoded behind the old picture, so they do not
@@ -84,7 +76,7 @@ class _ThemeRevealState extends State<ThemeReveal>
     await Future.wait([
       for (final asset in darkPictures.keys)
         precacheImage(AssetImage(dkAsset(asset)), context, onError: (_, _) {}),
-    ]).timeout(const Duration(milliseconds: 300), onTimeout: () => const []);
+    ]).timeout(const Duration(milliseconds: 120), onTimeout: () => const []);
     if (!mounted || change != _change) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || change != _change) return;
@@ -105,62 +97,37 @@ class _ThemeRevealState extends State<ThemeReveal>
   @override
   Widget build(BuildContext context) {
     final before = _before;
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (event) => _lastTap = event.localPosition,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(key: _page, child: widget.child),
-          if (before != null)
-            IgnorePointer(
-              child: CustomPaint(
-                key: const ValueKey('theme-reveal'),
-                painter: _RevealPainter(before, _progress, _origin, _toDark),
-              ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(key: _page, child: widget.child),
+        if (before != null)
+          IgnorePointer(
+            key: const ValueKey('theme-reveal'),
+            child: AnimatedBuilder(
+              animation: _spread,
+              builder: (context, picture) {
+                final t = _spread.value;
+                // It blurs quickly first, then dissolves into the new look.
+                final sigma =
+                    ThemeReveal.blur * Curves.easeOut.transform(t);
+                return Opacity(
+                  opacity: 1 - Curves.easeInOut.transform(t),
+                  child: ImageFiltered(
+                    enabled: sigma > 0,
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: sigma,
+                      sigmaY: sigma,
+                      tileMode: TileMode.clamp,
+                    ),
+                    child: picture,
+                  ),
+                );
+              },
+              child: RawImage(image: before, fit: BoxFit.fill),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
-}
-
-class _RevealPainter extends CustomPainter {
-  _RevealPainter(this.before, this.progress, this.origin, this.toDark)
-    : super(repaint: progress);
-
-  final ui.Image before;
-  final Animation<double> progress;
-  final Offset? origin;
-  final bool toDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = origin ?? size.center(Offset.zero);
-    // Far enough to reach the farthest corner.
-    final reach = Offset(
-      max(centre.dx, size.width - centre.dx),
-      max(centre.dy, size.height - centre.dy),
-    ).distance;
-    final radius = reach * (toDark ? progress.value : 1 - progress.value);
-    final circle = Rect.fromCircle(center: centre, radius: radius);
-    final clip = Path()..addOval(circle);
-    if (toDark) {
-      // The old page stays outside the growing circle.
-      clip
-        ..addRect(Offset.zero & size)
-        ..fillType = PathFillType.evenOdd;
-    }
-    canvas.clipPath(clip);
-    canvas.drawImageRect(
-      before,
-      Offset.zero & Size(before.width.toDouble(), before.height.toDouble()),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.low,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RevealPainter oldDelegate) =>
-      oldDelegate.before != before || oldDelegate.toDark != toDark;
 }

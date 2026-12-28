@@ -77,16 +77,23 @@ List<LatLng>? _parseOsrmPolyline(String body) {
 /// Fully non-blocking: map tiles stream asynchronously from the OSM tile
 /// server and no synchronous heavy computation runs on the UI thread.
 class RouteScreen extends StatefulWidget {
-  final String fromCity;
-  final String toCity;
+  /// Both are null until the passenger has chosen a route: only the map shows.
+  final String? fromCity;
+  final String? toCity;
 
   const RouteScreen({super.key, required this.fromCity, required this.toCity});
+
+  bool get hasRoute => fromCity != null && toCity != null;
 
   @override
   State<RouteScreen> createState() => _RouteScreenState();
 }
 
 class _RouteScreenState extends State<RouteScreen> {
+  /// The view of the whole country, used while there is no route.
+  static const LatLng _countryCentre = LatLng(38.86, 71.28);
+  static const double _countryZoom = 6.5;
+
   LatLng? _origin;
   LatLng? _destination;
   LatLng? _userLocation;
@@ -111,6 +118,7 @@ class _RouteScreenState extends State<RouteScreen> {
   void initState() {
     super.initState();
     _mapController = MapController();
+    _isLoadingRoute = widget.hasRoute;
     _resolvePoints();
     unawaited(_loadLastKnownLocation());
     // Defer route calculations to avoid blocking UI thread during mount
@@ -143,13 +151,23 @@ class _RouteScreenState extends State<RouteScreen> {
       _durationSeconds = 0;
       _isApproximate = true;
       _isApproximateDuration = true;
-      _isLoadingRoute = true;
+      _isLoadingRoute = widget.hasRoute;
       _routeFailed = false;
+      _userLocation = null;
+      _userToOriginPolyline = const [];
+      _userToOriginDistanceKm = null;
     });
     _resolvePoints();
+    unawaited(_loadLastKnownLocation());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || requestId != _routeRequestId) return;
-      if (_mapReady) _fitMapBounds(animate: false);
+      if (_mapReady) {
+        if (widget.hasRoute) {
+          _fitMapBounds(animate: false);
+        } else {
+          _mapController.move(_countryCentre, _countryZoom);
+        }
+      }
       await _fetchRoutePolyline(requestId);
     });
   }
@@ -171,17 +189,20 @@ class _RouteScreenState extends State<RouteScreen> {
   }
 
   Future<void> _loadLastKnownLocation() async {
+    // The passenger's own place is part of a route, so it waits for one.
+    final origin = _origin;
+    if (origin == null) return;
     try {
       final position = await Geolocator.getLastKnownPosition();
-      if (position == null || !mounted) return;
+      if (position == null || !mounted || origin != _origin) return;
       final userLocation = LatLng(position.latitude, position.longitude);
-      final origin = _origin;
       setState(() => _userLocation = userLocation);
-      if (origin == null) return;
       final key = '${userLocation.longitude},${userLocation.latitude};'
           '${origin.longitude},${origin.latitude}';
       final route = await _loadRoute(key, userLocation, origin);
-      if (!mounted || _userLocation != userLocation) return;
+      if (!mounted || _userLocation != userLocation || origin != _origin) {
+        return;
+      }
       setState(() {
         _userToOriginPolyline = route.points;
         _userToOriginDistanceKm = route.distanceMeters / 1000;
@@ -306,8 +327,8 @@ class _RouteScreenState extends State<RouteScreen> {
   /// Detailed 60+ point fallback for Dushanbe-Kulob A385 highway route.
   /// Accurately follows highway curves through Vahdat, Nurek, Danghara.
   List<LatLng> _getDetailedFallbackRoutePoints() {
-    final from = widget.fromCity;
-    final to = widget.toCity;
+    final from = widget.fromCity!;
+    final to = widget.toCity!;
     final normalizedFrom = normalizeLocationName(from);
     final normalizedTo = normalizeLocationName(to);
 
@@ -402,7 +423,7 @@ class _RouteScreenState extends State<RouteScreen> {
   Widget build(BuildContext context) {
     if (kDebugMode) debugPrint('passenger map build'); // TEMP DEBUG
     // Unknown city в†’ friendly fallback instead of a broken map.
-    if (_origin == null || _destination == null) {
+    if (widget.hasRoute && (_origin == null || _destination == null)) {
       return Scaffold(
         backgroundColor: dkPage(AppColors.splashBackground),
         body: Center(
@@ -438,7 +459,8 @@ class _RouteScreenState extends State<RouteScreen> {
         children: [
           _buildMap(_getDetailedRoutePoints()),
           // Bottom route summary card.
-          Positioned(
+          if (widget.hasRoute)
+            Positioned(
             left: AppConstants.screenPadding,
             right: AppConstants.screenPadding,
             bottom: 76 + 14 + 14 + MediaQuery.of(context).padding.bottom + 8,
@@ -458,8 +480,8 @@ class _RouteScreenState extends State<RouteScreen> {
           mapController: _mapController,
           options: MapOptions(
             backgroundColor: dkBg(Color(0xFFF4F8FF)),
-            initialCenter: _origin!,
-            initialZoom: 7.5,
+            initialCenter: _origin ?? _countryCentre,
+            initialZoom: _origin == null ? _countryZoom : 7.5,
             minZoom: 4,
             maxZoom: 19,
             onMapReady: () {
@@ -511,8 +533,10 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
             MarkerLayer(
               markers: [
-                _pinMarker(_origin!, AppColors.success, AppIcons.trip_origin_rounded),
-                _pinMarker(_destination!, AppColors.error, AppIcons.location_on_rounded),
+                if (_origin != null)
+                  _pinMarker(_origin!, AppColors.success, AppIcons.trip_origin_rounded),
+                if (_destination != null)
+                  _pinMarker(_destination!, AppColors.error, AppIcons.location_on_rounded),
                 if (_userLocation != null)
                   _pinMarker(
                     _userLocation!,
@@ -667,7 +691,7 @@ class _RouteScreenState extends State<RouteScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${tr(widget.fromCity)} → ${tr(widget.toCity)}',
+                            '${tr(widget.fromCity!)} → ${tr(widget.toCity!)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
