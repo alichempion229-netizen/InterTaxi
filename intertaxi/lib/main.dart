@@ -1,5 +1,6 @@
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
+import 'package:intertaxi/constants/app_constants.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -566,8 +567,7 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       ),
       builder: (context, child) => ColoredBox(
         color: dkBg(LightGlassColors.bgLight1),
-        // Above the navigator, so snow falls on every page, pop-up and map.
-        child: SnowOverlay(child: child ?? const SizedBox.shrink()),
+        child: child ?? const SizedBox.shrink(),
       ),
       home: const SplashScreen(),
     );
@@ -1187,56 +1187,58 @@ class ReturningWelcomeScreen extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const ChromaKeyImage(
-                    assetPath: 'assets/helloagain.jpeg',
-                    width: 220,
-                    height: 220,
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    tr('Салом! Ба барнома дубора хуш омадед!'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: dkFg(Color(0xFF0B1B3A)),
+          child: SnowBackdrop(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const ChromaKeyImage(
+                      assetPath: 'assets/helloagain.jpeg',
+                      width: 220,
+                      height: 220,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('Мо хурсандем, ки шумо боз бо мо ҳастед.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: dkFg(Color(0xFF3D4F66))),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: dkBg(Color(0xFF2563D9)),
-                        foregroundColor: dkOn(Colors.white),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(
-                        tr('Давом'),
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const SizedBox(height: 18),
+                    Text(
+                      tr('Салом! Ба барнома дубора хуш омадед!'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: dkFg(Color(0xFF0B1B3A)),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      tr('Мо хурсандем, ки шумо боз бо мо ҳастед.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, color: dkFg(Color(0xFF3D4F66))),
+                    ),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: dkBg(Color(0xFF2563D9)),
+                          foregroundColor: dkOn(Colors.white),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(
+                          tr('Давом'),
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1436,7 +1438,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final currentYear = DateTime.now().year;
     if (year < 1900 || year > currentYear) return tr('Соли таваллуд нодуруст аст');
     final age = currentYear - year;
-    if (age < 18) return tr('Шумо бояд на камтар аз 18 сол дошта бошед');
+    if (age < AppConstants.minPassengerAge) {
+      return tr('Шумо бояд на камтар аз 12 сол дошта бошед');
+    }
     return null;
   }
 
@@ -1625,6 +1629,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         body: Stack(
           children: [
             const Positioned.fill(child: _AuthBackdrop()),
+            const Positioned.fill(child: SnowLayer()),
             LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
@@ -2418,91 +2423,93 @@ class _PassengerTripScreenState extends State<PassengerTripScreen> {
         foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              Text(
-                tr('Хуш омадед, мусофир!'),
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: dkFg(Colors.black87),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                tr('Биёед саёҳати худро оғоз кунем'),
-                style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
-              ),
-              const SizedBox(height: 32),
-              _buildLocationCard(
-                title: tr('Аз куҷо меравед?'),
-                placeholder: tr('Ҷойи оғозро интихоб кунед'),
-                selectedLocation: _selectedStartLocation,
-                icon: AppIcons.trip_origin,
-                onTap: () async {
-                  final selected = await AppRoute.push<String>(
-                    context,
-                    LocationSelectionScreen(
-                      title: tr('Аз куҷо меравед?'),
-                      locations: _locations,
-                      selectedLocation: _selectedStartLocation,
-                    ),
-                  );
-                  if (selected != null) {
-                    setState(() => _selectedStartLocation = selected);
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              _buildLocationCard(
-                title: tr('Ба куҷо рафтан мехоҳед?'),
-                placeholder: tr('Макони таъинотро интихоб кунед'),
-                selectedLocation: _selectedDestination,
-                icon: AppIcons.location_on,
-                onTap: () async {
-                  final selected = await AppRoute.push<String>(
-                    context,
-                    LocationSelectionScreen(
-                      title: tr('Ба куҷо рафтан мехоҳед?'),
-                      locations: _locations,
-                      selectedLocation: _selectedDestination,
-                    ),
-                  );
-                  if (selected != null) {
-                    setState(() => _selectedDestination = selected);
-                  }
-                },
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed:
-                      _isLoading ||
-                          _selectedStartLocation == null ||
-                          _selectedDestination == null
-                      ? null
-                      : _handleSearch,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: dkBg(Color(0xFF0066FF)),
-                    foregroundColor: dkOn(Colors.white),
-                    disabledBackgroundColor: dkBg(Colors.grey),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                    ),
+      body: SnowBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                Text(
+                  tr('Хуш омадед, мусофир!'),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: dkFg(Colors.black87),
                   ),
-                  child: _isLoading
-                      ? CircularProgressIndicator(color: dkOn(Colors.white))
-                      : Text(tr('Ҷустуҷӯи мошин')),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  tr('Биёед саёҳати худро оғоз кунем'),
+                  style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
+                ),
+                const SizedBox(height: 32),
+                _buildLocationCard(
+                  title: tr('Аз куҷо меравед?'),
+                  placeholder: tr('Ҷойи оғозро интихоб кунед'),
+                  selectedLocation: _selectedStartLocation,
+                  icon: AppIcons.trip_origin,
+                  onTap: () async {
+                    final selected = await AppRoute.push<String>(
+                      context,
+                      LocationSelectionScreen(
+                        title: tr('Аз куҷо меравед?'),
+                        locations: _locations,
+                        selectedLocation: _selectedStartLocation,
+                      ),
+                    );
+                    if (selected != null) {
+                      setState(() => _selectedStartLocation = selected);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+                _buildLocationCard(
+                  title: tr('Ба куҷо рафтан мехоҳед?'),
+                  placeholder: tr('Макони таъинотро интихоб кунед'),
+                  selectedLocation: _selectedDestination,
+                  icon: AppIcons.location_on,
+                  onTap: () async {
+                    final selected = await AppRoute.push<String>(
+                      context,
+                      LocationSelectionScreen(
+                        title: tr('Ба куҷо рафтан мехоҳед?'),
+                        locations: _locations,
+                        selectedLocation: _selectedDestination,
+                      ),
+                    );
+                    if (selected != null) {
+                      setState(() => _selectedDestination = selected);
+                    }
+                  },
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed:
+                        _isLoading ||
+                            _selectedStartLocation == null ||
+                            _selectedDestination == null
+                        ? null
+                        : _handleSearch,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: dkBg(Color(0xFF0066FF)),
+                      foregroundColor: dkOn(Colors.white),
+                      disabledBackgroundColor: dkBg(Colors.grey),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    child: _isLoading
+                        ? CircularProgressIndicator(color: dkOn(Colors.white))
+                        : Text(tr('Ҷустуҷӯи мошин')),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2624,179 +2631,181 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
         foregroundColor: Colors.black87,
         elevation: 0,
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'Ҳама', label: Text(tr('Ҳама'))),
-                ButtonSegment(value: 'Шаҳр', label: Text(tr('Шаҳр'))),
-                ButtonSegment(value: 'Ноҳия', label: Text(tr('Ноҳия'))),
-              ],
-              selected: {_placeType},
-              onSelectionChanged: (selection) =>
-                  setState(() => _placeType = selection.first),
-              showSelectedIcon: false,
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                      ? dkAccent(const Color(0xFF1E56EC))
-                      : dkBg(const Color(0xFFEAF1FF)),
-                ),
-                foregroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                      ? dkOn(Colors.white)
-                      : dkFg(const Color(0xFF2452B8)),
-                ),
-                side: WidgetStateProperty.all(
-                  BorderSide(color: dkLine(Color(0xFFD5E2FF))),
-                ),
-                shape: WidgetStateProperty.all(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+      body: SnowBackdrop(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'Ҳама', label: Text(tr('Ҳама'))),
+                  ButtonSegment(value: 'Шаҳр', label: Text(tr('Шаҳр'))),
+                  ButtonSegment(value: 'Ноҳия', label: Text(tr('Ноҳия'))),
+                ],
+                selected: {_placeType},
+                onSelectionChanged: (selection) =>
+                    setState(() => _placeType = selection.first),
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? dkAccent(const Color(0xFF1E56EC))
+                        : dkBg(const Color(0xFFEAF1FF)),
                   ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(AppIcons.search_rounded),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(AppIcons.close_rounded),
-                      ),
-                filled: true,
-                fillColor: dkBg(Colors.white),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: dkLine(Color(0xFFE4EAF4))),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(
-                    color: dkLine(Color(0xFF0066FF)),
-                    width: 1.5,
+                  foregroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? dkOn(Colors.white)
+                        : dkFg(const Color(0xFF2452B8)),
                   ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: filteredLocations.isEmpty
-                ? Center(
-                    child: Text(
-                      tr('Шаҳр ёфт нашуд'),
-                      style: TextStyle(color: dkFgN(Colors.grey[600])),
+                  side: WidgetStateProperty.all(
+                    BorderSide(color: dkLine(Color(0xFFD5E2FF))),
+                  ),
+                  shape: WidgetStateProperty.all(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: filteredLocations.length,
-                    itemBuilder: (context, index) {
-                      final location = filteredLocations[index];
-                      final isSelected = widget.selectedLocation == location;
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _query = value),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(AppIcons.search_rounded),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(AppIcons.close_rounded),
+                        ),
+                  filled: true,
+                  fillColor: dkBg(Colors.white),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: dkLine(Color(0xFFE4EAF4))),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: dkLine(Color(0xFF0066FF)),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: filteredLocations.isEmpty
+                  ? Center(
+                      child: Text(
+                        tr('Шаҳр ёфт нашуд'),
+                        style: TextStyle(color: dkFgN(Colors.grey[600])),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      itemCount: filteredLocations.length,
+                      itemBuilder: (context, index) {
+                        final location = filteredLocations[index];
+                        final isSelected = widget.selectedLocation == location;
 
-                      return _LocationNameEntrance(
-                        key: ValueKey('$_placeType-$location'),
-                        index: index,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Material(
-                            color: dkBg(Colors.white),
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              onTap: () => Navigator.pop(context, location),
+                        return _LocationNameEntrance(
+                          key: ValueKey('$_placeType-$location'),
+                          index: index,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Material(
+                              color: dkBg(Colors.white),
                               borderRadius: BorderRadius.circular(16),
-                              child: Ink(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 15,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: dkBg(isSelected
-                                      ? const Color(0xFFEAF2FF)
-                                      : Colors.white),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: dkLine(isSelected
-                                        ? const Color(0xFF0066FF)
-                                        : const Color(0xFFE2E8F2)),
+                              child: InkWell(
+                                onTap: () => Navigator.pop(context, location),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Ink(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 15,
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: dkShadow(Color(0x0A173B73)),
-                                      blurRadius: 12,
-                                      offset: Offset(0, 4),
+                                  decoration: BoxDecoration(
+                                    color: dkBg(isSelected
+                                        ? const Color(0xFFEAF2FF)
+                                        : Colors.white),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: dkLine(isSelected
+                                          ? const Color(0xFF0066FF)
+                                          : const Color(0xFFE2E8F2)),
                                     ),
-                                  ],
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        color: dkBg(const Color(
-                                          0xFF0066FF,
-                                        ).withValues(alpha: 0.1)),
-                                        shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: dkShadow(Color(0x0A173B73)),
+                                        blurRadius: 12,
+                                        offset: Offset(0, 4),
                                       ),
-                                      child: Icon(
-                                        AppIcons.location_on_rounded,
-                                        size: 19,
-                                        color: dkFg(Color(0xFF0066FF)),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        tr(location),
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          color: dkFg(isSelected
-                                              ? const Color(0xFF0066FF)
-                                              : Colors.black87),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: dkBg(const Color(
+                                            0xFF0066FF,
+                                          ).withValues(alpha: 0.1)),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          AppIcons.location_on_rounded,
+                                          size: 19,
+                                          color: dkFg(Color(0xFF0066FF)),
                                         ),
                                       ),
-                                    ),
-                                    Icon(
-                                      isSelected
-                                          ? AppIcons.check_circle_rounded
-                                          : AppIcons.chevron_right_rounded,
-                                      color: dkFgN(isSelected
-                                          ? const Color(0xFF0066FF)
-                                          : Colors.grey[400]),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          tr(location),
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: dkFg(isSelected
+                                                ? const Color(0xFF0066FF)
+                                                : Colors.black87),
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(
+                                        isSelected
+                                            ? AppIcons.check_circle_rounded
+                                            : AppIcons.chevron_right_rounded,
+                                        color: dkFgN(isSelected
+                                            ? const Color(0xFF0066FF)
+                                            : Colors.grey[400]),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2893,90 +2902,92 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
         foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
-            child: TextField(
-              onChanged: (value) => setState(() => _query = value),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                fillColor: dkBg(Color(0xFFF4F6F9)),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+      body: SnowBackdrop(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+              child: TextField(
+                onChanged: (value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  fillColor: dkBg(Color(0xFFF4F6F9)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-              itemCount: _filteredBrands.length,
-              itemBuilder: (context, index) {
-                final brand = _filteredBrands[index];
-                final isSelected =
-                    widget.selectedBrand != null &&
-                    isSameCarBrand(widget.selectedBrand!, brand.name);
-                return GestureDetector(
-                  onTap: () => Navigator.pop(context, brand.name),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: dkBg(isSelected
-                          ? const Color(0xFFEAF2FF)
-                          : Colors.white),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: dkLine(isSelected
-                            ? const Color(0xFF0066FF)
-                            : const Color(0xFFE4E8EF)),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                itemCount: _filteredBrands.length,
+                itemBuilder: (context, index) {
+                  final brand = _filteredBrands[index];
+                  final isSelected =
+                      widget.selectedBrand != null &&
+                      isSameCarBrand(widget.selectedBrand!, brand.name);
+                  return GestureDetector(
+                    onTap: () => Navigator.pop(context, brand.name),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: dkBg(Colors.white),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: _CarBrandLogo(brand: brand),
+                      decoration: BoxDecoration(
+                        color: dkBg(isSelected
+                            ? const Color(0xFFEAF2FF)
+                            : Colors.white),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: dkLine(isSelected
+                              ? const Color(0xFF0066FF)
+                              : const Color(0xFFE4E8EF)),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            brand.name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: dkFg(Color(0xFF1D2735)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: dkBg(Colors.white),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: _CarBrandLogo(brand: brand),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              brand.name,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: dkFg(Color(0xFF1D2735)),
+                              ),
                             ),
                           ),
-                        ),
-                        if (isSelected)
-                          Icon(
-                            AppIcons.check_circle,
-                            color: dkFg(Color(0xFF0066FF)),
-                            size: 22,
-                          ),
-                      ],
+                          if (isSelected)
+                            Icon(
+                              AppIcons.check_circle,
+                              color: dkFg(Color(0xFF0066FF)),
+                              size: 22,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -3068,61 +3079,63 @@ class CarColorSelectionScreen extends StatelessWidget {
         foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(24),
-        itemCount: colors.length,
-        itemBuilder: (context, index) {
-          final color = colors[index];
-          final isSelected = selectedColor == color;
-          final colorValue = _getColorFromName(color);
+      body: SnowBackdrop(
+        child: ListView.builder(
+          padding: const EdgeInsets.all(24),
+          itemCount: colors.length,
+          itemBuilder: (context, index) {
+            final color = colors[index];
+            final isSelected = selectedColor == color;
+            final colorValue = _getColorFromName(color);
 
-          return GestureDetector(
-            onTap: () => Navigator.pop(context, color),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: dkBg(isSelected ? const Color(0xFF0066FF) : Colors.white),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: dkLine(isSelected
-                      ? const Color(0xFF0066FF)
-                      : Colors.grey[300]!),
-                  width: 2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  // Actual color circle
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: colorValue,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
-                    ),
+            return GestureDetector(
+              onTap: () => Navigator.pop(context, color),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: dkBg(isSelected ? const Color(0xFF0066FF) : Colors.white),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: dkLine(isSelected
+                        ? const Color(0xFF0066FF)
+                        : Colors.grey[300]!),
+                    width: 2,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      tr(color),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.normal,
-                        color: dkFg(isSelected ? Colors.white : Colors.black87),
+                ),
+                child: Row(
+                  children: [
+                    // Actual color circle
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: colorValue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
                       ),
                     ),
-                  ),
-                  if (isSelected)
-                    Icon(AppIcons.check_circle, color: dkFg(Colors.white), size: 24),
-                ],
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        tr(color),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: dkFg(isSelected ? Colors.white : Colors.black87),
+                        ),
+                      ),
+                    ),
+                    if (isSelected)
+                      Icon(AppIcons.check_circle, color: dkFg(Colors.white), size: 24),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -3494,6 +3507,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           fit: StackFit.expand,
           children: [
             Image.asset(dkAsset('assets/backgroundannounce.png'), fit: BoxFit.cover),
+            const Positioned.fill(child: SnowLayer()),
             SafeArea(
               child: Form(
                 key: _formKey,
@@ -4045,268 +4059,270 @@ class OrderDetailsScreen extends StatelessWidget {
         foregroundColor: dkFg(Colors.black87),
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Map placeholder
-            Container(
-              width: double.infinity,
-              height: 200,
-              decoration: BoxDecoration(
-                color: dkBgN(Colors.grey[200]),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
+      body: SnowBackdrop(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Map placeholder
+              Container(
+                width: double.infinity,
+                height: 200,
+                decoration: BoxDecoration(
+                  color: dkBgN(Colors.grey[200]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: dkLine(Colors.grey[300]!), width: 2),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(AppIcons.map_rounded, size: 60, color: dkFgN(Colors.grey[400])),
+                    const SizedBox(height: 8),
+                    Text(
+                      tr('Харита'),
+                      style: TextStyle(fontSize: 16, color: dkFgN(Colors.grey[600])),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              const SizedBox(height: 24),
+              // Route information
+              Row(
                 children: [
-                  Icon(AppIcons.map_rounded, size: 60, color: dkFgN(Colors.grey[400])),
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('Харита'),
-                    style: TextStyle(fontSize: 16, color: dkFgN(Colors.grey[600])),
+                  // From location
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: dkBg(Colors.green),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              tr('Аз'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: dkFgN(Colors.grey[600]),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          tr(fromLocation),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: dkFg(Colors.black87),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Arrow
+                  Icon(
+                    AppIcons.arrow_forward_rounded,
+                    size: 24,
+                    color: dkFgN(Colors.grey[400]),
+                  ),
+                  // To location
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              tr('Ба'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: dkFgN(Colors.grey[600]),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: dkBg(Colors.red),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          tr(toLocation),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: dkFg(Colors.black87),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 24),
-            // Route information
-            Row(
-              children: [
-                // From location
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: dkBg(Colors.green),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            tr('Аз'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: dkFgN(Colors.grey[600]),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(fromLocation),
+              const SizedBox(height: 24),
+              // Divider
+              Divider(color: dkLineN(Colors.grey[300]), height: 1),
+              const SizedBox(height: 24),
+              // Price
+              _buildInfoRow(
+                leading: SomoniLetter(size: 24, color: dkFg(Colors.green)),
+                label: tr('Нарх'),
+                value: price,
+                iconColor: dkFg(Colors.green),
+              ),
+              const SizedBox(height: 16),
+              // Duration
+              _buildInfoRow(
+                icon: AppIcons.access_time_rounded,
+                label: tr('Вақт'),
+                value: duration,
+                iconColor: dkFg(Colors.blue),
+              ),
+              const SizedBox(height: 16),
+              // Seats
+              _buildInfoRow(
+                icon: AppIcons.airline_seat_recline_normal_rounded,
+                label: tr('Ҷойҳои холӣ'),
+                value: tr('{seats} ҷой', {'seats': seats}),
+                iconColor: dkFg(Colors.orange),
+              ),
+              const SizedBox(height: 24),
+              // Divider
+              Divider(color: dkLineN(Colors.grey[300]), height: 1),
+              const SizedBox(height: 24),
+              // Passenger info
+              Text(
+                tr('Маълумоти мусофир'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: dkFg(Colors.black87),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: dkBgN(Colors.grey[50]),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: dkEdge(Colors.grey[300]!), width: 1),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.person_rounded,
+                          size: 24,
+                          color: dkFg(Color(0xFF0066FF)),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          tr('Ном:'),
+                          style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 36),
+                      child: Text(
+                        passengerName == 'Мусофир' ? tr(passengerName) : passengerName,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: dkFg(Colors.black87),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                // Arrow
-                Icon(
-                  AppIcons.arrow_forward_rounded,
-                  size: 24,
-                  color: dkFgN(Colors.grey[400]),
-                ),
-                // To location
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            tr('Ба'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: dkFgN(Colors.grey[600]),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: dkBg(Colors.red),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(toLocation),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.phone_rounded,
+                          size: 24,
+                          color: dkFg(Color(0xFF0066FF)),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          tr('Телефон:'),
+                          style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 36),
+                      child: Text(
+                        passengerPhone,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: dkFg(Colors.black87),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            // Divider
-            Divider(color: dkLineN(Colors.grey[300]), height: 1),
-            const SizedBox(height: 24),
-            // Price
-            _buildInfoRow(
-              leading: SomoniLetter(size: 24, color: dkFg(Colors.green)),
-              label: tr('Нарх'),
-              value: price,
-              iconColor: dkFg(Colors.green),
-            ),
-            const SizedBox(height: 16),
-            // Duration
-            _buildInfoRow(
-              icon: AppIcons.access_time_rounded,
-              label: tr('Вақт'),
-              value: duration,
-              iconColor: dkFg(Colors.blue),
-            ),
-            const SizedBox(height: 16),
-            // Seats
-            _buildInfoRow(
-              icon: AppIcons.airline_seat_recline_normal_rounded,
-              label: tr('Ҷойҳои холӣ'),
-              value: tr('{seats} ҷой', {'seats': seats}),
-              iconColor: dkFg(Colors.orange),
-            ),
-            const SizedBox(height: 24),
-            // Divider
-            Divider(color: dkLineN(Colors.grey[300]), height: 1),
-            const SizedBox(height: 24),
-            // Passenger info
-            Text(
-              tr('Маълумоти мусофир'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: dkFg(Colors.black87),
               ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: dkBgN(Colors.grey[50]),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: dkEdge(Colors.grey[300]!), width: 1),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        AppIcons.person_rounded,
-                        size: 24,
-                        color: dkFg(Color(0xFF0066FF)),
+              const SizedBox(height: 32),
+              // Accept button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () {
+                    // Show success message
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(tr('Заказ қабул шуд!')),
+                        backgroundColor: dkBg(Colors.green),
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        tr('Ном:'),
-                        style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 36),
-                    child: Text(
-                      passengerName == 'Мусофир' ? tr(passengerName) : passengerName,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: dkFg(Colors.black87),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Icon(
-                        AppIcons.phone_rounded,
-                        size: 24,
-                        color: dkFg(Color(0xFF0066FF)),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        tr('Телефон:'),
-                        style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[600])),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 36),
-                    child: Text(
-                      passengerPhone,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: dkFg(Colors.black87),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-            // Accept button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () {
-                  // Show success message
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(tr('Заказ қабул шуд!')),
-                      backgroundColor: dkBg(Colors.green),
-                    ),
-                  );
+                    );
 
-                  // Navigate back to driver home after delay
-                  Future.delayed(const Duration(milliseconds: 500), () {
-                    if (context.mounted) {
-                      AppRoute.replaceAll<void>(
-                        context,
-                        const DriverHomeScreen(
-                          driverName: 'Ронанда',
-                          driverPhone: '',
-                        ),
-                      );
-                    }
-                  });
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: dkBg(Colors.green),
-                  foregroundColor: dkFg(Colors.white),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(25),
+                    // Navigate back to driver home after delay
+                    Future.delayed(const Duration(milliseconds: 500), () {
+                      if (context.mounted) {
+                        AppRoute.replaceAll<void>(
+                          context,
+                          const DriverHomeScreen(
+                            driverName: 'Ронанда',
+                            driverPhone: '',
+                          ),
+                        );
+                      }
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: dkBg(Colors.green),
+                    foregroundColor: dkFg(Colors.white),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  child: Text(
+                    tr('Заказро қабул кардан'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
-                child: Text(
-                  tr('Заказро қабул кардан'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -5415,6 +5431,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           Positioned.fill(
             child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
           ),
+          const Positioned.fill(child: SnowLayer()),
           Positioned.fill(
             child: AnimatedTabBody(
               index: _currentIndex,
@@ -7131,106 +7148,108 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
       appBar: AppBar(title: Text(tr('Дархости брон'))),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(
-              AppIcons.person_pin_circle_rounded,
-              size: 72,
-              color: dkFg(Color(0xFF0066FF)),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              passengerName == null || passengerName.isEmpty
-                  ? tr('Ин дархост ҳоло ҷавоб нагирифтааст')
-                  : passengerName,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '${tr(from)} → ${tr(to)}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              tr('{requestedSeats} ҷой гирифтан мехоҳад', {'requestedSeats': requestedSeats}),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            if (pickupText != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                pickupText,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      body: SnowBackdrop(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(
+                AppIcons.person_pin_circle_rounded,
+                size: 72,
+                color: dkFg(Color(0xFF0066FF)),
               ),
-            ],
-            if (passengerPhone.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              SelectableText(
-                passengerPhone,
+              const SizedBox(height: 16),
+              Text(
+                passengerName == null || passengerName.isEmpty
+                    ? tr('Ин дархост ҳоло ҷавоб нагирифтааст')
+                    : passengerName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${tr(from)} → ${tr(to)}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16),
               ),
-              TextButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: passengerPhone));
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(tr('Рақами мусофир нусха шуд'))),
-                  );
-                },
-                icon: const Icon(AppIcons.phone_rounded),
-                label: Text(tr('Нусха гирифтани рақами мусофир')),
+              const SizedBox(height: 10),
+              Text(
+                tr('{requestedSeats} ҷой гирифтан мехоҳад', {'requestedSeats': requestedSeats}),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              if (pickupText != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  pickupText,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ],
+              if (passengerPhone.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SelectableText(
+                  passengerPhone,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: passengerPhone));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('Рақами мусофир нусха шуд'))),
+                    );
+                  },
+                  icon: const Icon(AppIcons.phone_rounded),
+                  label: Text(tr('Нусха гирифтани рақами мусофир')),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextField(
+                controller: _messageController,
+                decoration: InputDecoration(
+                  labelText: tr('Паём ба мусофир'), border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _messaging ? null : _sendMessage,
+                icon: const Icon(AppIcons.send_rounded),
+                label: Text(_messaging ? tr('Фиристода мешавад...') : tr('Фиристодани паём')),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                pending == 'pending'
+                    ? tr('Рӯз ва вақти рафтанро интихоб кунед')
+                    : tr('Ин дархост аллакай ҷавоб гирифтааст.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: dkFgN(Colors.grey[700])),
+              ),
+              const Spacer(),
+              ElevatedButton(
+                onPressed: pending == 'pending' && !_sending
+                    ? () => _decide(true)
+                    : null,
+                child: Text(
+                  tr('Қабул кардан'),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: pending == 'pending' && !_sending
+                    ? () => _decide(false)
+                    : null,
+                child: Text(
+                  tr('Рад кардан'),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            TextField(
-              controller: _messageController,
-              decoration: InputDecoration(
-                labelText: tr('Паём ба мусофир'), border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _messaging ? null : _sendMessage,
-              icon: const Icon(AppIcons.send_rounded),
-              label: Text(_messaging ? tr('Фиристода мешавад...') : tr('Фиристодани паём')),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              pending == 'pending'
-                  ? tr('Рӯз ва вақти рафтанро интихоб кунед')
-                  : tr('Ин дархост аллакай ҷавоб гирифтааст.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: dkFgN(Colors.grey[700])),
-            ),
-            const Spacer(),
-            ElevatedButton(
-              onPressed: pending == 'pending' && !_sending
-                  ? () => _decide(true)
-                  : null,
-              child: Text(
-                tr('Қабул кардан'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: pending == 'pending' && !_sending
-                  ? () => _decide(false)
-                  : null,
-              child: Text(
-                tr('Рад кардан'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -8557,6 +8576,7 @@ class _DriverVehicleInfoPageState extends State<_DriverVehicleInfoPage> {
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
+          const Positioned.fill(child: SnowLayer()),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -8808,6 +8828,7 @@ class _DriverProfileEditPageState extends State<_DriverProfileEditPage> {
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
+          const Positioned.fill(child: SnowLayer()),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -9047,6 +9068,7 @@ class _DriverPersonalInfoEditPageState
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
+          const Positioned.fill(child: SnowLayer()),
           ListView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -9613,6 +9635,7 @@ class SettingsScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
+          const Positioned.fill(child: SnowLayer()),
           SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -9983,218 +10006,220 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       backgroundColor: dkPage(Colors.white),
       resizeToAvoidBottomInset: false,
       extendBody: true,
-      body: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 650),
-        curve: Curves.easeOutCubic,
-        builder: (context, progress, child) => Opacity(
-          opacity: progress,
-          child: Transform.translate(
-            offset: Offset(0, (1 - progress) * 16),
-            child: child,
+      body: SnowBackdrop(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+          builder: (context, progress, child) => Opacity(
+            opacity: progress,
+            child: Transform.translate(
+              offset: Offset(0, (1 - progress) * 16),
+              child: child,
+            ),
           ),
-        ),
-        child: SizedBox.expand(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  dkAsset('assets/informationcar.png'),
-                  fit: BoxFit.cover,
-                  alignment: Alignment.bottomCenter,
-                ),
-              ),
-              SafeArea(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    16,
-                    20,
-                    16 + MediaQuery.of(context).viewInsets.bottom,
+          child: SizedBox.expand(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    dkAsset('assets/informationcar.png'),
+                    fit: BoxFit.cover,
+                    alignment: Alignment.bottomCenter,
                   ),
-                  child: Column(
-                    children: [
-                      Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('Маълумоти мошин'),
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w700,
-                                color: dkFg(Color(0xFF0F1B3D)),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              tr('Маълумоти мошини худро ворид кунед'),
-                              style: TextStyle(
-                                fontSize: 15,
-                                color: dkFg(Color(0xFF4B5B7C)),
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            Row(
-                              children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        tr('Маркаи мошин'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: dkFg(Color(0xFF6B7690)),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      AppField(
-                                        hint: '',
-                                        icon: Icons.directions_car_rounded,
-                                        logoBrand: _selectedCarBrand,
-                                        isPicker: true,
-                                        value: _selectedCarBrand ?? '',
-                                        onTap: () async {
-                                          final selected =
-                                              await showModalBottomSheet<
-                                                String
-                                              >(
-                                                context: context,
-                                                isScrollControlled: true,
-                                                backgroundColor:
-                                                    Colors.transparent,
-                                                builder: (_) => _PickerSheet(
-                                                  title: tr('Маркаи мошин'),
-                                                  child:
-                                                      CarBrandSelectionScreen(
-                                                        brands:
-                                                            supportedCarBrands,
-                                                        selectedBrand:
-                                                            _selectedCarBrand,
-                                                      ),
-                                                ),
-                                              );
-                                          if (selected != null && mounted) {
-                                            setState(
-                                              () =>
-                                                  _selectedCarBrand = selected,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                    ],
-                                  ),
+                ),
+                SafeArea(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      16,
+                      20,
+                      16 + MediaQuery.of(context).viewInsets.bottom,
+                    ),
+                    child: Column(
+                      children: [
+                        Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr('Маълумоти мошин'),
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                  color: dkFg(Color(0xFF0F1B3D)),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  flex: 2,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        tr('Модел'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: dkFg(Color(0xFF6B7690)),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        height: 48,
-                                        alignment: Alignment.center,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: dkBg(Colors.white.withOpacity(.97)),
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          border: Border.all(
-                                            color: dkEdge(Color(0xFFDCE6F5)),
-                                          ),
-                                        ),
-                                        child: TextFormField(
-                                          controller: _carModelController,
-                                          onChanged: (_) => setState(() {}),
-                                          validator: (value) =>
-                                              value == null ||
-                                                  value.trim().isEmpty
-                                              ? tr('Рӯз ва вақти рафтанро интихоб кунед')
-                                              : null,
-                                          textInputAction: TextInputAction.next,
-                                          textAlignVertical:
-                                              TextAlignVertical.center,
-                                          textCapitalization:
-                                              TextCapitalization.words,
-                                          autocorrect: false,
-                                          enableSuggestions: false,
-                                          maxLines: 1,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                tr('Маълумоти мошини худро ворид кунед'),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: dkFg(Color(0xFF4B5B7C)),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 3,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          tr('Маркаи мошин'),
                                           style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w500,
-                                            color: dkFg(Color(0xFF0F1B3D)),
-                                          ),
-                                          decoration: InputDecoration(
-                                            isDense: true,
-                                            filled: false,
-                                            fillColor: Colors.transparent,
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 0,
-                                                  vertical: 12,
-                                                ),
-                                            border: InputBorder.none,
-                                            enabledBorder: InputBorder.none,
-                                            focusedBorder: InputBorder.none,
-                                            disabledBorder: InputBorder.none,
-                                            errorBorder: InputBorder.none,
-                                            focusedErrorBorder:
-                                                InputBorder.none,
+                                            fontSize: 12,
+                                            color: dkFg(Color(0xFF6B7690)),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 4),
+                                        AppField(
+                                          hint: '',
+                                          icon: Icons.directions_car_rounded,
+                                          logoBrand: _selectedCarBrand,
+                                          isPicker: true,
+                                          value: _selectedCarBrand ?? '',
+                                          onTap: () async {
+                                            final selected =
+                                                await showModalBottomSheet<
+                                                  String
+                                                >(
+                                                  context: context,
+                                                  isScrollControlled: true,
+                                                  backgroundColor:
+                                                      Colors.transparent,
+                                                  builder: (_) => _PickerSheet(
+                                                    title: tr('Маркаи мошин'),
+                                                    child:
+                                                        CarBrandSelectionScreen(
+                                                          brands:
+                                                              supportedCarBrands,
+                                                          selectedBrand:
+                                                              _selectedCarBrand,
+                                                        ),
+                                                  ),
+                                                );
+                                            if (selected != null && mounted) {
+                                              setState(
+                                                () =>
+                                                    _selectedCarBrand = selected,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              tr('Рақами давлатӣ'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: dkFg(Color(0xFF6B7690)),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: 2,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          tr('Модел'),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: dkFg(Color(0xFF6B7690)),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          height: 48,
+                                          alignment: Alignment.center,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: dkBg(Colors.white.withOpacity(.97)),
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                            border: Border.all(
+                                              color: dkEdge(Color(0xFFDCE6F5)),
+                                            ),
+                                          ),
+                                          child: TextFormField(
+                                            controller: _carModelController,
+                                            onChanged: (_) => setState(() {}),
+                                            validator: (value) =>
+                                                value == null ||
+                                                    value.trim().isEmpty
+                                                ? tr('Рӯз ва вақти рафтанро интихоб кунед')
+                                                : null,
+                                            textInputAction: TextInputAction.next,
+                                            textAlignVertical:
+                                                TextAlignVertical.center,
+                                            textCapitalization:
+                                                TextCapitalization.words,
+                                            autocorrect: false,
+                                            enableSuggestions: false,
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w500,
+                                              color: dkFg(Color(0xFF0F1B3D)),
+                                            ),
+                                            decoration: InputDecoration(
+                                              isDense: true,
+                                              filled: false,
+                                              fillColor: Colors.transparent,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 0,
+                                                    vertical: 12,
+                                                  ),
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                              disabledBorder: InputBorder.none,
+                                              errorBorder: InputBorder.none,
+                                              focusedErrorBorder:
+                                                  InputBorder.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            _LicensePlateCard(
-                              controller: _licensePlateController,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
+                              const SizedBox(height: 12),
+                              Text(
+                                tr('Рақами давлатӣ'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: dkFg(Color(0xFF6B7690)),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              _LicensePlateCard(
+                                controller: _licensePlateController,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                              const SizedBox(height: 24),
+                            ],
+                          ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                        child: _buildAnimatedSubmitButton(
-                          allFilled && !_isLoading,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          child: _buildAnimatedSubmitButton(
+                            allFilled && !_isLoading,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -11173,6 +11198,7 @@ class _DriverPhotoCollectionScreenState
         ),
         child: Stack(
           children: [
+            const Positioned.fill(child: SnowLayer()),
             Positioned(
               top: -100,
               right: -105,

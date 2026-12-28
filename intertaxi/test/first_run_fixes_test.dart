@@ -62,6 +62,84 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  Future<void> chooseRole(
+    WidgetTester tester, {
+    required int age,
+    required UserRole role,
+    required List<UserRole> accepted,
+  }) async {
+    SharedPreferences.setMockInitialValues({
+      'user_birth_year': '${DateTime.now().year - age}',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RoleSelectionScreen(
+          passengerName: 'Анис',
+          passengerPhone: '901234567',
+          initialRole: role,
+          onContinue: (role) async => accepted.add(role),
+          destinationBuilder: (_) => const Scaffold(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Идома додан'));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('a 12 year old can ride but not drive', (tester) async {
+    final accepted = <UserRole>[];
+    await chooseRole(
+      tester,
+      age: 12,
+      role: UserRole.driver,
+      accepted: accepted,
+    );
+    expect(accepted, isEmpty);
+    expect(
+      find.text('Шумо бояд на камтар аз 18 сол дошта бошед'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await chooseRole(
+      tester,
+      age: 12,
+      role: UserRole.passenger,
+      accepted: accepted,
+    );
+    expect(accepted, [UserRole.passenger]);
+  });
+
+  testWidgets('registration refuses 11 and takes 12', (tester) async {
+    await _setUpSignedOutFirebase(tester);
+    tester.view.physicalSize = const Size(392, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (age, allowed) in [(11, false), (12, true)]) {
+      SharedPreferences.setMockInitialValues({
+        'registration_step': 'personal',
+        'user_first_name': 'Анис',
+        'user_last_name': 'Каримов',
+        'user_birth_year': '${DateTime.now().year - age}',
+        'user_phone': '901234567',
+        'user_gender': 'Мард',
+      });
+      await tester.pumpWidget(MaterialApp(home: RegistrationScreen(key: ValueKey(age))));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byType(ElevatedButton));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        find.byType(RoleSelectionScreen),
+        allowed ? findsOneWidget : findsNothing,
+        reason: 'age $age',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 3));
+    }
+  });
+
   testWidgets('a new passenger starts with no route chosen', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await _setUpSignedOutFirebase(tester);

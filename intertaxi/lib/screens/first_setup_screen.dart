@@ -64,6 +64,7 @@ class _FirstSetupScreenState extends State<FirstSetupScreen> {
         fit: StackFit.expand,
         children: [
           Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
+          const Positioned.fill(child: SnowLayer()),
           SafeArea(
             child: Column(
               children: [

@@ -13,13 +13,34 @@ final _snow = find.byWidgetPredicate(
 void main() {
   tearDown(() => SnowSetting.enabled.value = true);
 
+  testWidgets('snow falls behind the content', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SnowBackdrop(
+          child: ColoredBox(
+            color: Color(0xFF123456),
+            child: SizedBox(width: 100, height: 100),
+          ),
+        ),
+      ),
+    );
+
+    // Painted in this order: flakes first, the content over them.
+    expect(
+      find.byType(SnowBackdrop),
+      paints
+        ..circle()
+        ..rect(color: const Color(0xFF123456)),
+    );
+  });
+
   testWidgets('snow lets taps through', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       MaterialApp(
-        home: SnowOverlay(
-          child: Scaffold(
-            body: Center(
+        home: Scaffold(
+          body: SnowBackdrop(
+            child: Center(
               child: TextButton(
                 onPressed: () => taps++,
                 child: const Text('tap'),
@@ -38,7 +59,7 @@ void main() {
 
   testWidgets('snow is hidden when switched off', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: SnowOverlay(child: SizedBox.expand())),
+      const MaterialApp(home: SnowLayer()),
     );
     expect(_snow, findsOneWidget);
 
@@ -49,7 +70,7 @@ void main() {
 
   testWidgets('snow stops in the background', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: SnowOverlay(child: SizedBox.expand())),
+      const MaterialApp(home: SnowLayer()),
     );
     Future<bool> repaints() async {
       await tester.pump();

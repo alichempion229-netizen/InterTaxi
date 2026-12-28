@@ -1,7 +1,9 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import 'holiday_decorations.dart';
 import 'splash_loading_line.dart';
 
 const Color splashBackgroundColor = Color(0xFFF7F9FD);
@@ -38,6 +40,7 @@ class SplashView extends StatelessWidget {
             ),
           ),
         ),
+        const Positioned.fill(child: SnowLayer()),
         Align(
           alignment: const Alignment(0, -0.05),
           child: LayoutBuilder(
@@ -55,14 +58,28 @@ class SplashView extends StatelessWidget {
                         opacity: logoAnimation,
                         child: ScaleTransition(
                           scale: Tween<double>(begin: 0.88, end: 1).animate(logoAnimation),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(iconSize * 0.22),
-                            child: Image.asset(
-                              'assets/icon.png',
-                              width: iconSize,
-                              height: iconSize,
-                              fit: BoxFit.cover,
-                            ),
+                          child: Stack(
+                            // The cap sticks out over the corner of the logo.
+                            clipBehavior: Clip.none,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(iconSize * 0.22),
+                                child: Image.asset(
+                                  'assets/icon.png',
+                                  width: iconSize,
+                                  height: iconSize,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: -iconSize * 0.32,
+                                left: -iconSize * 0.16,
+                                child: Transform.rotate(
+                                  angle: -0.22,
+                                  child: NewYearHat(width: iconSize * 0.72),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -75,7 +92,7 @@ class SplashView extends StatelessWidget {
                             opacity: titleAnimation,
                             child: SlideTransition(
                               position: Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(titleAnimation),
-                              child: RichText(
+                              child: SnowCappedText(
                                 text: TextSpan(
                                   style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                                   children: [

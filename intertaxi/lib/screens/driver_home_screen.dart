@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -61,6 +62,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           Positioned.fill(
             child: Image.asset('assets/background.png', fit: BoxFit.cover),
           ),
+          const Positioned.fill(child: SnowLayer()),
           Positioned.fill(
             child: Column(
               children: [

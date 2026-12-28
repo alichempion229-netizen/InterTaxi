@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
@@ -277,6 +278,7 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
           Positioned.fill(
             child: Image.asset(dkAsset('assets/background all.png'), fit: BoxFit.cover),
           ),
+          const Positioned.fill(child: SnowLayer()),
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(

@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 import 'dart:io';
@@ -66,82 +67,84 @@ class BookingSentScreen extends StatelessWidget {
         foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            width: double.infinity,
+      body: SnowBackdrop(
+        child: Center(
+          child: Padding(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: dkBg(Colors.white),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.12)),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 82,
-                  height: 82,
-                  decoration: BoxDecoration(
-                    color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.1)),
-                    shape: BoxShape.circle,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: dkBg(Colors.white),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: dkShadow(AppColors.primaryBlue.withValues(alpha: 0.12)),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
                   ),
-                  child: Icon(
-                    AppIcons.notifications_active_rounded,
-                    size: 42,
-                    color: dkFg(AppColors.primaryBlue),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 82,
+                    height: 82,
+                    decoration: BoxDecoration(
+                      color: dkBg(AppColors.primaryBlue.withValues(alpha: 0.1)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      AppIcons.notifications_active_rounded,
+                      size: 42,
+                      color: dkFg(AppColors.primaryBlue),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  AppLocalizations.translate(
-                    'Дархости шумо фиристода шуд',
+                  const SizedBox(height: 20),
+                  Text(
+                    AppLocalizations.translate(
+                      'Дархости шумо фиристода шуд',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                   ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  AppLocalizations.translate(
-                    '{requestedSeats} ҷой • {from} → {to}', {'requestedSeats': requestedSeats, 'from': tr(from), 'to': tr(to)},
+                  const SizedBox(height: 10),
+                  Text(
+                    AppLocalizations.translate(
+                      '{requestedSeats} ҷой • {from} → {to}', {'requestedSeats': requestedSeats, 'from': tr(from), 'to': tr(to)},
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[700])),
                   ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: dkFgN(Colors.grey[700])),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  AppLocalizations.translate(
-                    'Лутфан мунтазир монед. Ронанда ба дархости шумо ҷавоб медиҳад.',
+                  const SizedBox(height: 8),
+                  Text(
+                    AppLocalizations.translate(
+                      'Лутфан мунтазир монед. Ронанда ба дархости шумо ҷавоб медиҳад.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: dkFgN(Colors.grey[600]),
+                      height: 1.4,
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: dkFgN(Colors.grey[600]),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).popUntil((route) => route.isFirst),
-                    child: Text(
-                      AppLocalizations.translate(
-                        'Ба саҳифаи асосӣ',
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).popUntil((route) => route.isFirst),
+                      child: Text(
+                        AppLocalizations.translate(
+                          'Ба саҳифаи асосӣ',
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -520,27 +523,29 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          52 + MediaQuery.of(context).padding.bottom + 24,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildRouteCard(),
-            const SizedBox(height: 12),
-            _buildInfoCard(),
-            const SizedBox(height: 12),
-            _buildSeatSelector(),
-            if (_hasVehicleDetails) ...[
+      body: SnowBackdrop(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            52 + MediaQuery.of(context).padding.bottom + 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildRouteCard(),
               const SizedBox(height: 12),
-              _buildVehicleCard(),
+              _buildInfoCard(),
+              const SizedBox(height: 12),
+              _buildSeatSelector(),
+              if (_hasVehicleDetails) ...[
+                const SizedBox(height: 12),
+                _buildVehicleCard(),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(

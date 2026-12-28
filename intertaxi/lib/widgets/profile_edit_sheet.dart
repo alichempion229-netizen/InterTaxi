@@ -194,6 +194,9 @@ class _ProfileEditSheet extends StatefulWidget {
 
 class _ProfileEditSheetState extends State<_ProfileEditSheet> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Drivers have a higher minimum age than passengers.
+  bool _isDriver = false;
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _birthYearController;
@@ -205,6 +208,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then(
+      (prefs) => _isDriver = prefs.getString('user_role') == 'driver',
+    );
     _nameController = TextEditingController(text: widget.currentName);
     _phoneController = TextEditingController(text: widget.currentPhone);
     _birthYearController = TextEditingController(text: widget.currentBirthYear);
@@ -490,9 +496,15 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
                             'Соли таваллуд нодуруст аст',
                           );
                         }
-                        if (currentYear - year < 18) {
+                        final age = currentYear - year;
+                        if (_isDriver && age < AppConstants.minDriverAge) {
                           return AppLocalizations.translate(
                             'Шумо бояд на камтар аз 18 сол дошта бошед',
+                          );
+                        }
+                        if (age < AppConstants.minPassengerAge) {
+                          return AppLocalizations.translate(
+                            'Шумо бояд на камтар аз 12 сол дошта бошед',
                           );
                         }
                         return null;

@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -87,205 +88,207 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                   colors: dkSignInColors(const [Color(0xFFFFFFFF), Color(0xFFF3F8FF)]),
                 ),
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: IgnorePointer(
-                      child: SizedBox(
-                        height: size.width * 1.15 * (369 / 852),
-                        child: ClipRect(
-                          child: OverflowBox(
-                            alignment: Alignment.bottomCenter,
-                            minWidth: size.width * 1.15,
-                            maxWidth: size.width * 1.15,
-                            minHeight: size.width * 1.15 * (369 / 852),
-                            maxHeight: size.width * 1.15 * (369 / 852),
-                            child: dkSilhouette(Image.asset(
-                              'assets/images/skyline.png',
-                              width: size.width * 1.15,
-                              height: size.width * 1.15 * (369 / 852),
-                              fit: BoxFit.fitWidth,
+              child: SnowBackdrop(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: SizedBox(
+                          height: size.width * 1.15 * (369 / 852),
+                          child: ClipRect(
+                            child: OverflowBox(
                               alignment: Alignment.bottomCenter,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  SizedBox(
-                                    width: size.width * 1.15,
-                                    height: size.width * 1.15 * (369 / 852),
-                                  ),
-                            )),
+                              minWidth: size.width * 1.15,
+                              maxWidth: size.width * 1.15,
+                              minHeight: size.width * 1.15 * (369 / 852),
+                              maxHeight: size.width * 1.15 * (369 / 852),
+                              child: dkSilhouette(Image.asset(
+                                'assets/images/skyline.png',
+                                width: size.width * 1.15,
+                                height: size.width * 1.15 * (369 / 852),
+                                fit: BoxFit.fitWidth,
+                                alignment: Alignment.bottomCenter,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    SizedBox(
+                                      width: size.width * 1.15,
+                                      height: size.width * 1.15 * (369 / 852),
+                                    ),
+                              )),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: _TopWavePainter()),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(painter: _TopWavePainter()),
+                      ),
                     ),
-                  ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        children: [
-                          const Spacer(flex: 27),
-                          Container(
-                            width: logoSize,
-                            height: logoSize,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(40),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: dkShadow(Color(0x1A0B6BFF)),
-                                  blurRadius: 24,
-                                  offset: Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(40),
-                              child: Image.asset(
-                                'assets/icon.png',
-                                fit: BoxFit.cover,
-                                filterQuality: FilterQuality.high,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Icon(
-                                      Icons.local_taxi_rounded,
-                                      size: 72,
-                                      color: dkFg(Color(0xFF1769E0)),
-                                    ),
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          children: [
+                            const Spacer(flex: 27),
+                            Container(
+                              width: logoSize,
+                              height: logoSize,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(40),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: dkShadow(Color(0x1A0B6BFF)),
+                                    blurRadius: 24,
+                                    offset: Offset(0, 8),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: tr('Хуш омадед ба\n'),
-                                  style: TextStyle(color: dkFg(Color(0xFF0B1B3F))),
-                                ),
-                                TextSpan(
-                                  text: 'InterTaxi',
-                                  style: TextStyle(color: dkFg(Color(0xFF0A6CFF))),
-                                ),
-                              ],
-                            ),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
-                            ),
-                          ),
-                          SizedBox(height: compact ? 14 : 20),
-                          Text(
-                            tr('Бо Google ворид шавед,\nто идома дихед'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: dkFg(Color(0xFF5B6B8C)),
-                              fontSize: compact ? 15 : 16,
-                              fontWeight: FontWeight.w400,
-                              height: 1.4,
-                            ),
-                          ),
-                          SizedBox(height: compact ? 24 : 28),
-                          SizedBox(
-                            height: 56,
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: _isSigningIn ? null : _signIn,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: dkBg(Color(0xFF0B6BFF)),
-                                disabledBackgroundColor: dkBg(Color(
-                                  0xFF0B6BFF,
-                                )),
-                                foregroundColor: dkOn(Colors.white),
-                                elevation: 12,
-                                shadowColor: dkShadow(Color(0x400B6BFF)),
-                                shape: const StadiumBorder(),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                ),
-                              ),
-                              child: _isSigningIn
-                                  ? SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.4,
-                                        color: dkOn(Colors.white),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(40),
+                                child: Image.asset(
+                                  'assets/icon.png',
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.high,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Icon(
+                                        Icons.local_taxi_rounded,
+                                        size: 72,
+                                        color: dkFg(Color(0xFF1769E0)),
                                       ),
-                                    )
-                                  : Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            color: dkBg(Colors.white),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: ClipOval(
-                                            child: Image.asset(
-                                              'assets/images/google_g.png',
-                                              width: 34,
-                                              height: 34,
-                                              fit: BoxFit.contain,
-                                              errorBuilder: (
-                                                context,
-                                                error,
-                                                stackTrace,
-                                              ) => Text(
-                                                'G',
-                                                style: TextStyle(
-                                                  color: dkOn(Color(0xFF4285F4)),
-                                                  fontSize: 28,
-                                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: tr('Хуш омадед ба\n'),
+                                    style: TextStyle(color: dkFg(Color(0xFF0B1B3F))),
+                                  ),
+                                  TextSpan(
+                                    text: 'InterTaxi',
+                                    style: TextStyle(color: dkFg(Color(0xFF0A6CFF))),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                height: 1.15,
+                              ),
+                            ),
+                            SizedBox(height: compact ? 14 : 20),
+                            Text(
+                              tr('Бо Google ворид шавед,\nто идома дихед'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: dkFg(Color(0xFF5B6B8C)),
+                                fontSize: compact ? 15 : 16,
+                                fontWeight: FontWeight.w400,
+                                height: 1.4,
+                              ),
+                            ),
+                            SizedBox(height: compact ? 24 : 28),
+                            SizedBox(
+                              height: 56,
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: _isSigningIn ? null : _signIn,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: dkBg(Color(0xFF0B6BFF)),
+                                  disabledBackgroundColor: dkBg(Color(
+                                    0xFF0B6BFF,
+                                  )),
+                                  foregroundColor: dkOn(Colors.white),
+                                  elevation: 12,
+                                  shadowColor: dkShadow(Color(0x400B6BFF)),
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                ),
+                                child: _isSigningIn
+                                    ? SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                          color: dkOn(Colors.white),
+                                        ),
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: dkBg(Colors.white),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: ClipOval(
+                                              child: Image.asset(
+                                                'assets/images/google_g.png',
+                                                width: 34,
+                                                height: 34,
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (
+                                                  context,
+                                                  error,
+                                                  stackTrace,
+                                                ) => Text(
+                                                  'G',
+                                                  style: TextStyle(
+                                                    color: dkOn(Color(0xFF4285F4)),
+                                                    fontSize: 28,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                        Container(
-                                          width: 1,
-                                          height: 28,
-                                          margin: const EdgeInsets.symmetric(
-                                            horizontal: 16,
+                                          Container(
+                                            width: 1,
+                                            height: 28,
+                                            margin: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                            ),
+                                            color: dkBg(Colors.white.withValues(
+                                              alpha: .4,
+                                            )),
                                           ),
-                                          color: dkBg(Colors.white.withValues(
-                                            alpha: .4,
-                                          )),
-                                        ),
-                                        Flexible(
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              tr('Бо Google идома дихед'),
-                                              maxLines: 1,
-                                              style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                tr('Бо Google идома дихед'),
+                                                maxLines: 1,
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                        ],
+                                      ),
+                              ),
                             ),
-                          ),
-                          const Spacer(flex: 53),
-                        ],
+                            const Spacer(flex: 53),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

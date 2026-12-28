@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +46,7 @@ class GlassBackground extends StatelessWidget {
         // 2. Blob-ҳои нурӣ дар кунҷҳо
 
         // 3. Контенти саҳифа
+        const Positioned.fill(child: SnowLayer()),
         child,
       ],
     );

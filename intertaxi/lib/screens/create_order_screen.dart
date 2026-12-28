@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'dart:async';
 import 'package:intertaxi/app_icons.dart';
 import 'dart:convert';
@@ -502,6 +503,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               ),
             ),
           ),
+          const Positioned.fill(child: SnowLayer()),
           SafeArea(
             child: Form(
               key: _formKey,
@@ -1308,6 +1310,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               ),
             ),
           ),
+          const Positioned.fill(child: SnowLayer()),
           SafeArea(
             child: Form(
               key: _formKey,

@@ -1,9 +1,13 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../constants/app_constants.dart';
 import '../utils/app_route.dart';
 import 'socket_driver_screen.dart';
 import 'socket_passenger_screen.dart';
@@ -55,6 +59,12 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     final role = _selectedRole;
     if (role == null || _isLoading) return;
     setState(() => _isLoading = true);
+    if (role == UserRole.driver && await _tooYoungToDrive()) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showContinueError(tr('Шумо бояд на камтар аз 18 сол дошта бошед'));
+      return;
+    }
     if (kDebugMode) debugPrint('[RoleSelection] Continue tapped: $role');
     try {
       final onContinue = widget.onContinue;
@@ -96,6 +106,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     }
   }
 
+  /// Young passengers are welcome; driving needs an adult.
+  Future<bool> _tooYoungToDrive() async {
+    final prefs = await SharedPreferences.getInstance();
+    final year = int.tryParse(prefs.getString('user_birth_year') ?? '');
+    return year != null &&
+        DateTime.now().year - year < AppConstants.minDriverAge;
+  }
+
   void _showContinueError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -106,57 +124,59 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: dkPage(Color(0xFFF5F8FD)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                tr('Шумо кистед?'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: dkFg(Color(0xFF142033)),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+      body: SnowBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr('Шумо кистед?'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: dkFg(Color(0xFF142033)),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: _RoleCard(
-                        asset: 'assets/passenger2.png',
-                        title: tr('Мусофир'),
-                        subtitle: tr('Сафар ёбед ва чой банд кунед'),
-                        icon: Icons.luggage_rounded,
-                        selected: _selectedRole == UserRole.passenger,
-                        onTap: () => _select(UserRole.passenger),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: _RoleCard(
+                          asset: 'assets/passenger2.png',
+                          title: tr('Мусофир'),
+                          subtitle: tr('Сафар ёбед ва чой банд кунед'),
+                          icon: Icons.luggage_rounded,
+                          selected: _selectedRole == UserRole.passenger,
+                          onTap: () => _select(UserRole.passenger),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: _RoleCard(
-                        asset: 'assets/driver1.png',
-                        title: tr('Ронанда'),
-                        subtitle: tr('Сафар эълон кунед, мусофир гиред'),
-                        icon: Icons.local_taxi_rounded,
-                        selected: _selectedRole == UserRole.driver,
-                        onTap: () => _select(UserRole.driver),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: _RoleCard(
+                          asset: 'assets/driver1.png',
+                          title: tr('Ронанда'),
+                          subtitle: tr('Сафар эълон кунед, мусофир гиред'),
+                          icon: Icons.local_taxi_rounded,
+                          selected: _selectedRole == UserRole.driver,
+                          onTap: () => _select(UserRole.driver),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _ContinueButton(
-                enabled: _selectedRole != null && !_isLoading,
-                loading: _isLoading,
-                onTap: _continue,
-              ),
-              const SizedBox(height: 12),
-            ],
+                const SizedBox(height: 12),
+                _ContinueButton(
+                  enabled: _selectedRole != null && !_isLoading,
+                  loading: _isLoading,
+                  onTap: _continue,
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),

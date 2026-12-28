@@ -69,6 +69,12 @@ class AppConstants {
   static const int minNameLength = 2;
   static const int maxNameLength = 50;
   static const int minBirthYear = 1900;
+
+  /// The youngest a passenger may be.
+  static const int minPassengerAge = 12;
+
+  /// Drivers must be adults.
+  static const int minDriverAge = 18;
   static const int maxBirthYear = 2100;
   static const int minPhoneLength = 9;
   static const int maxPhoneLength = 15;

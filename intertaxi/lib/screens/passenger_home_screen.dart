@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/widgets/user_avatar.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -620,6 +621,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             Positioned.fill(
               child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
             ),
+            const Positioned.fill(child: SnowLayer()),
           Positioned.fill(
             child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(24, 24, 24,
@@ -680,6 +682,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
           Positioned.fill(
             child: Image.asset(dkAsset('assets/background.png'), fit: BoxFit.cover),
           ),
+          const Positioned.fill(child: SnowLayer()),
           Positioned.fill(
             child: AnimatedTabBody(
                     index: _currentIndex,

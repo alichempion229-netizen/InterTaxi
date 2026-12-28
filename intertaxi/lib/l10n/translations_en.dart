@@ -11,6 +11,7 @@ const Map<String, String> englishTranslations = {
   'Соли таваллуд бояд рақам бошад': 'Birth year must be a number',
   'Соли таваллуд нодуруст аст': 'Invalid birth year',
   'Шумо бояд на камтар аз 18 сол дошта бошед': 'You must be at least 18 years old',
+  'Шумо бояд на камтар аз 12 сол дошта бошед': 'You must be at least 12 years old',
   'Рақами телефонро ворид кунед': 'Enter your phone number',
   'Рақами телефон бояд на камтар аз 9 рақам бошад': 'Phone number must have at least 9 digits',
   'Ҷинсро интихоб кунед': 'Select your gender',

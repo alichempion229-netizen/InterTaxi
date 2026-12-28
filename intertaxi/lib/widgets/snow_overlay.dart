@@ -26,27 +26,38 @@ class SnowSetting {
   }
 }
 
-/// Draws light falling snow over [child]. Touches pass through it.
-class SnowOverlay extends StatelessWidget {
-  const SnowOverlay({super.key, required this.child});
+/// Falling snow for a page background, while the setting is on.
+class SnowLayer extends StatelessWidget {
+  const SnowLayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: SnowSetting.enabled,
+      builder: (context, enabled, _) => enabled
+          ? const IgnorePointer(child: RepaintBoundary(child: _Snow()))
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Snow that falls behind [child]: it shows on the page background, and every
+/// card, label and button covers it. It takes the whole space it is given and
+/// lays [child] out as a [Scaffold] body would.
+class SnowBackdrop extends StatelessWidget {
+  const SnowBackdrop({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        child,
-        Positioned.fill(
-          child: ValueListenableBuilder<bool>(
-            valueListenable: SnowSetting.enabled,
-            builder: (context, enabled, _) => enabled
-                ? const IgnorePointer(child: RepaintBoundary(child: _Snow()))
-                : const SizedBox.shrink(),
-          ),
-        ),
-      ],
+    return SizedBox.expand(
+      child: Stack(
+        children: [
+          const Positioned.fill(child: SnowLayer()),
+          child,
+        ],
+      ),
     );
   }
 }
