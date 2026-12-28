@@ -33,12 +33,19 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       await FirebaseAuth.instance.signInWithCredential(credential);
       await widget.onSignedIn();
     } on GoogleSignInException catch (error) {
-      if (error.code != GoogleSignInExceptionCode.canceled) {
-        _showError('Google sign-in failed: $error');
-      }
+      // Android also reports a rejected signing key as "canceled", so it must
+      // not be ignored.
+      debugPrint('Google sign-in failed: $error');
+      _showError(
+        tr('Воридшавӣ бо Google анҷом наёфт ({code}). Бори дигар кӯшиш кунед.', {
+          'code': error.code.name,
+        }),
+      );
     } on FirebaseAuthException catch (error) {
+      debugPrint('Firebase sign-in failed: ${error.code} ${error.message}');
       _showError(error.message ?? tr('Воридшавӣ бо Google муваффақ нашуд.'));
-    } catch (error) {
+    } catch (error, stack) {
+      debugPrint('Sign-in failed: $error\n$stack');
       _showError(tr('Хатои воридшавӣ: {error}', {'error': error}));
     } finally {
       if (mounted) setState(() => _isSigningIn = false);

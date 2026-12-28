@@ -473,6 +473,7 @@ const Map<String, String> englishTranslations = {
   'Сервер дастрас нест (server unreachable)': 'Server unreachable',
   'Воридшавӣ бо Google муваффақ нашуд.': 'Google sign-in failed.',
   'Хатои воридшавӣ: {error}': 'Sign-in error: {error}',
+  'Воридшавӣ бо Google анҷом наёфт ({code}). Бори дигар кӯшиш кунед.': 'Google sign-in did not finish ({code}). Please try again.',
   'Хуш омадед ба\n': 'Welcome to\n',
   'Бо Google ворид шавед,\nто идома дихед': 'Sign in with Google\nto continue',
   'Бо Google идома дихед': 'Continue with Google',
