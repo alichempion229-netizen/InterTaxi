@@ -39,6 +39,9 @@ import '../widgets/city_selection_modal.dart';
 import '../data/tajik_location_coordinates.dart';
 
 import '../widgets/driver_ride_card.dart';
+import '../widgets/driver_rating_badge.dart';
+import '../widgets/route_alert_button.dart';
+import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
 import '../widgets/chroma_key_image.dart';
 
@@ -2471,10 +2474,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               color: dkFg(Color(0xFF26364A)),
             ),
           ),
+          const SizedBox(height: 14),
+          _buildRouteAlertButton(_fromCity!, _toCity!),
         ],
       ),
     );
   }
+
+  Widget _buildRouteAlertButton(String from, String to) => RouteAlertButton(
+    // A new route starts with a fresh button.
+    key: ValueKey('route-alert-$from-$to'),
+    onSubscribe: () => ApiService.createRouteAlert(from: from, to: to),
+  );
 
   // ==================== MESSAGES TAB ====================
 
@@ -2545,6 +2556,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 color: dkFg(color),
                               ),
                             ),
+                            const SizedBox(height: 3),
+                            DriverRatingBadge.fromMap(
+                              message,
+                              color: dkFg(Colors.grey[600]!),
+                            ),
                             const SizedBox(height: 5),
                             Text(
                               detail.isNotEmpty
@@ -2565,6 +2581,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (approved) _buildCallDriver(message),
                           ],
                         ),
                       ),
@@ -2606,6 +2623,33 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[400])),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The driver's number, which the server sends after approval.
+  Widget _buildCallDriver(Map<String, dynamic> booking) {
+    final phone = booking['driver_phone']?.toString() ?? '';
+    if (phone.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: TextButton.icon(
+        onPressed: () async {
+          final opened = await PhoneDialer.open(phone);
+          if (opened || !mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('Барномаи занг кушода нашуд'))),
+          );
+        },
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          backgroundColor: dkBg(const Color(0xFF159957).withValues(alpha: 0.10)),
+          foregroundColor: dkFg(const Color(0xFF159957)),
+          shape: const StadiumBorder(),
+        ),
+        icon: const Icon(AppIcons.phone_rounded, size: 18),
+        label: Text(phone),
       ),
     );
   }

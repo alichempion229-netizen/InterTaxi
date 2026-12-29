@@ -33,7 +33,7 @@ from models import (
     AvatarImage, CarImage,
     db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
-    VerificationSubmissionAttempt,
+    VerificationSubmissionAttempt, RouteAlert,
 )
 from PIL import Image, ImageOps, UnidentifiedImageError
 from storage import create_verification_storage
@@ -1066,6 +1066,7 @@ def delete_own_account(user_id):
         {'driver_id': '', 'driver_message': ''}
     )
     freed_trips = _delete_passenger_bookings(user_id)
+    RouteAlert.query.filter_by(passenger_uid=user_id).delete()
     _, avatar_names = _delete_user_records(user_id, 'account-owner')
     car_names = _delete_unused_car_images()
     db.session.commit()
@@ -1156,7 +1157,7 @@ def index():
                 <div class="details">
                     💰 Price: {t.price} Somoni &nbsp;|&nbsp; 🪑 Seats: {t.available_seats}<br>
                     🕐 Departure: {t.departure_time}<br>
-                    👤 Driver: {t.driver_name or 'N/A'} &nbsp;|&nbsp; 📞 {t.driver_phone or 'N/A'}
+                    👤 Driver: {t.driver_name or 'N/A'}
                 </div>
             </div>
             '''
@@ -1214,7 +1215,76 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     )
     db.session.add(trip)
     db.session.commit()
+    _notify_route_alerts(trip)
     return trip, None
+
+
+ROUTE_ALERT_LIFETIME = timedelta(days=30)
+MAX_ROUTE_ALERTS = 10
+
+
+def _route_key(from_location, to_location):
+    # Compared in Python: SQLite cannot lower-case Cyrillic letters.
+    return (
+        ' '.join(str(from_location).split()).casefold(),
+        ' '.join(str(to_location).split()).casefold(),
+    )
+
+
+def _notify_route_alerts(trip):
+    """Tell the waiting passengers about a new trip, once each."""
+    if _has_departed(trip):
+        return
+    RouteAlert.query.filter(
+        RouteAlert.created_at < datetime.utcnow() - ROUTE_ALERT_LIFETIME
+    ).delete()
+    route = _route_key(trip.from_location, trip.to_location)
+    waiting = [
+        alert for alert in RouteAlert.query.all()
+        if alert.passenger_uid != trip.owner_uid
+        and _route_key(alert.from_location, alert.to_location) == route
+    ]
+    passengers = [alert.passenger_uid for alert in waiting]
+    for alert in waiting:
+        db.session.delete(alert)
+    db.session.commit()
+    for uid in passengers:
+        send_push(
+            uid,
+            'Мошин пайдо шуд',
+            f'{trip.from_location} → {trip.to_location}: {trip.price} сомонӣ',
+            {'type': 'alert', 'event': 'route_alert', 'trip_id': trip.id},
+        )
+
+
+@app.route('/api/route-alerts', methods=['POST'])
+def create_route_alert():
+    """Remember that the caller waits for a trip on this route."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    from_location = str(data.get('from_location') or '').strip()[:256]
+    to_location = str(data.get('to_location') or '').strip()[:256]
+    if not from_location or not to_location:
+        return {'ok': False, 'error': 'Лутфан ҷойи оғоз ва таъинро интихоб кунед'}, 400
+
+    alerts = RouteAlert.query.filter_by(passenger_uid=passenger_uid).filter(
+        RouteAlert.created_at >= datetime.utcnow() - ROUTE_ALERT_LIFETIME
+    ).all()
+    route = _route_key(from_location, to_location)
+    if any(_route_key(a.from_location, a.to_location) == route for a in alerts):
+        return {'ok': True}, 201
+    if len(alerts) >= MAX_ROUTE_ALERTS:
+        return {'ok': False, 'error': 'Шумо аллакай 10 масирро интизоред'}, 409
+    db.session.add(RouteAlert(
+        passenger_uid=passenger_uid,
+        from_location=from_location,
+        to_location=to_location,
+    ))
+    db.session.commit()
+    return {'ok': True}, 201
 
 
 TAJIKISTAN_TIME = timezone(timedelta(hours=5))
@@ -1242,7 +1312,21 @@ def get_trips_rest():
     trips = Trip.query.filter_by(status='active').order_by(Trip.created_at.desc()).all()
     if request.args.get('from', '').strip() or request.args.get('to', '').strip():
         trips = [trip for trip in trips if not _has_departed(trip)]
-    return {'trips': [t.to_dict() for t in trips]}, 200
+    uid = _optional_uid_from_request()
+    return {'trips': [
+        t.to_dict(include_phone=bool(uid) and t.owner_uid == uid) for t in trips
+    ]}, 200
+
+
+def _optional_uid_from_request():
+    """The signed-in caller of a public address, or None for anyone else."""
+    scheme, _, token = request.headers.get('Authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not token.strip():
+        return None
+    try:
+        return _firebase_uid_for_token(token.strip())
+    except Exception:
+        return None
 
 
 @app.route('/api/trips', methods=['POST'])
@@ -1268,7 +1352,7 @@ def create_trip_rest():
     logger.info('Driver trip posted.')
     # Notify connected passengers in real time as well.
     socketio.emit('new_trip', trip.to_dict())
-    return {'trip': trip.to_dict()}, 201
+    return {'trip': trip.to_dict(include_phone=True)}, 201
 
 
 @app.route('/api/trips/<trip_id>/photos', methods=['POST'])
@@ -1371,7 +1455,7 @@ def upload_trip_photos(trip_id):
         db.session.commit()
         updated_trip = trip.to_dict()
         socketio.emit('trip_updated', updated_trip)
-        return {'ok': True, 'trip': updated_trip}, 200
+        return {'ok': True, 'trip': trip.to_dict(include_phone=True)}, 200
     except Exception:
         db.session.rollback()
         app.logger.exception('Trip photo upload failed for trip %s', trip_id)
@@ -1663,21 +1747,19 @@ def search_trips_rest():
 
 @app.route('/api/trips/<trip_id>/book', methods=['POST'])
 def book_trip_rest(trip_id):
-    """Book one seat on a trip (REST fallback)."""
-    _, auth_error = _firebase_uid_from_request()
+    """Older booking address. A seat is taken only when the driver approves."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
     if auth_error:
         return auth_error
-    trip = db.session.get(Trip, trip_id)
-    if not trip:
-        return {'error': 'Сафар ёфт нашуд'}, 404
-    if trip.status != 'active' or trip.available_seats <= 0:
-        return {'error': 'Ҷойи холӣ нест'}, 400
-    trip.available_seats -= 1
-    if trip.available_seats == 0:
-        trip.status = 'booked'
-    db.session.commit()
-    socketio.emit('trip_updated', trip.to_dict())
-    return {'trip': trip.to_dict()}, 200
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    result, error = _create_booking(
+        {**data, 'trip_id': trip_id}, passenger_uid=passenger_uid
+    )
+    if error:
+        status = 404 if error == 'Сафар ёфт нашуд' else 409
+        return {'ok': False, 'error': error}, status
+    return {'ok': True, **result}, 201
 
 
 # What the driver reads about where the passenger gets into the car.
@@ -1737,7 +1819,7 @@ def _create_booking(data, passenger_uid):
     db.session.commit()
     socketio.emit('trip_updated', trip.to_dict())
     if trip.owner_uid:
-        socketio.emit('passenger_booked', booking.to_dict(), to=f'driver:{trip.owner_uid}')
+        socketio.emit('passenger_booked', booking.to_dict(for_driver=True), to=f'driver:{trip.owner_uid}')
     send_push(
         trip.owner_uid,
         'Дархости нави брон',
@@ -1749,7 +1831,7 @@ def _create_booking(data, passenger_uid):
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
 
 
-def _booking_list(bookings):
+def _booking_list(bookings, for_driver=False):
     """Serialize bookings with the trip and review state the app needs."""
     trip_ids = {booking.trip_id for booking in bookings}
     booking_ids = {booking.id for booking in bookings}
@@ -1762,7 +1844,7 @@ def _booking_list(bookings):
         )
     }
     return [{
-        **booking.to_dict(),
+        **booking.to_dict(for_driver=for_driver),
         'trip_status': trip_statuses.get(booking.trip_id),
         'review_submitted': booking.id in reviewed_ids,
     } for booking in bookings]
@@ -1785,7 +1867,7 @@ def get_bookings_rest():
         ).order_by(
             Booking.created_at.desc()
         ).all()
-        return {'bookings': _booking_list(bookings)}, 200
+        return {'bookings': _booking_list(bookings, for_driver=True)}, 200
     if not passenger_phone:
         return {'bookings': []}, 200
     # A phone number is not proof of identity: only return the bookings that
@@ -1903,8 +1985,8 @@ def decide_booking_rest(booking_id):
     )
     return {
         'ok': True,
-        'booking': payload,
-        'trip': trip.to_dict() if trip is not None else None,
+        'booking': booking.to_dict(for_driver=True),
+        'trip': trip.to_dict(include_phone=True) if trip is not None else None,
     }, 200
 
 
@@ -1936,7 +2018,7 @@ def message_booking_rest(booking_id):
         booking.driver_message,
         {'type': 'alert', 'event': 'booking_message', 'booking_id': booking.id},
     )
-    return {'ok': True, 'booking': payload}, 200
+    return {'ok': True, 'booking': booking.to_dict(for_driver=True)}, 200
 
 
 @app.route('/api/reviews', methods=['POST'])

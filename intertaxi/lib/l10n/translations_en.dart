@@ -501,4 +501,12 @@ const Map<String, String> englishTranslations = {
   'Ҳисоб нест нашуд. Интернетро санҷед ва аз нав кӯшиш кунед.': 'The account was not deleted. Check your internet and try again.',
   'Маълумот нест шуд, аммо ҳисоби воридшавӣ боқӣ монд. Аз нав кӯшиш кунед.': 'Your data was deleted, but the sign-in account is still there. Please try again.',
   'Сиёсати махфият': 'Privacy policy',
+  'Ҳоло баҳо нест': 'No ratings yet',
+  'Хабарам диҳед': 'Notify me',
+  'Хабар медиҳем': 'We will tell you',
+  'Вақте мошин пайдо шавад, ба шумо хабар медиҳем': 'We will tell you when a car appears',
+  'Хабарро фаъол карда натавонистем': 'Could not turn on the notification',
+  'Шумо аллакай 10 масирро интизоред': 'You are already waiting for 10 routes',
+  'Аз хона маро гиред': 'Pick me up at home',
+  'Рақами ронанда баъди тасдиқ намоён мешавад': 'The driver’s number appears after approval',
 };

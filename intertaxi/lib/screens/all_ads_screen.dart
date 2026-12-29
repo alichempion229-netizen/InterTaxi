@@ -1,4 +1,5 @@
 import '../widgets/user_avatar.dart';
+import '../widgets/driver_rating_badge.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 
@@ -47,6 +48,8 @@ class _AdItem {
   final DateTime? createdAt;
   final String driverName;
   final String driverAvatarUrl;
+  final double driverRating;
+  final int driverRatingCount;
   final String driverPhone;
   final String carBrand;
   final String carModel;
@@ -66,6 +69,8 @@ class _AdItem {
     required this.createdAt,
     required this.driverName,
     this.driverAvatarUrl = '',
+    this.driverRating = 0,
+    this.driverRatingCount = 0,
     required this.driverPhone,
     required this.carBrand,
     required this.carModel,
@@ -76,7 +81,12 @@ class _AdItem {
   });
 
   /// [avatarUrl] comes from the server copy of the same announcement.
-  factory _AdItem.fromOrder(models.Order o, {String avatarUrl = ''}) {
+  factory _AdItem.fromOrder(
+    models.Order o, {
+    String avatarUrl = '',
+    double rating = 0,
+    int ratingCount = 0,
+  }) {
     return _AdItem(
       id: o.id,
       fromLocation: o.fromLocation,
@@ -88,6 +98,8 @@ class _AdItem {
       createdAt: DateTime.tryParse(o.createdAt),
       driverName: o.driverName,
       driverAvatarUrl: avatarUrl,
+      driverRating: rating,
+      driverRatingCount: ratingCount,
       driverPhone: o.driverPhone,
       carBrand: o.carBrand,
       carModel: o.carModel,
@@ -119,6 +131,8 @@ class _AdItem {
       createdAt: DateTime.tryParse('${t['created_at'] ?? ''}'),
       driverName: '${t['driver_name'] ?? ''}',
       driverAvatarUrl: '${t['driver_avatar_url'] ?? ''}',
+      driverRating: double.tryParse('${t['driver_rating']}') ?? 0,
+      driverRatingCount: int.tryParse('${t['driver_rating_count']}') ?? 0,
       driverPhone: '${t['driver_phone'] ?? ''}',
       carBrand: carBrand,
       carModel: carModel,
@@ -192,6 +206,8 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
         final item = _AdItem.fromOrder(
           o,
           avatarUrl: items[o.id]?.driverAvatarUrl ?? '',
+          rating: items[o.id]?.driverRating ?? 0,
+          ratingCount: items[o.id]?.driverRatingCount ?? 0,
         );
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
         if (item.hasLeft) continue;
@@ -332,6 +348,8 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                     'departure_time': item.departureTime?.toIso8601String() ?? '',
                     'driver_name': item.driverName,
                     'driver_phone': item.driverPhone,
+                    'driver_rating': item.driverRating,
+                    'driver_rating_count': item.driverRatingCount,
                     'car_brand': item.carBrand,
                     'car_model': item.carModel,
                     'car_color': item.carColor,
@@ -614,15 +632,25 @@ class _AdCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              item.driverName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: dkFg(Colors.black87),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.driverName.isEmpty ? tr('Ронанда') : item.driverName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: dkFg(Colors.black87),
+                  ),
+                ),
+                DriverRatingBadge(
+                  rating: item.driverRating,
+                  count: item.driverRatingCount,
+                  color: dkFg(Colors.black54),
+                ),
+              ],
             ),
           ),
         ],
@@ -735,7 +763,7 @@ class _AdCard extends StatelessWidget {
             tr('Ҷойҳо'),
             item.seats <= 0 ? '—' : tr('{seats} ҷой', {'seats': item.seats}),
           ),
-          if (item.driverAvatarUrl.isNotEmpty) _driverRow(),
+          _driverRow(),
           if (false) ...[
           if (_formatDuration(item.durationMinutes).isNotEmpty)
             _infoRow(

@@ -78,8 +78,13 @@ class Trip(db.Model):
     completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-    def to_dict(self):
-        """Serialize the trip to a plain dictionary for JSON / Socket.IO."""
+    def to_dict(self, include_phone=False):
+        """Serialize the trip to a plain dictionary for JSON / Socket.IO.
+
+        The phone is left empty unless the reader may see it: most of these
+        dictionaries are public lists and broadcasts.
+        """
+        rating, rating_count = driver_rating(self.driver_id)
         car_photos = [
             self.car_photo_front,
             self.car_photo_rear,
@@ -94,7 +99,9 @@ class Trip(db.Model):
             'id': self.id,
             'driver_id': self.driver_id,
             'driver_name': self.driver_name,
-            'driver_phone': self.driver_phone,
+            'driver_phone': self.driver_phone if include_phone else '',
+            'driver_rating': rating,
+            'driver_rating_count': rating_count,
             'driver_avatar_url': UserProfile.query.filter_by(uid=self.owner_uid).with_entities(UserProfile.avatar_url).scalar() if self.owner_uid else None,
             'from_location': self.from_location,
             'to_location': self.to_location,
@@ -119,6 +126,16 @@ class Trip(db.Model):
             'completed_at': self.completed_at.isoformat() + 'Z' if self.completed_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+
+
+def driver_rating(driver_id):
+    """Average stars (one decimal) and the number of reviews of a driver."""
+    if not driver_id:
+        return 0, 0
+    average, count = db.session.query(
+        db.func.avg(Review.rating), db.func.count(Review.id)
+    ).filter(Review.driver_id == driver_id).one()
+    return (round(float(average), 1), count) if count else (0, 0)
 
 
 def _upload_url(path):
@@ -189,12 +206,23 @@ class Booking(db.Model):
     hidden_for_passenger = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-    def to_dict(self):
+    def to_dict(self, for_driver=False):
+        """A passenger reads the driver's phone only on an approved booking."""
+        phone = ''
+        if for_driver or self.status == 'approved':
+            phone = Trip.query.filter_by(id=self.trip_id).with_entities(
+                Trip.driver_phone
+            ).scalar() or ''
+        rating, rating_count = driver_rating(
+            Trip.query.filter_by(id=self.trip_id).with_entities(Trip.driver_id).scalar()
+        )
         return {
             'id': self.id,
             'trip_id': self.trip_id,
             'driver_id': self.driver_id,
-            'driver_phone': Trip.query.filter_by(id=self.trip_id).with_entities(Trip.driver_phone).scalar() or '',
+            'driver_phone': phone,
+            'driver_rating': rating,
+            'driver_rating_count': rating_count,
             'driver_avatar_url': _driver_avatar_url(self.trip_id),
             'passenger_name': self.passenger_name,
             'passenger_phone': self.passenger_phone,
@@ -208,6 +236,18 @@ class Booking(db.Model):
             'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+
+
+class RouteAlert(db.Model):
+    """A passenger waiting to hear about the next trip on a route."""
+
+    __tablename__ = 'route_alerts'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    passenger_uid = db.Column(db.String(128), nullable=False, index=True)
+    from_location = db.Column(db.String(256), nullable=False)
+    to_location = db.Column(db.String(256), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class Review(db.Model):

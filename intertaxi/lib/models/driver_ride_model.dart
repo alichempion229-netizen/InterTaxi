@@ -17,6 +17,8 @@ class DriverRide {
   final String driverName;
   final String driverPhone;
   final String driverAvatarUrl;
+  final double driverRating;
+  final int driverRatingCount;
   final String carBrand;
   final String carModel;
   final String carColor;
@@ -39,6 +41,8 @@ class DriverRide {
     required this.driverName,
     this.driverPhone = '',
     this.driverAvatarUrl = '',
+    this.driverRating = 0,
+    this.driverRatingCount = 0,
     this.carBrand = '',
     required this.carModel,
     required this.carColor,
@@ -88,6 +92,8 @@ class DriverRide {
       driverName: map['driver_name']?.toString() ?? '',
       driverPhone: map['driver_phone']?.toString() ?? '',
       driverAvatarUrl: map['driver_avatar_url']?.toString() ?? '',
+      driverRating: double.tryParse('${map['driver_rating']}') ?? 0,
+      driverRatingCount: int.tryParse('${map['driver_rating_count']}') ?? 0,
       carBrand: map['car_brand']?.toString().trim() ?? '',
       carModel: map['car_model']?.toString().trim() ?? '',
       carColor: carColor,
@@ -178,6 +184,8 @@ class DriverRide {
       'driver_name': driverName,
       'driver_phone': driverPhone,
       'driver_avatar_url': driverAvatarUrl,
+      'driver_rating': driverRating,
+      'driver_rating_count': driverRatingCount,
       'car_brand': carBrand,
       'car_model': carModel,
       'car_color': carColor,

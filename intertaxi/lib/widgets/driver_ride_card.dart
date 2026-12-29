@@ -1,4 +1,5 @@
 import 'user_avatar.dart';
+import 'driver_rating_badge.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:io';
@@ -317,10 +318,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
                 child: Text(widget.ride.driverName.isEmpty ? tr('Ронанда') : widget.ride.driverName, maxLines: 1, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: dkFg(LightGlassColors.textPrimary))),
               ),
               const SizedBox(height: 1),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(tr('тел: {driverPhone}', {'driverPhone': widget.ride.driverPhone.isEmpty ? '—' : widget.ride.driverPhone}), maxLines: 1, style: TextStyle(fontSize: 13, color: dkFg(LightGlassColors.textSecondary))),
+              DriverRatingBadge(
+                rating: widget.ride.driverRating,
+                count: widget.ride.driverRatingCount,
+                color: dkFg(LightGlassColors.textSecondary),
               ),
             ],
           ),

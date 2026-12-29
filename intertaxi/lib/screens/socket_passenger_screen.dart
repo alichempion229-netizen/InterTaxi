@@ -12,6 +12,7 @@ import '../services/api_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/glass_widgets.dart';
 import 'trip_detail_screen.dart';
+import '../widgets/driver_rating_badge.dart';
 
 class SocketPassengerScreen extends StatefulWidget {
   final String passengerName;
@@ -413,7 +414,6 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
   /// "Подробно" button that opens [TripDetailScreen] with the full info.
   Widget _tripCard(Map<String, dynamic> t) {
     final dName = t['driver_name']?.toString() ?? '';
-    final dPhone = t['driver_phone']?.toString() ?? '';
     final seats = t['available_seats']?.toString() ?? '0';
     final from = t['from_location']?.toString() ?? '';
     final to = t['to_location']?.toString() ?? '';
@@ -466,22 +466,9 @@ class _SocketPassengerScreenState extends State<SocketPassengerScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Icon(
-                          AppIcons.phone_rounded,
-                          size: 13,
-                          color: dkFg(GlassColors.textMuted),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          dPhone.isEmpty ? '—' : dPhone,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: dkFg(GlassColors.textSecondary),
-                          ),
-                        ),
-                      ],
+                    DriverRatingBadge.fromMap(
+                      t,
+                      color: dkFg(GlassColors.textSecondary),
                     ),
                   ],
                 ),

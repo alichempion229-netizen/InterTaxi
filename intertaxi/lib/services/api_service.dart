@@ -1182,7 +1182,10 @@ class ApiService {
           if (t != null && t.isNotEmpty) 'to': t,
         },
       );
-      final response = await http.get(uri).timeout(const Duration(seconds: 5));
+      // The server adds the driver's own phone only for its signed-in owner.
+      final response = await http
+          .get(uri, headers: await _signedInHeaders())
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final trips = data['trips'] as List<dynamic>? ?? const [];
@@ -1192,6 +1195,45 @@ class ApiService {
       // ignore — backend offline
     }
     return const [];
+  }
+
+  /// Headers of the signed-in account; null for a guest, without waiting.
+  static Future<Map<String, String>?> _signedInHeaders() async {
+    try {
+      if (FirebaseAuth.instance.currentUser == null) return null;
+      return await _authenticatedHeaders();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Asks for a notification about the next trip on this route. Returns null
+  /// on success, otherwise the text of the problem.
+  static Future<String?> createRouteAlert({
+    required String from,
+    required String to,
+  }) async {
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _authenticatedHeaders();
+      if (headers == null) return tr('Барои идома ворид шавед');
+      final response = await http
+          .post(
+            Uri.parse('$base/api/route-alerts'),
+            headers: headers,
+            body: jsonEncode({'from_location': from, 'to_location': to}),
+          )
+          .timeout(const Duration(seconds: 45));
+      if (response.statusCode == 201) return null;
+      final decoded = jsonDecode(response.body);
+      final error = decoded is Map ? decoded['error'] : null;
+      final message = error is Map ? error['message'] : error;
+      return message is String
+          ? tr(message)
+          : tr('Хабарро фаъол карда натавонистем');
+    } catch (_) {
+      return tr('Пайвастшавӣ ба сервер иҷро нашуд');
+    }
   }
 
   static Future<String?> findActiveDriverTripId({

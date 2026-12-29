@@ -14,7 +14,7 @@ import '../constants/app_colors.dart';
 import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
-import '../services/phone_dialer.dart';
+import '../widgets/driver_rating_badge.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
 import '../widgets/pickup_choice_dialog.dart';
@@ -468,7 +468,6 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final pickup = await showPickupChoiceDialog(context);
     if (pickup == null || !mounted || _booking) return;
     setState(() => _booking = true);
-    if (pickup == PickupChoice.home) unawaited(_callDriver());
     final result = await ApiService.createBooking(
       tripId: _id,
       passengerName: widget.passengerName,
@@ -496,18 +495,6 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 'Брон кардан иҷро нашуд',
               ),
         ),
-        backgroundColor: dkBg(Colors.redAccent),
-      ),
-    );
-  }
-
-  /// Opens the call app; the booking is sent at the same time.
-  Future<void> _callDriver() async {
-    final opened = await PhoneDialer.open(_driverPhone);
-    if (opened || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr('Барномаи занг кушода нашуд')),
         backgroundColor: dkBg(Colors.redAccent),
       ),
     );
@@ -847,15 +834,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                _driverPhone.isEmpty ? tr('Рақам нест') : _driverPhone,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: dkFg(Colors.white70),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+              DriverRatingBadge.fromMap(
+                _tripDetails,
+                color: dkFg(Colors.white70),
               ),
             ],
           ),

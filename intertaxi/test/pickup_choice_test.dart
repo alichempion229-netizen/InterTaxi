@@ -75,13 +75,17 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
   }
 
-  testWidgets('call option opens the call app with the driver number', (
+  testWidgets('home option books without calling before approval', (
     tester,
   ) async {
     await openDialog(tester);
-    await tester.tap(find.text('Занг задан ба ронанда'));
-    await tester.pump();
-    expect(dialled, ['+992900000001']);
+    expect(
+      find.text('Рақами ронанда баъди тасдиқ намоён мешавад'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Аз хона маро гиред'));
+    await tester.pumpAndSettle();
+    expect(dialled, isEmpty);
     await close(tester);
   });
 
