@@ -321,7 +321,7 @@ class _AppNavButton extends StatelessWidget {
                           builder: (context, animatedColor, _) => Icon(
                             selected ? (item.selectedIcon ?? item.icon) : item.icon,
                             size: iconSize,
-                            color: dkFgN(animatedColor),
+                            color: selected ? dkOnN(animatedColor) : dkFgN(animatedColor),
                           ),
                         ),
                         ),

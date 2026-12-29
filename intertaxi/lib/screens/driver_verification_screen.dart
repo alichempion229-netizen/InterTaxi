@@ -713,7 +713,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
           style: FilledButton.styleFrom(
             backgroundColor: dkBg(blue),
             disabledBackgroundColor: dkBg(Color(0xFFDCE4F1)),
-            foregroundColor: dkFg(Colors.white),
+            foregroundColor: dkOn(Colors.white),
             disabledForegroundColor: dkFg(Color(0xFF8B98AC)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(17),

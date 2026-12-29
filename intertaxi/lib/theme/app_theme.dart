@@ -21,14 +21,14 @@ class ThemeSetting {
   }
 }
 
-/// The dark palette: blue-slate shades from #06141B to #CCD0CF, gold accent.
+/// The dark palette: blue-slate shades from #06141B to #CCD0CF, and no other hues.
 abstract final class DarkColors {
   static const Color background = Color(0xFF06141B);
   static const Color card = Color(0xFF11212D);
 
   /// Dialogs, menus and bottom sheets.
-  static const Color popup = Color(0xFF1B2C39);
-  static const Color accent = Color(0xFFFCA311);
+  static const Color popup = Color(0xFF253745);
+  static const Color accent = Color(0xFFCCD0CF);
   static const Color text = Color(0xFFCCD0CF);
   static const Color textSoft = Color(0xFF9BA8AB);
 
@@ -44,9 +44,9 @@ abstract final class DarkColors {
   /// Dims the screen behind a pop-up with the page shade, never black.
   static const Color barrier = Color(0xB306141B);
 
-  /// Black text on the accent. Not exactly black, so that [dkFg] can tell it
-  /// apart from the light theme's black text and leave it alone.
-  static const Color onAccent = Color(0xFF000001);
+  /// Dark text on the accent. [dkFg] tells it apart from the light theme's
+  /// text colours and leaves it alone.
+  static const Color onAccent = Color(0xFF06141B);
 }
 
 bool get _dark => ThemeSetting.dark.value;
@@ -58,6 +58,9 @@ bool get _dark => ThemeSetting.dark.value;
 /// Page backgrounds as used by the light theme.
 const Set<int> _pageColors = {0xF4F8FF, 0xF7F9FD, 0xF8FAFF, 0xF8FAFC};
 
+bool _isAccent(Color color) =>
+    color.withValues(alpha: 1) == DarkColors.accent;
+
 bool _isBlue(HSLColor hsl) =>
     hsl.saturation > 0.5 && hsl.hue >= 195 && hsl.hue <= 255;
 
@@ -67,7 +70,7 @@ Color dkPopup(Color color) =>
 
 /// For surfaces: page, cards, buttons and fills.
 Color dkBg(Color color) {
-  if (!_dark || color.a == 0) return color;
+  if (!_dark || color.a == 0 || _isAccent(color)) return color;
   final rgb = color.toARGB32() & 0xFFFFFF;
   if (_pageColors.contains(rgb)) {
     return DarkColors.background.withValues(alpha: color.a);
@@ -152,7 +155,7 @@ Color dkOn(Color color) {
 
 /// For borders and dividers.
 Color dkLine(Color color) {
-  if (!_dark || color.a == 0) return color;
+  if (!_dark || color.a == 0 || _isAccent(color)) return color;
   final hsl = HSLColor.fromColor(color);
   if (_isBlue(hsl) && hsl.lightness <= 0.72) {
     return DarkColors.accent.withValues(alpha: color.a);
@@ -246,9 +249,9 @@ ThemeData buildDarkTheme() {
     dividerColor: DarkColors.line,
     colorScheme: const ColorScheme.dark(
       primary: DarkColors.accent,
-      onPrimary: Colors.black,
+      onPrimary: DarkColors.onAccent,
       secondary: DarkColors.accent,
-      onSecondary: Colors.black,
+      onSecondary: DarkColors.onAccent,
       surface: DarkColors.card,
       onSurface: DarkColors.text,
       onSurfaceVariant: DarkColors.textSoft,
@@ -289,7 +292,7 @@ ThemeData buildDarkTheme() {
         minimumSize: const Size(0, 50),
         elevation: 0,
         backgroundColor: DarkColors.accent,
-        foregroundColor: Colors.black,
+        foregroundColor: DarkColors.onAccent,
         disabledBackgroundColor: DarkColors.raised,
         disabledForegroundColor: DarkColors.textSoft,
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
@@ -299,7 +302,7 @@ ThemeData buildDarkTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: DarkColors.accent,
-        foregroundColor: Colors.black,
+        foregroundColor: DarkColors.onAccent,
       ),
     ),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(

@@ -329,7 +329,7 @@ class _RoleCard extends StatelessWidget {
                             ? Icon(
                                 Icons.check,
                                 key: ValueKey('selected'),
-                                color: dkFg(Colors.white),
+                                color: dkOn(Colors.white),
                                 size: 19,
                               )
                             : const SizedBox(

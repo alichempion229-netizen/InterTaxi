@@ -182,7 +182,7 @@ class _BubblePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (progress >= 1) return;
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.55 * (1 - progress));
+      ..color = dkOn(Colors.white).withValues(alpha: 0.55 * (1 - progress));
     for (final (x, start, radius) in const [
       (0.18, 0.80, 3.0),
       (0.84, 0.70, 2.0),

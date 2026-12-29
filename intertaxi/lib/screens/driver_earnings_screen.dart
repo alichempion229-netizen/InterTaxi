@@ -364,9 +364,9 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
                               duration: const Duration(milliseconds: 180),
                               curve: Curves.easeOutCubic,
                               style: TextStyle(
-                                color: dkFg(_period == option.$1
-                                    ? Colors.white
-                                    : _muted),
+                                color: _period == option.$1
+                                    ? dkOn(Colors.white)
+                                    : dkFg(_muted),
                                 fontWeight: _period == option.$1
                                     ? FontWeight.w700
                                     : FontWeight.w500,

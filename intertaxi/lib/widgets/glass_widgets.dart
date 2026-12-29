@@ -361,13 +361,13 @@ class GlassButton extends StatelessWidget {
                 splashColor: Colors.white.withValues(alpha: 0.14),
                 child: Center(
                   child: isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 22,
                           height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
                             valueColor: AlwaysStoppedAnimation(
-                              GlassColors.textPrimary,
+                              dkOn(GlassColors.textPrimary),
                             ),
                           ),
                         )
@@ -380,7 +380,7 @@ class GlassButton extends StatelessWidget {
                                 Icon(
                                   icon,
                                   size: 20,
-                                  color: dkFg(isActive
+                                  color: dkOn(isActive
                                       ? GlassColors.textPrimary
                                       : GlassColors.textMuted),
                                 ),
@@ -390,7 +390,7 @@ class GlassButton extends StatelessWidget {
                                 AppLocalizations.translate(text),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: dkFg(isActive
+                                  color: dkOn(isActive
                                       ? GlassColors.textPrimary
                                       : GlassColors.textMuted),
                                   fontSize: fontSize ?? 16,

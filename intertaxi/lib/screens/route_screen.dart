@@ -641,7 +641,7 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ],
         ),
-        child: Icon(icon, size: 16, color: dkFg(Colors.white)),
+        child: Icon(icon, size: 16, color: dkOn(Colors.white)),
       ),
     );
   }

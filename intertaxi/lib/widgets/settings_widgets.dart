@@ -47,7 +47,7 @@ class SettingsLabel extends StatelessWidget {
 
   final String text;
 
-  /// Gold, glowing letters in the dark theme.
+  /// Pale, glowing letters in the dark theme.
   final bool neon;
 
   @override
@@ -94,7 +94,7 @@ class SettingsEntrance extends StatelessWidget {
   }
 }
 
-/// The gold glow behind neon letters, in the dark theme only.
+/// The pale glow behind neon letters, in the dark theme only.
 List<Shadow>? get dkNeonText => ThemeSetting.dark.value
     ? [
         Shadow(
@@ -104,7 +104,7 @@ List<Shadow>? get dkNeonText => ThemeSetting.dark.value
       ]
     : null;
 
-/// A gold neon outline and glow around a settings block, in the dark theme
+/// A pale neon outline and glow around a settings block, in the dark theme
 /// only. [radius] is the corner radius of [child].
 class NeonFrame extends StatelessWidget {
   const NeonFrame({super.key, required this.radius, required this.child});

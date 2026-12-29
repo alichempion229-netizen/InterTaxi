@@ -36,13 +36,13 @@ void main() {
 
     expect(dkPage(const Color(0xFFF3F8FF)), const Color(0xFF06141B));
     expect(dkBg(Colors.white), const Color(0xFF11212D));
-    expect(dkBg(const Color(0xFF0066FF)), const Color(0xFFFCA311));
-    expect(dkFg(const Color(0xFF0066FF)), const Color(0xFFFCA311));
+    expect(dkBg(const Color(0xFF0066FF)), const Color(0xFFCCD0CF));
+    expect(dkFg(const Color(0xFF0066FF)), const Color(0xFFCCD0CF));
     expect(dkFg(const Color(0xFF0F172A)), const Color(0xFFCCD0CF));
     expect(dkFg(const Color(0xFF475569)), const Color(0xFF9BA8AB));
     // Mapping a palette text colour again does not change it.
     expect(dkFg(DarkColors.text), DarkColors.text);
-    // Text on the accent stays black, even when mapped twice.
+    // Text on the accent stays dark, even when mapped twice.
     expect(_contrast(dkOn(Colors.white), DarkColors.accent), greaterThan(7));
     expect(dkFg(dkOn(Colors.white)), dkOn(Colors.white));
   });

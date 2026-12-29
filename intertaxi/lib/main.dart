@@ -5558,7 +5558,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   style: TextStyle(
                                     fontSize: 19,
                                     fontWeight: FontWeight.w700,
-                                    color: dkFg(Colors.white),
+                                    color: dkOn(Colors.white),
                                   ),
                                 ),
                               ),
@@ -5570,7 +5570,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 style: TextStyle(
                                   fontSize: 12,
                                   height: 1.15,
-                                  color: dkFg(Colors.white.withValues(alpha: 0.75)),
+                                  color: dkOn(Colors.white.withValues(alpha: 0.75)),
                                 ),
                               ),
                             ],
@@ -5587,7 +5587,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                           child: Icon(
                             Icons.chevron_right_rounded,
                             size: 28,
-                            color: dkFg(Colors.white),
+                            color: dkOn(Colors.white),
                           ),
                         ),
                       ],
@@ -8452,7 +8452,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
         child: Text(
           label,
           style: TextStyle(
-            color: dkFg(Colors.white),
+            color: dkOn(Colors.white),
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
@@ -10877,9 +10877,9 @@ class _DriverPhotoCollectionScreenState
                                   child: Text(
                                     tr(labels[index]),
                                     style: TextStyle(
-                                      color: dkFg(selected
-                                          ? Colors.white
-                                          : const Color(0xFF53627A)),
+                                      color: selected
+                                          ? dkOn(Colors.white)
+                                          : dkFg(const Color(0xFF53627A)),
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -12028,7 +12028,7 @@ class AppButton extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: dkFg(Colors.white),
+          color: dkOn(Colors.white),
           fontSize: 16,
           fontWeight: FontWeight.w600,
         ),

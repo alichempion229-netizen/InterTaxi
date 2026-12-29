@@ -55,7 +55,8 @@
   settings screens and the first setup page (`NeonFrame` and `dkNeonText` in
   `widgets/settings_widgets.dart`).
 - No outlines or coloured glows on other cards and labels. Separate them with blue-slate shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
-- Accents and background patterns are gold/yellow, not blue.
+- Dark mode uses only #06141B, #11212D, #253745, #4A5C6A, #9BA8AB and #CCD0CF
+  (accent is #CCD0CF, no gold). Red, green and amber stay for status meaning.
 - Do not change the light theme for dark-theme tasks.
 
 ## Save tokens
