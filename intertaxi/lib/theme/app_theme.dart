@@ -21,28 +21,28 @@ class ThemeSetting {
   }
 }
 
-/// The dark palette.
+/// The dark palette: blue-slate shades from #06141B to #CCD0CF, gold accent.
 abstract final class DarkColors {
-  static const Color background = Color(0xFF0F1A30);
-  static const Color card = Color(0xFF14213D);
+  static const Color background = Color(0xFF06141B);
+  static const Color card = Color(0xFF11212D);
 
   /// Dialogs, menus and bottom sheets.
-  static const Color popup = Color(0xFF1B2A4A);
+  static const Color popup = Color(0xFF1B2C39);
   static const Color accent = Color(0xFFFCA311);
-  static const Color text = Color(0xFFFFFFFF);
-  static const Color textSoft = Color(0xFFE5E5E5);
+  static const Color text = Color(0xFFCCD0CF);
+  static const Color textSoft = Color(0xFF9BA8AB);
 
   /// Fields and tinted areas that sit on a card.
-  static const Color raised = Color(0xFF233559);
-  static const Color line = Color(0xFF2A3D63);
+  static const Color raised = Color(0xFF253745);
+  static const Color line = Color(0xFF4A5C6A);
 
   /// The sign-in page background, from top to bottom.
-  static const Color signInTop = Color(0xFF0B1530);
-  static const Color signInMiddle = Color(0xFF16285A);
-  static const Color signInBottom = Color(0xFF2A4A94);
+  static const Color signInTop = Color(0xFF06141B);
+  static const Color signInMiddle = Color(0xFF11212D);
+  static const Color signInBottom = Color(0xFF253745);
 
-  /// Dims the screen behind a pop-up with navy, never black.
-  static const Color barrier = Color(0xB3081226);
+  /// Dims the screen behind a pop-up with the page shade, never black.
+  static const Color barrier = Color(0xB306141B);
 
   /// Black text on the accent. Not exactly black, so that [dkFg] can tell it
   /// apart from the light theme's black text and leave it alone.
@@ -119,6 +119,9 @@ Color dkAccent(Color color) {
 /// For text and icons.
 Color dkFg(Color color) {
   if (!_dark || color.a == 0 || color == DarkColors.onAccent) return color;
+  // Palette text colours pass through unchanged.
+  final opaque = color.withValues(alpha: 1);
+  if (opaque == DarkColors.text || opaque == DarkColors.textSoft) return color;
   final hsl = HSLColor.fromColor(color);
   final alpha = color.a;
   if (_isBlue(hsl) && hsl.lightness > 0.2 && hsl.lightness <= 0.8) {
@@ -194,9 +197,9 @@ List<Color> dkSignInColors(List<Color> light) => _dark
 Widget dkSilhouette(Widget picture) => _dark
     ? ColorFiltered(
         colorFilter: const ColorFilter.matrix([
-          0, 0, 0, 0, 140, //
-          0, 0, 0, 0, 175, //
-          0, 0, 0, 0, 245, //
+          0, 0, 0, 0, 155, //
+          0, 0, 0, 0, 168, //
+          0, 0, 0, 0, 171, //
           -2, 0, 0, 0, 490, //
         ]),
         child: picture,

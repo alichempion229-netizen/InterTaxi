@@ -54,7 +54,7 @@
 - Neon (glow and bright outline) only on the bottom navigation panel, the two
   settings screens and the first setup page (`NeonFrame` and `dkNeonText` in
   `widgets/settings_widgets.dart`).
-- No outlines or coloured glows on other cards and labels. Separate them with navy shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
+- No outlines or coloured glows on other cards and labels. Separate them with blue-slate shades (`dkCard`, `dkPopup`), use `dkEdge` for card borders and `dkShadow` for shadows.
 - Accents and background patterns are gold/yellow, not blue.
 - Do not change the light theme for dark-theme tasks.
 

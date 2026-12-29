@@ -34,12 +34,14 @@ void main() {
   test('dark theme uses the palette', () {
     ThemeSetting.dark.value = true;
 
-    expect(dkPage(const Color(0xFFF3F8FF)), const Color(0xFF0F1A30));
-    expect(dkBg(Colors.white), const Color(0xFF14213D));
+    expect(dkPage(const Color(0xFFF3F8FF)), const Color(0xFF06141B));
+    expect(dkBg(Colors.white), const Color(0xFF11212D));
     expect(dkBg(const Color(0xFF0066FF)), const Color(0xFFFCA311));
     expect(dkFg(const Color(0xFF0066FF)), const Color(0xFFFCA311));
-    expect(dkFg(const Color(0xFF0F172A)), const Color(0xFFFFFFFF));
-    expect(dkFg(const Color(0xFF475569)), const Color(0xFFE5E5E5));
+    expect(dkFg(const Color(0xFF0F172A)), const Color(0xFFCCD0CF));
+    expect(dkFg(const Color(0xFF475569)), const Color(0xFF9BA8AB));
+    // Mapping a palette text colour again does not change it.
+    expect(dkFg(DarkColors.text), DarkColors.text);
     // Text on the accent stays black, even when mapped twice.
     expect(_contrast(dkOn(Colors.white), DarkColors.accent), greaterThan(7));
     expect(dkFg(dkOn(Colors.white)), dkOn(Colors.white));
