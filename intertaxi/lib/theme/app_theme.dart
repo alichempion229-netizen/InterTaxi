@@ -222,6 +222,10 @@ const Map<String, String> darkPictures = {
   'assets/background.png': 'assets/background2.png',
   'assets/backgroundannounce.png': 'assets/backgroundannounce2.png',
   'assets/informationcar.png': 'assets/informationvar2.png',
+  'assets/postannounce.png': 'assets/postannounce2.png',
+  'assets/not result.png': 'assets/not result2.png',
+  'assets/not announce.png': 'assets/not announce2.png',
+  'assets/notannounceyet.png': 'assets/notannounceyet2.png',
 };
 
 /// The picture to show for [light] in the current theme.

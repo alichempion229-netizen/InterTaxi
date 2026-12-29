@@ -284,7 +284,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
           children: [
             SizedBox(height: MediaQuery.sizeOf(context).height * 0.2),
             Image.asset(
-              'assets/not announce.png',
+              dkAsset('assets/not announce.png'),
               height: 180,
               fit: BoxFit.contain,
             ),

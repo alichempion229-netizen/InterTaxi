@@ -2457,7 +2457,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       child: Column(
         children: [
           ChromaKeyImage(
-            assetPath: 'assets/not result.png',
+            assetPath: dkAsset('assets/not result.png'),
             width: imageWidth,
             height: imageWidth * 2 / 3,
           ),

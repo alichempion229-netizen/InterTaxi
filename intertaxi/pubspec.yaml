@@ -108,6 +108,7 @@ flutter:
     - assets/icon.png
     - assets/iconcar1.png
     - assets/postannounce.png
+    - assets/postannounce2.png
     - assets/images/skyline.png
     - assets/images/google_g.png
     - assets/passenger2.png
@@ -119,8 +120,11 @@ flutter:
     - "assets/background all.png"
     - assets/backgroundannounce.png
     - assets/not result.png
+    - assets/not result2.png
     - assets/not announce.png
+    - assets/not announce2.png
     - assets/notannounceyet.png
+    - assets/notannounceyet2.png
     - assets/informationcar.png
     - assets/tojik.jpg
     - assets/tojik_plate.png

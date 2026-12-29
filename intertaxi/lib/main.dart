@@ -518,7 +518,7 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       dkAsset('assets/background.png'),
       dkAsset('assets/background all.png'),
       dkAsset('assets/backgroundannounce.png'),
-      'assets/postannounce.png',
+      dkAsset('assets/postannounce.png'),
       'assets/passenger2.png',
       'assets/driver1.png',
       'assets/icon.png',
@@ -528,9 +528,9 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       'assets/images/skyline.png',
       'assets/tojik_plate.png',
       'assets/tojik.jpg',
-      'assets/not result.png',
-      'assets/not announce.png',
-      'assets/notannounceyet.png',
+      dkAsset('assets/not result.png'),
+      dkAsset('assets/not announce.png'),
+      dkAsset('assets/notannounceyet.png'),
       'assets/position1.png',
       'assets/position2.png',
       'assets/position3.png',
@@ -3966,7 +3966,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Image.asset(
-                          'assets/postannounce.png',
+                          dkAsset('assets/postannounce.png'),
                           width: 28,
                           height: 28,
                           fit: BoxFit.contain,
@@ -5526,7 +5526,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Image.asset(
-                            'assets/postannounce.png',
+                            dkAsset('assets/postannounce.png'),
                             width: 36,
                             height: 36,
                             fit: BoxFit.contain,
@@ -5648,7 +5648,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Image.asset(
-                          'assets/notannounceyet.png',
+                          dkAsset('assets/notannounceyet.png'),
                           width: 105,
                           height: 105,
                           fit: BoxFit.contain,
