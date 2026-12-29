@@ -77,9 +77,9 @@ class _PickupChoiceDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             _ChoiceTile(
-              icon: AppIcons.home_rounded,
-              title: tr('Аз хона маро гиред'),
-              subtitle: tr('Рақами ронанда баъди тасдиқ намоён мешавад'),
+              icon: AppIcons.phone_rounded,
+              title: tr('Занг задан ба ронанда'),
+              subtitle: tr('то аз хона барад'),
               onTap: () => Navigator.pop(context, PickupChoice.home),
             ),
             const SizedBox(height: 6),

@@ -136,10 +136,10 @@ class TripPrivacyAndAlertsTest(unittest.TestCase):
         ).get_json()["trips"]
         self.assertEqual(trips[0]["driver_phone"], DRIVER_PHONE)
 
-    def test_passenger_gets_the_phone_only_after_approval(self):
+    def test_passenger_gets_the_phone_after_booking(self):
         booking = self.book(self.post_trip())
-        self.assertEqual(booking["driver_phone"], "")
-        self.assertEqual(self.passenger_bookings()[0]["driver_phone"], "")
+        self.assertEqual(booking["driver_phone"], DRIVER_PHONE)
+        self.assertEqual(self.passenger_bookings()[0]["driver_phone"], DRIVER_PHONE)
         self.decide(booking, "approved")
         self.assertEqual(self.passenger_bookings()[0]["driver_phone"], DRIVER_PHONE)
 

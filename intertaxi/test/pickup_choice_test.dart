@@ -75,17 +75,34 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
   }
 
-  testWidgets('home option books without calling before approval', (
+  testWidgets('call option is offered and does not call a failed booking', (
     tester,
   ) async {
     await openDialog(tester);
-    expect(
-      find.text('Рақами ронанда баъди тасдиқ намоён мешавад'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Аз хона маро гиред'));
+    expect(find.text('то аз хона барад'), findsOneWidget);
+    await tester.tap(find.text('Занг задан ба ронанда'));
     await tester.pumpAndSettle();
     expect(dialled, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('the sent screen shows the number and calls it', (tester) async {
+    smallScreen(tester);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: BookingSentScreen(
+          requestedSeats: 1,
+          from: 'Кӯлоб',
+          to: 'Душанбе',
+          driverPhone: '992900000001',
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('992900000001'));
+    await tester.pump();
+    expect(dialled, ['+992900000001']);
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 

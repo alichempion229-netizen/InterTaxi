@@ -507,8 +507,6 @@ const Map<String, String> englishTranslations = {
   'Вақте мошин пайдо шавад, ба шумо хабар медиҳем': 'We will tell you when a car appears',
   'Хабарро фаъол карда натавонистем': 'Could not turn on the notification',
   'Шумо аллакай 10 масирро интизоред': 'You are already waiting for 10 routes',
-  'Аз хона маро гиред': 'Pick me up at home',
-  'Рақами ронанда баъди тасдиқ намоён мешавад': 'The driver’s number appears after approval',
   'Қатори 3': 'Row 3',
   'Қафо чап': 'Back left',
   'Қафо миёна': 'Back middle',

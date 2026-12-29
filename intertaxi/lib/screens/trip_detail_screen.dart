@@ -14,6 +14,7 @@ import '../constants/app_colors.dart';
 import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
+import '../services/phone_dialer.dart';
 import '../widgets/driver_rating_badge.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/women_families.dart';
@@ -49,12 +50,14 @@ class BookingSentScreen extends StatelessWidget {
   final int requestedSeats;
   final String from;
   final String to;
+  final String driverPhone;
 
   const BookingSentScreen({
     super.key,
     required this.requestedSeats,
     required this.from,
     required this.to,
+    this.driverPhone = '',
   });
 
   @override
@@ -132,6 +135,20 @@ class BookingSentScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 22),
+                  if (driverPhone.isNotEmpty) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => PhoneDialer.open(driverPhone),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        icon: const Icon(AppIcons.phone_rounded, size: 18),
+                        label: Text(driverPhone),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -501,11 +518,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     if (result['ok'] == true) {
       await HapticFeedback.mediumImpact();
       if (!mounted) return;
+      // The server sends the number with the saved booking.
+      final booking = result['booking'];
+      final phone = booking is Map ? '${booking['driver_phone'] ?? ''}' : '';
       AppRoute.replace<void, void>(context, BookingSentScreen(
             requestedSeats: seats.length,
             from: _from,
             to: _to,
+            driverPhone: phone,
           ));
+      if (pickup == PickupChoice.home) await PhoneDialer.open(phone);
       return;
     }
     // Someone else may have taken the seat.

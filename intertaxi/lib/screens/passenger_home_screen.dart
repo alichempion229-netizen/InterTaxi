@@ -2613,13 +2613,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   ),
                                 ),
                               ),
-                            if (approved)
+                            if (!rejected)
                               Wrap(
                                 spacing: 8,
                                 crossAxisAlignment: WrapCrossAlignment.end,
                                 children: [
                                   _buildCallDriver(message),
-                                  if (message['trip_status'] != 'completed')
+                                  if (approved &&
+                                      message['trip_status'] != 'completed')
                                     const Padding(
                                       padding: EdgeInsets.only(top: 6),
                                       child: SosButton(),
@@ -2671,7 +2672,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     );
   }
 
-  /// The driver's number, which the server sends after approval.
+  /// The driver's number, which the server sends to a passenger who booked.
   Widget _buildCallDriver(Map<String, dynamic> booking) {
     final phone = booking['driver_phone']?.toString() ?? '';
     if (phone.isEmpty) return const SizedBox.shrink();

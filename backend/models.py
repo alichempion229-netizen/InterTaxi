@@ -237,9 +237,9 @@ class Booking(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def to_dict(self, for_driver=False):
-        """A passenger reads the driver's phone only on an approved booking."""
+        """A passenger reads the driver's phone once booked, unless refused."""
         phone = ''
-        if for_driver or self.status == 'approved':
+        if for_driver or self.status in ('pending', 'approved'):
             phone = Trip.query.filter_by(id=self.trip_id).with_entities(
                 Trip.driver_phone
             ).scalar() or ''
