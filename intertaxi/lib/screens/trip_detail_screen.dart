@@ -15,6 +15,8 @@ import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../widgets/driver_rating_badge.dart';
+import '../widgets/seat_picker.dart';
+import '../widgets/women_families.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
 import '../widgets/pickup_choice_dialog.dart';
@@ -155,7 +157,7 @@ class BookingSentScreen extends StatelessWidget {
 
 class _TripDetailScreenState extends State<TripDetailScreen> {
   bool _booking = false;
-  int _requestedSeats = 1;
+  Set<String> _chosenSeats = {};
   List<String> _localCarPhotoPaths = const <String>[];
   String? _localAvatarPath;
   late Map<String, dynamic> _tripDetails;
@@ -168,7 +170,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
         _loadLocalCarPhotos();
-        if (!_hasCarPhotos) unawaited(_refreshTripDetails());
+        // Seats change while the list is open.
+        unawaited(_refreshTripDetails());
       });
     });
   }
@@ -315,7 +318,23 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       _localCarPhotoPaths.any((path) => path.isNotEmpty);
   bool get _isActive => _tripDetails['status']?.toString() == 'active';
   int get _seatsInt => int.tryParse(_seats) ?? 0;
-  bool get _bookable => _isActive && _seatsInt > 0;
+  bool get _bookable => _isActive && _freeSeats > 0;
+  int get _freeSeats =>
+      int.tryParse('${_tripDetails['free_seats']}') ?? _seatsInt;
+  int get _seatTotal =>
+      int.tryParse('${_tripDetails['seat_total']}') ?? _seatsInt;
+  Set<String> get _takenSeats => {
+    for (final code in _tripDetails['taken_seats'] as List? ?? const []) '$code',
+  };
+
+  /// The tapped places; before a tap, the first free one.
+  Set<String> get _selectedSeats {
+    final taken = _takenSeats;
+    final chosen = _chosenSeats.difference(taken);
+    if (chosen.isNotEmpty) return chosen.take(_freeSeats).toSet();
+    final free = carSeatCodes(_seatTotal).where((c) => !taken.contains(c));
+    return _bookable ? free.take(1).toSet() : {};
+  }
 
   String get _vehicleName {
     final brand = _carBrand.trim();
@@ -467,13 +486,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     if (_booking || _id.isEmpty || !_bookable) return;
     final pickup = await showPickupChoiceDialog(context);
     if (pickup == null || !mounted || _booking) return;
+    final seats = _selectedSeats.toList();
     setState(() => _booking = true);
     final result = await ApiService.createBooking(
       tripId: _id,
       passengerName: widget.passengerName,
       passengerPhone: widget.passengerPhone,
-      requestedSeats: _requestedSeats,
+      requestedSeats: seats.length,
       pickup: pickup.value,
+      seats: seats,
     );
     if (!mounted) return;
     setState(() => _booking = false);
@@ -481,12 +502,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       await HapticFeedback.mediumImpact();
       if (!mounted) return;
       AppRoute.replace<void, void>(context, BookingSentScreen(
-            requestedSeats: _requestedSeats,
+            requestedSeats: seats.length,
             from: _from,
             to: _to,
           ));
       return;
     }
+    // Someone else may have taken the seat.
+    unawaited(_refreshTripDetails());
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -524,6 +547,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             children: [
               _buildRouteCard(),
               const SizedBox(height: 12),
+              if (_tripDetails['women_families'] == true) ...[
+                const Center(child: WomenFamiliesBadge()),
+                const SizedBox(height: 12),
+              ],
               _buildInfoCard(),
               const SizedBox(height: 12),
               _buildSeatSelector(),
@@ -576,134 +603,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     );
   }
 
-  Widget _buildSeatSelector() {
-    final maxSeats = _seatsInt > 0 ? _seatsInt : 1;
-    final canDecrease = !_booking && _requestedSeats > 1;
-    final canIncrease = !_booking && _requestedSeats < maxSeats;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: dkBg(Colors.white),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: dkEdge(AppColors.primaryBlue.withValues(alpha: 0.14))),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: dkBg(AppColors.lightBlue),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(AppIcons.event_seat_rounded, color: dkFg(AppColors.primaryBlue), size: 21),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    tr('Чанд ҷой брон мекунед?'),
-                    maxLines: 1,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: dkFg(AppColors.textPrimary)),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    tr('Ҳамагӣ: {requestedSeats} ҷой аз {seats} озод', {'requestedSeats': _requestedSeats, 'seats': _seats}),
-                    maxLines: 1,
-                    style: TextStyle(fontSize: 12, color: dkFg(AppColors.textTertiary)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _seatStepButton(
-                label: '\u2212',
-                enabled: canDecrease,
-                onPressed: canDecrease
-                    ? () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _requestedSeats--);
-                      }
-                    : null,
-              ),
-              SizedBox(
-                width: 34,
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 150),
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(scale: animation, child: child),
-                    ),
-                    child: Text(
-                      '$_requestedSeats',
-                      key: ValueKey<int>(_requestedSeats),
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dkFg(AppColors.textPrimary)),
-                    ),
-                  ),
-                ),
-              ),
-              _seatStepButton(
-                label: '+',
-                enabled: canIncrease,
-                onPressed: canIncrease
-                    ? () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _requestedSeats++);
-                      }
-                    : null,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildSeatSelector() => SeatPicker(
+    seatTotal: _seatTotal,
+    taken: _takenSeats,
+    selected: _selectedSeats,
+    maxSeats: _freeSeats,
+    onChanged: (seats) {
+      if (!_booking) setState(() => _chosenSeats = seats);
+    },
+  );
 
-  Widget _seatStepButton({
-    required String label,
-    required bool enabled,
-    required VoidCallback? onPressed,
-  }) {
-    final color = enabled ? AppColors.primaryBlue : AppColors.gray300;
-    return Material(
-      color: dkBg(color),
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 22,
-                height: 1,
-                fontWeight: FontWeight.w500,
-                color: dkFg(enabled ? Colors.white : AppColors.gray600),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
   /// Big flat card with the full from -> to route and the price.
   Widget _buildRouteCard() {
     return Container(

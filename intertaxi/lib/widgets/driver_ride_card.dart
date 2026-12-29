@@ -1,5 +1,6 @@
 import 'user_avatar.dart';
 import 'driver_rating_badge.dart';
+import 'women_families.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'dart:io';
@@ -114,6 +115,10 @@ class _DriverRideCardState extends State<DriverRideCard> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _buildRoute(from, to),
+                              if (widget.ride.womenFamilies) ...[
+                                const SizedBox(height: 6),
+                                const WomenFamiliesBadge(),
+                              ],
                               const SizedBox(height: 8),
                               _buildInfoRow(),
                               const SizedBox(height: 8),

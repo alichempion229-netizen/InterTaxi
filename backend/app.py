@@ -33,7 +33,7 @@ from models import (
     AvatarImage, CarImage,
     db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
-    VerificationSubmissionAttempt, RouteAlert,
+    VerificationSubmissionAttempt, RouteAlert, SEAT_CODES, seat_usage,
 )
 from PIL import Image, ImageOps, UnidentifiedImageError
 from storage import create_verification_storage
@@ -145,6 +145,7 @@ def create_tables():
             'car_thumb_rear': "VARCHAR(512) NULL",
             'car_thumb_side': "VARCHAR(512) NULL",
             'owner_uid': "VARCHAR(128) NULL",
+            'women_families': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'started_at': "TIMESTAMP NULL",
             'completed_at': "TIMESTAMP NULL",
         }
@@ -249,6 +250,7 @@ def create_tables():
             'driver_message': "VARCHAR(500) DEFAULT '' NOT NULL",
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
             'pickup': "VARCHAR(16) DEFAULT '' NOT NULL",
+            'seats': "VARCHAR(128) DEFAULT '' NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
             'hidden_for_driver': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'hidden_for_passenger': 'BOOLEAN DEFAULT FALSE NOT NULL',
@@ -1209,6 +1211,7 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
         car_model=str(data.get('car_model') or '').strip() or None,
         car_color=str(data.get('car_color') or '').strip() or None,
         car_plate=str(data.get('car_plate') or '').strip() or None,
+        women_families=data.get('women_families') is True,
         price=price,
         available_seats=seats,
         status='active',
@@ -1774,7 +1777,8 @@ def _create_booking(data, passenger_uid):
     if not isinstance(data, dict):
         return None, 'Маълумоти дархост нодуруст аст'
     trip_id = str(data.get('trip_id', '')).strip()
-    trip = db.session.get(Trip, trip_id) if trip_id else None
+    # Locked, so two passengers cannot take the same place at once.
+    trip = db.session.get(Trip, trip_id, with_for_update=True) if trip_id else None
     if not trip:
         return None, 'Сафар ёфт нашуд'
 
@@ -1787,8 +1791,15 @@ def _create_booking(data, passenger_uid):
     ).first()
     if duplicate is not None:
         return None, 'Шумо аллакай дархост фиристодед, лутфан мунтазир монед.'
+    seats = data.get('seats') or []
+    if not isinstance(seats, list) or any(
+        code not in SEAT_CODES for code in seats
+    ) or len(set(seats)) != len(seats):
+        return None, 'Маълумоти дархост нодуруст аст'
+    if set(seats) & set(seat_usage(trip.id)[0]):
+        return None, 'Ин ҷой аллакай банд аст'
     try:
-        requested_seats = int(data.get('requested_seats', 1))
+        requested_seats = len(seats) or int(data.get('requested_seats', 1))
     except (TypeError, ValueError):
         requested_seats = 0
     if requested_seats < 1:
@@ -1813,6 +1824,7 @@ def _create_booking(data, passenger_uid):
         from_location=trip.from_location,
         to_location=trip.to_location,
         requested_seats=requested_seats,
+        seats=','.join(seats),
         pickup=pickup,
     )
     db.session.add(booking)

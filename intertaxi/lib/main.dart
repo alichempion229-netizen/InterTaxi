@@ -37,6 +37,9 @@ import 'package:http/http.dart' as http;
 import 'constants/light_glass_theme.dart';
 import 'constants/app_colors.dart';
 import 'screens/passenger_home_screen.dart';
+import 'widgets/seat_picker.dart';
+import 'widgets/sos_button.dart';
+import 'utils/next_departure.dart';
 import 'screens/driver_earnings_screen.dart';
 import 'screens/driver_verification_screen.dart';
 import 'models/driver_verification.dart';
@@ -3164,10 +3167,14 @@ class CreateOrderScreen extends StatefulWidget {
   final String driverName;
   final String driverPhone;
 
+  /// An earlier ride to announce again.
+  final Order? template;
+
   const CreateOrderScreen({
     super.key,
     required this.driverName,
     required this.driverPhone,
+    this.template,
   });
 
   @override
@@ -3179,6 +3186,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   final _formKey = GlobalKey<FormState>();
   final _priceController = TextEditingController();
   int _seats = 3;
+  bool _womenFamilies = false;
   bool _isLoading = false;
   bool _routeDurationApproximate = false;
   DateTime? _departureTime;
@@ -3228,6 +3236,18 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
+    _fillFrom(widget.template);
+  }
+
+  void _fillFrom(Order? order) {
+    if (order == null) return;
+    _selectedFromLocation = order.fromLocation;
+    _selectedToLocation = order.toLocation;
+    _priceController.text = order.price.replaceAll(RegExp(r'[^0-9]'), '');
+    // Booked places were taken off the seats while the ride was open.
+    _seats = (order.seats + (order.completedSeats ?? 0)).clamp(1, 8);
+    _womenFamilies = order.womenFamilies;
+    _departureTime = nextDepartureLike(order.departureTime, DateTime.now());
   }
 
   Future<void> _selectDepartureTime() async {
@@ -3350,6 +3370,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             ) ??
             0,
         'available_seats': _seats,
+        'women_families': _womenFamilies,
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
@@ -3388,6 +3409,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         carModel: carInfo.model,
         carColor: carInfo.color,
         carPlate: carInfo.plate,
+        womenFamilies: _womenFamilies,
       );
 
       // Plain async I/O (SharedPreferences) — never blocks the UI thread.
@@ -3617,6 +3639,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       _dateCard(dateLabel),
                       const SizedBox(height: 22),
                       _seatsCard(),
+                      const SizedBox(height: 14),
+                      _womenFamiliesCard(),
                       const SizedBox(height: 28),
                       _submitButton(),
                     ],
@@ -3906,6 +3930,29 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
           ],
         ),
       ],
+    ),
+  );
+
+  Widget _womenFamiliesCard() => Material(
+    color: dkBg(Colors.white),
+    borderRadius: BorderRadius.circular(28),
+    clipBehavior: Clip.antiAlias,
+    child: SwitchListTile(
+      value: _womenFamilies,
+      onChanged: (value) => setState(() => _womenFamilies = value),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      secondary: Icon(
+        Icons.family_restroom_rounded,
+        color: dkFg(Color(0xFF1D4ED8)),
+      ),
+      title: Text(
+        tr('Барои занон ва оилаҳо'),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: dkFg(Color(0xFF0B1B4D)),
+        ),
+      ),
     ),
   );
 
@@ -4391,6 +4438,7 @@ class Order {
   final int? completedAmount;
   final int? completedSeats;
   final String? completedAt;
+  final bool womenFamilies;
 
   Order({
     required this.id,
@@ -4412,6 +4460,7 @@ class Order {
     this.completedAmount,
     this.completedSeats,
     this.completedAt,
+    this.womenFamilies = false,
   });
 
   Order copyWith({int? seats}) => Order(
@@ -4434,6 +4483,7 @@ class Order {
     completedAmount: completedAmount,
     completedSeats: completedSeats,
     completedAt: completedAt,
+    womenFamilies: womenFamilies,
   );
 
   Map<String, dynamic> toJson() => {
@@ -4456,6 +4506,7 @@ class Order {
     'completedAmount': completedAmount,
     'completedSeats': completedSeats,
     'completedAt': completedAt,
+    'womenFamilies': womenFamilies,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -4478,6 +4529,7 @@ class Order {
     completedAmount: int.tryParse(json['completedAmount']?.toString() ?? ''),
     completedSeats: int.tryParse(json['completedSeats']?.toString() ?? ''),
     completedAt: json['completedAt'] as String?,
+    womenFamilies: json['womenFamilies'] == true,
   );
 }
 
@@ -6059,7 +6111,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       message['requested_seats']?.toString() ?? '',
                     ) ??
                     1;
-                final pickupText = pickupTextForDriver(message['pickup']);
+                final chosenSeats = seatNames(message['seats']);
+                final pickupText = [
+                  ?pickupTextForDriver(message['pickup']),
+                  if (chosenSeats.isNotEmpty) chosenSeats,
+                ].join(' • ');
                 final status = message['status']?.toString() ?? 'pending';
                 final statusColor = status == 'approved'
                     ? const Color(0xFF159957)
@@ -6158,7 +6214,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       color: dkFgN(Colors.grey[600]),
                                     ),
                                   ),
-                                  if (pickupText != null) ...[
+                                  if (pickupText.isNotEmpty) ...[
                                     const SizedBox(height: 3),
                                     Text(
                                       pickupText,
@@ -6998,7 +7054,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => const _DriverRideHistorySheet(),
+      builder: (sheetContext) => _DriverRideHistorySheet(
+        onRepeat: (order) async {
+          Navigator.pop(sheetContext);
+          final wasCreated = await AppRoute.pushModal<bool>(
+            context,
+            CreateOrderScreen(
+              driverName: widget.driverName,
+              driverPhone: widget.driverPhone,
+              template: order,
+            ),
+          );
+          if (wasCreated == true && mounted) _loadOrders();
+        },
+      ),
     );
   }
 
@@ -7147,7 +7216,11 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
         widget.booking['passenger_phone']?.toString().trim() ?? '';
     final requestedSeats =
         int.tryParse(widget.booking['requested_seats']?.toString() ?? '') ?? 1;
-    final pickupText = pickupTextForDriver(widget.booking['pickup']);
+    final chosenSeats = seatNames(widget.booking['seats']);
+    final pickupText = [
+      ?pickupTextForDriver(widget.booking['pickup']),
+      if (chosenSeats.isNotEmpty) chosenSeats,
+    ].join(' • ');
 
     return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
@@ -7183,7 +7256,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
-              if (pickupText != null) ...[
+              if (pickupText.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   pickupText,
@@ -8159,6 +8232,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
         // On top of the map itself; the panels below stay clear of it.
         const Positioned.fill(child: SnowLayer()),
         Positioned(top: 18, right: 16, child: _buildSpeedIndicator()),
+        if (_routeStartName != null && _routeEndName != null)
+          const Positioned(top: 18, left: 16, child: SosButton(compact: true)),
         if (_searchResults.isNotEmpty || _searchError != null)
           Positioned(
             top: 82,
@@ -9329,7 +9404,9 @@ class _AboutFeature extends StatelessWidget {
 }
 
 class _DriverRideHistorySheet extends StatefulWidget {
-  const _DriverRideHistorySheet();
+  final ValueChanged<Order> onRepeat;
+
+  const _DriverRideHistorySheet({required this.onRepeat});
 
   @override
   State<_DriverRideHistorySheet> createState() =>
@@ -9552,6 +9629,15 @@ class _DriverRideHistorySheetState extends State<_DriverRideHistorySheet> {
                                   ),
                                 ),
                               ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => widget.onRepeat(order),
+                            tooltip: tr('Такрори сафар'),
+                            icon: Icon(
+                              AppIcons.refresh_rounded,
+                              color: dkFg(Color(0xFF1565C0)),
+                              size: 20,
                             ),
                           ),
                           IconButton(

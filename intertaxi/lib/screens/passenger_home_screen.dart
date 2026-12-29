@@ -41,6 +41,8 @@ import '../data/tajik_location_coordinates.dart';
 import '../widgets/driver_ride_card.dart';
 import '../widgets/driver_rating_badge.dart';
 import '../widgets/route_alert_button.dart';
+import '../widgets/seat_picker.dart';
+import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
 import '../widgets/chroma_key_image.dart';
@@ -602,6 +604,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   bool _searchError = false;
 
   List<DriverRide> _searchResults = [];
+  bool _womenFamiliesOnly = false;
+
+  List<DriverRide> get _shownResults => _womenFamiliesOnly
+      ? _searchResults.where((ride) => ride.womenFamilies).toList()
+      : _searchResults;
 
   int _searchRequestId = 0;
 
@@ -2326,6 +2333,20 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
         const SizedBox(height: 18),
 
+        if (!_isSearching &&
+            !_searchError &&
+            (_womenFamiliesOnly ||
+                _searchResults.any((ride) => ride.womenFamilies)))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilterChip(
+              label: Text(tr('Барои занон ва оилаҳо')),
+              selected: _womenFamiliesOnly,
+              onSelected: (value) =>
+                  setState(() => _womenFamiliesOnly = value),
+            ),
+          ),
+
         if (_isSearching)
           DriverRideCardSkeletonList(
             itemCount: 2,
@@ -2401,7 +2422,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
               ],
             ),
           )
-        else if (_searchResults.isEmpty)
+        else if (_shownResults.isEmpty)
           _buildEmptyStateCard()
         else
           ListView.separated(
@@ -2412,12 +2433,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
             physics: const NeverScrollableScrollPhysics(),
 
-            itemCount: _searchResults.length,
+            itemCount: _shownResults.length,
 
             separatorBuilder: (_, _) => const SizedBox(height: 12),
 
             itemBuilder: (context, index) {
-              final ride = _searchResults[index];
+              final ride = _shownResults[index];
 
               return AnnouncementEntryAnimation(
                 key: ValueKey('search-${ride.id}'),
@@ -2581,7 +2602,30 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (approved) _buildCallDriver(message),
+                            if (seatNames(message['seats']).isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  seatNames(message['seats']),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: dkFg(Colors.black87),
+                                  ),
+                                ),
+                              ),
+                            if (approved)
+                              Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.end,
+                                children: [
+                                  _buildCallDriver(message),
+                                  if (message['trip_status'] != 'completed')
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 6),
+                                      child: SosButton(),
+                                    ),
+                                ],
+                              ),
                           ],
                         ),
                       ),

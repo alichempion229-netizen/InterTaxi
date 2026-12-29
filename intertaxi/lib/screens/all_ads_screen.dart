@@ -1,5 +1,6 @@
 import '../widgets/user_avatar.dart';
 import '../widgets/driver_rating_badge.dart';
+import '../widgets/women_families.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'dart:async';
 
@@ -50,6 +51,7 @@ class _AdItem {
   final String driverAvatarUrl;
   final double driverRating;
   final int driverRatingCount;
+  final bool womenFamilies;
   final String driverPhone;
   final String carBrand;
   final String carModel;
@@ -71,6 +73,7 @@ class _AdItem {
     this.driverAvatarUrl = '',
     this.driverRating = 0,
     this.driverRatingCount = 0,
+    this.womenFamilies = false,
     required this.driverPhone,
     required this.carBrand,
     required this.carModel,
@@ -86,6 +89,7 @@ class _AdItem {
     String avatarUrl = '',
     double rating = 0,
     int ratingCount = 0,
+    bool womenFamilies = false,
   }) {
     return _AdItem(
       id: o.id,
@@ -100,6 +104,7 @@ class _AdItem {
       driverAvatarUrl: avatarUrl,
       driverRating: rating,
       driverRatingCount: ratingCount,
+      womenFamilies: womenFamilies,
       driverPhone: o.driverPhone,
       carBrand: o.carBrand,
       carModel: o.carModel,
@@ -133,6 +138,7 @@ class _AdItem {
       driverAvatarUrl: '${t['driver_avatar_url'] ?? ''}',
       driverRating: double.tryParse('${t['driver_rating']}') ?? 0,
       driverRatingCount: int.tryParse('${t['driver_rating_count']}') ?? 0,
+      womenFamilies: t['women_families'] == true,
       driverPhone: '${t['driver_phone'] ?? ''}',
       carBrand: carBrand,
       carModel: carModel,
@@ -208,6 +214,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
           avatarUrl: items[o.id]?.driverAvatarUrl ?? '',
           rating: items[o.id]?.driverRating ?? 0,
           ratingCount: items[o.id]?.driverRatingCount ?? 0,
+          womenFamilies: items[o.id]?.womenFamilies ?? false,
         );
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
         if (item.hasLeft) continue;
@@ -350,6 +357,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                     'driver_phone': item.driverPhone,
                     'driver_rating': item.driverRating,
                     'driver_rating_count': item.driverRatingCount,
+                    'women_families': item.womenFamilies,
                     'car_brand': item.carBrand,
                     'car_model': item.carModel,
                     'car_color': item.carColor,
@@ -764,6 +772,10 @@ class _AdCard extends StatelessWidget {
             item.seats <= 0 ? '—' : tr('{seats} ҷой', {'seats': item.seats}),
           ),
           _driverRow(),
+          if (item.womenFamilies) ...[
+            const SizedBox(height: 8),
+            const WomenFamiliesBadge(),
+          ],
           if (false) ...[
           if (_formatDuration(item.durationMinutes).isNotEmpty)
             _infoRow(

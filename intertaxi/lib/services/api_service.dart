@@ -1046,6 +1046,7 @@ class ApiService {
     required String passengerPhone,
     required int requestedSeats,
     String pickup = '',
+    List<String> seats = const [],
   }) async {
     try {
       final base = await resolveBaseUrl();
@@ -1071,11 +1072,16 @@ class ApiService {
               'passenger_phone': passengerPhone,
               'requested_seats': requestedSeats,
               'pickup': pickup,
+              'seats': seats,
             }),
           )
           .timeout(const Duration(seconds: 45));
       final decoded = jsonDecode(response.body);
       if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map) {
+          return {'ok': false, 'error': tr('${error['message']}')};
+        }
         return decoded;
       }
       return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};

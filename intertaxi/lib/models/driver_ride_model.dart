@@ -19,6 +19,10 @@ class DriverRide {
   final String driverAvatarUrl;
   final double driverRating;
   final int driverRatingCount;
+  final bool womenFamilies;
+  final List<String> takenSeats;
+  final int? freeSeats;
+  final int? seatTotal;
   final String carBrand;
   final String carModel;
   final String carColor;
@@ -43,6 +47,10 @@ class DriverRide {
     this.driverAvatarUrl = '',
     this.driverRating = 0,
     this.driverRatingCount = 0,
+    this.womenFamilies = false,
+    this.takenSeats = const <String>[],
+    this.freeSeats,
+    this.seatTotal,
     this.carBrand = '',
     required this.carModel,
     required this.carColor,
@@ -94,6 +102,12 @@ class DriverRide {
       driverAvatarUrl: map['driver_avatar_url']?.toString() ?? '',
       driverRating: double.tryParse('${map['driver_rating']}') ?? 0,
       driverRatingCount: int.tryParse('${map['driver_rating_count']}') ?? 0,
+      womenFamilies: map['women_families'] == true,
+      takenSeats: [
+        for (final code in map['taken_seats'] as List? ?? const []) '$code',
+      ],
+      freeSeats: int.tryParse('${map['free_seats']}'),
+      seatTotal: int.tryParse('${map['seat_total']}'),
       carBrand: map['car_brand']?.toString().trim() ?? '',
       carModel: map['car_model']?.toString().trim() ?? '',
       carColor: carColor,
@@ -186,6 +200,10 @@ class DriverRide {
       'driver_avatar_url': driverAvatarUrl,
       'driver_rating': driverRating,
       'driver_rating_count': driverRatingCount,
+      'women_families': womenFamilies,
+      'taken_seats': takenSeats,
+      'free_seats': freeSeats,
+      'seat_total': seatTotal,
       'car_brand': carBrand,
       'car_model': carModel,
       'car_color': carColor,

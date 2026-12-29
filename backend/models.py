@@ -74,6 +74,7 @@ class Trip(db.Model):
     available_seats = db.Column(db.Integer, nullable=False, default=0)
     status = db.Column(db.String(16), nullable=False, default='active')
     owner_uid = db.Column(db.String(128), nullable=True, index=True)
+    women_families = db.Column(db.Boolean, nullable=False, default=False)
     started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -85,6 +86,7 @@ class Trip(db.Model):
         dictionaries are public lists and broadcasts.
         """
         rating, rating_count = driver_rating(self.driver_id)
+        taken, pending_seats, approved_seats = seat_usage(self.id)
         car_photos = [
             self.car_photo_front,
             self.car_photo_rear,
@@ -102,6 +104,10 @@ class Trip(db.Model):
             'driver_phone': self.driver_phone if include_phone else '',
             'driver_rating': rating,
             'driver_rating_count': rating_count,
+            'women_families': bool(self.women_families),
+            'taken_seats': taken,
+            'free_seats': max((self.available_seats or 0) - pending_seats, 0),
+            'seat_total': (self.available_seats or 0) + approved_seats,
             'driver_avatar_url': UserProfile.query.filter_by(uid=self.owner_uid).with_entities(UserProfile.avatar_url).scalar() if self.owner_uid else None,
             'from_location': self.from_location,
             'to_location': self.to_location,
@@ -136,6 +142,28 @@ def driver_rating(driver_id):
         db.func.avg(Review.rating), db.func.count(Review.id)
     ).filter(Review.driver_id == driver_id).one()
     return (round(float(average), 1), count) if count else (0, 0)
+
+
+# Places a passenger can sit; the third row exists only in bigger cars.
+SEAT_CODES = (
+    'front', 'back_left', 'back_middle', 'back_right',
+    'third_1', 'third_2', 'third_3', 'third_4',
+)
+
+
+def split_seats(value):
+    return [code for code in str(value or '').split(',') if code]
+
+
+def seat_usage(trip_id):
+    """Taken places, and how many seats wait for an answer or are approved."""
+    taken, counts = set(), {'pending': 0, 'approved': 0}
+    for status, seats, number in db.session.query(
+        Booking.status, Booking.seats, Booking.requested_seats
+    ).filter(Booking.trip_id == trip_id, Booking.status.in_(tuple(counts))):
+        taken.update(split_seats(seats))
+        counts[status] += number or 0
+    return sorted(taken), counts['pending'], counts['approved']
 
 
 def _upload_url(path):
@@ -199,6 +227,8 @@ class Booking(db.Model):
     decision_message = db.Column(db.String(255), nullable=False, default='')
     driver_message = db.Column(db.String(500), nullable=False, default='')
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
+    # Chosen places from SEAT_CODES, comma separated; '' from older apps.
+    seats = db.Column(db.String(128), nullable=False, default='')
     # 'station', 'home', or '' for bookings made without a choice.
     pickup = db.Column(db.String(16), nullable=False, default='')
     # "Clear messages" only hides the booking from the side that cleared it.
@@ -233,6 +263,7 @@ class Booking(db.Model):
             'decision_message': self.decision_message,
             'driver_message': self.driver_message,
             'requested_seats': self.requested_seats,
+            'seats': split_seats(self.seats),
             'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
