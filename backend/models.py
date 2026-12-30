@@ -75,6 +75,8 @@ class Trip(db.Model):
     status = db.Column(db.String(16), nullable=False, default='active')
     owner_uid = db.Column(db.String(128), nullable=True, index=True)
     women_families = db.Column(db.Boolean, nullable=False, default=False)
+    # Somoni for one parcel; 0 when the driver takes none.
+    parcel_price = db.Column(db.Integer, nullable=False, default=0)
     started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -105,6 +107,7 @@ class Trip(db.Model):
             'driver_rating': rating,
             'driver_rating_count': rating_count,
             'women_families': bool(self.women_families),
+            'parcel_price': self.parcel_price or 0,
             'taken_seats': taken,
             'free_seats': max((self.available_seats or 0) - pending_seats, 0),
             'seat_total': (self.available_seats or 0) + approved_seats,
@@ -229,6 +232,11 @@ class Booking(db.Model):
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
     # Chosen places from SEAT_CODES, comma separated; '' from older apps.
     seats = db.Column(db.String(128), nullable=False, default='')
+    # 'seat', or 'parcel' for something sent without a person.
+    kind = db.Column(db.String(8), nullable=False, default='seat')
+    parcel_description = db.Column(db.String(200), nullable=False, default='')
+    receiver_name = db.Column(db.String(128), nullable=False, default='')
+    receiver_phone = db.Column(db.String(32), nullable=False, default='')
     # 'station', 'home', or '' for bookings made without a choice.
     pickup = db.Column(db.String(16), nullable=False, default='')
     # "Clear messages" only hides the booking from the side that cleared it.
@@ -264,6 +272,10 @@ class Booking(db.Model):
             'driver_message': self.driver_message,
             'requested_seats': self.requested_seats,
             'seats': split_seats(self.seats),
+            'kind': self.kind,
+            'parcel_description': self.parcel_description,
+            'receiver_name': self.receiver_name,
+            'receiver_phone': self.receiver_phone,
             'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }

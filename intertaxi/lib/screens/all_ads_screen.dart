@@ -52,6 +52,7 @@ class _AdItem {
   final double driverRating;
   final int driverRatingCount;
   final bool womenFamilies;
+  final int parcelPrice;
   final String driverPhone;
   final String carBrand;
   final String carModel;
@@ -74,6 +75,7 @@ class _AdItem {
     this.driverRating = 0,
     this.driverRatingCount = 0,
     this.womenFamilies = false,
+    this.parcelPrice = 0,
     required this.driverPhone,
     required this.carBrand,
     required this.carModel,
@@ -90,6 +92,7 @@ class _AdItem {
     double rating = 0,
     int ratingCount = 0,
     bool womenFamilies = false,
+    int parcelPrice = 0,
   }) {
     return _AdItem(
       id: o.id,
@@ -105,6 +108,7 @@ class _AdItem {
       driverRating: rating,
       driverRatingCount: ratingCount,
       womenFamilies: womenFamilies,
+      parcelPrice: parcelPrice,
       driverPhone: o.driverPhone,
       carBrand: o.carBrand,
       carModel: o.carModel,
@@ -139,6 +143,7 @@ class _AdItem {
       driverRating: double.tryParse('${t['driver_rating']}') ?? 0,
       driverRatingCount: int.tryParse('${t['driver_rating_count']}') ?? 0,
       womenFamilies: t['women_families'] == true,
+      parcelPrice: int.tryParse('${t['parcel_price']}') ?? 0,
       driverPhone: '${t['driver_phone'] ?? ''}',
       carBrand: carBrand,
       carModel: carModel,
@@ -215,6 +220,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
           rating: items[o.id]?.driverRating ?? 0,
           ratingCount: items[o.id]?.driverRatingCount ?? 0,
           womenFamilies: items[o.id]?.womenFamilies ?? false,
+          parcelPrice: items[o.id]?.parcelPrice ?? 0,
         );
         if (item.fromLocation.isEmpty || item.toLocation.isEmpty) continue;
         if (item.hasLeft) continue;
@@ -358,6 +364,7 @@ class _AllAdsScreenState extends State<AllAdsScreen> {
                     'driver_rating': item.driverRating,
                     'driver_rating_count': item.driverRatingCount,
                     'women_families': item.womenFamilies,
+                    'parcel_price': item.parcelPrice,
                     'car_brand': item.carBrand,
                     'car_model': item.carModel,
                     'car_color': item.carColor,

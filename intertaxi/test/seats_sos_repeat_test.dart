@@ -165,7 +165,7 @@ void main() {
     expect(find.text('120'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      tester.widget<SwitchListTile>(find.byKey(const ValueKey('women-families'))).value,
       isTrue,
     );
   });

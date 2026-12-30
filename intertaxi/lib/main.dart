@@ -38,6 +38,8 @@ import 'constants/light_glass_theme.dart';
 import 'constants/app_colors.dart';
 import 'screens/passenger_home_screen.dart';
 import 'widgets/seat_picker.dart';
+import 'widgets/parcel_info.dart';
+import 'widgets/waiting_passengers.dart';
 import 'widgets/sos_button.dart';
 import 'utils/next_departure.dart';
 import 'screens/driver_earnings_screen.dart';
@@ -3187,6 +3189,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   final _priceController = TextEditingController();
   int _seats = 3;
   bool _womenFamilies = false;
+  bool _takesParcels = false;
+  final _parcelPriceController = TextEditingController();
   bool _isLoading = false;
   bool _routeDurationApproximate = false;
   DateTime? _departureTime;
@@ -3226,6 +3230,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   void dispose() {
     _publishAnimationController.dispose();
     _priceController.dispose();
+    _parcelPriceController.dispose();
     super.dispose();
   }
 
@@ -3245,7 +3250,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     _selectedToLocation = order.toLocation;
     _priceController.text = order.price.replaceAll(RegExp(r'[^0-9]'), '');
     // Booked places were taken off the seats while the ride was open.
-    _seats = (order.seats + (order.completedSeats ?? 0)).clamp(1, 8);
+    final seats = order.seats + (order.completedSeats ?? 0);
+    // A route picked from waiting passengers carries no seats yet.
+    if (seats > 0) _seats = seats.clamp(1, 8);
+    _takesParcels = order.parcelPrice > 0;
+    if (_takesParcels) _parcelPriceController.text = '${order.parcelPrice}';
     _womenFamilies = order.womenFamilies;
     _departureTime = nextDepartureLike(order.departureTime, DateTime.now());
   }
@@ -3315,6 +3324,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     return '$hours соат $minutes дақиқа';
   }
 
+  int get _parcelPrice => _takesParcels
+      ? int.tryParse(
+              _parcelPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+            ) ??
+            0
+      : 0;
+
   Future<void> _handleCreateOrder() async {
     if (_selectedFromLocation == null || _selectedToLocation == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3371,6 +3387,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
             0,
         'available_seats': _seats,
         'women_families': _womenFamilies,
+        'parcel_price': _parcelPrice,
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
@@ -3410,6 +3427,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         carColor: carInfo.color,
         carPlate: carInfo.plate,
         womenFamilies: _womenFamilies,
+        parcelPrice: _parcelPrice,
       );
 
       // Plain async I/O (SharedPreferences) — never blocks the UI thread.
@@ -3641,6 +3659,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       _seatsCard(),
                       const SizedBox(height: 14),
                       _womenFamiliesCard(),
+                      const SizedBox(height: 14),
+                      _parcelCard(),
                       const SizedBox(height: 28),
                       _submitButton(),
                     ],
@@ -3933,11 +3953,56 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     ),
   );
 
+  Widget _parcelCard() => Material(
+    color: dkBg(Colors.white),
+    borderRadius: BorderRadius.circular(28),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        SwitchListTile(
+          key: const ValueKey('takes-parcels'),
+          value: _takesParcels,
+          onChanged: (value) => setState(() => _takesParcels = value),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 4,
+          ),
+          secondary: Icon(
+            Icons.inventory_2_rounded,
+            color: dkFg(Color(0xFF1D4ED8)),
+          ),
+          title: Text(
+            tr('Посылка мегирам'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: dkFg(Color(0xFF0B1B4D)),
+            ),
+          ),
+        ),
+        if (_takesParcels)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: TextFormField(
+              controller: _parcelPriceController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: tr('Нархи посылка (сомонӣ)'),
+              ),
+              validator: (_) =>
+                  _takesParcels && _parcelPrice <= 0 ? tr('Нархо ворид кунед') : null,
+            ),
+          ),
+      ],
+    ),
+  );
+
   Widget _womenFamiliesCard() => Material(
     color: dkBg(Colors.white),
     borderRadius: BorderRadius.circular(28),
     clipBehavior: Clip.antiAlias,
     child: SwitchListTile(
+      key: const ValueKey('women-families'),
       value: _womenFamilies,
       onChanged: (value) => setState(() => _womenFamilies = value),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
@@ -4439,6 +4504,7 @@ class Order {
   final int? completedSeats;
   final String? completedAt;
   final bool womenFamilies;
+  final int parcelPrice;
 
   Order({
     required this.id,
@@ -4461,6 +4527,7 @@ class Order {
     this.completedSeats,
     this.completedAt,
     this.womenFamilies = false,
+    this.parcelPrice = 0,
   });
 
   Order copyWith({int? seats}) => Order(
@@ -4484,6 +4551,7 @@ class Order {
     completedSeats: completedSeats,
     completedAt: completedAt,
     womenFamilies: womenFamilies,
+    parcelPrice: parcelPrice,
   );
 
   Map<String, dynamic> toJson() => {
@@ -4507,6 +4575,7 @@ class Order {
     'completedSeats': completedSeats,
     'completedAt': completedAt,
     'womenFamilies': womenFamilies,
+    'parcelPrice': parcelPrice,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -4530,6 +4599,7 @@ class Order {
     completedSeats: int.tryParse(json['completedSeats']?.toString() ?? ''),
     completedAt: json['completedAt'] as String?,
     womenFamilies: json['womenFamilies'] == true,
+    parcelPrice: json['parcelPrice'] as int? ?? 0,
   );
 }
 
@@ -5513,6 +5583,27 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
+  Future<void> _postForRoute(String from, String to) async {
+    final wasCreated = await AppRoute.pushModal<bool>(
+      context,
+      CreateOrderScreen(
+        driverName: widget.driverName,
+        driverPhone: widget.driverPhone,
+        template: Order(
+          id: '',
+          fromLocation: from,
+          toLocation: to,
+          price: '',
+          duration: '',
+          seats: 0,
+          notes: '',
+          createdAt: '',
+        ),
+      ),
+    );
+    if (wasCreated == true && mounted) _loadOrders();
+  }
+
   Widget _buildHomeTab() {
     final name = firstName(widget.driverName);
     return Padding(
@@ -5648,6 +5739,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 ),
               ),
             ),
+          ),
+          WaitingPassengersBanner(
+            load: ApiService.fetchRouteDemand,
+            onPost: _postForRoute,
           ),
           const SizedBox(height: 24),
 
@@ -6199,7 +6294,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    tr('{passengerName} ҷойи сафарро брон кард', {'passengerName': passengerName}),
+                                    isParcel(message)
+                                        ? '$passengerName • ${tr('Дархости посылка')}'
+                                        : tr('{passengerName} ҷойи сафарро брон кард', {'passengerName': passengerName}),
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
@@ -6207,13 +6304,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                     ),
                                   ),
                                   const SizedBox(height: 3),
-                                  Text(
-                                    tr('{requestedSeats} ҷой мехоҳад', {'requestedSeats': requestedSeats}),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: dkFgN(Colors.grey[600]),
+                                  if (!isParcel(message))
+                                    Text(
+                                      tr('{requestedSeats} ҷой мехоҳад', {'requestedSeats': requestedSeats}),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: dkFgN(Colors.grey[600]),
+                                      ),
                                     ),
-                                  ),
+                                  if (isParcel(message)) ...[
+                                    const SizedBox(height: 3),
+                                    ParcelInfo(booking: message),
+                                  ],
                                   if (pickupText.isNotEmpty) ...[
                                     const SizedBox(height: 3),
                                     Text(
@@ -7224,9 +7326,20 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
 
     return Scaffold(
       backgroundColor: dkPage(Color(0xFFF4F8FF)),
-      appBar: AppBar(title: Text(tr('Дархости брон'))),
+      appBar: AppBar(
+        title: Text(
+          isParcel(widget.booking)
+              ? tr('Дархости посылка')
+              : tr('Дархости брон'),
+        ),
+      ),
       body: SnowBackdrop(
-        child: Padding(
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7251,11 +7364,16 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                 style: const TextStyle(fontSize: 16),
               ),
               const SizedBox(height: 10),
-              Text(
-                tr('{requestedSeats} ҷой гирифтан мехоҳад', {'requestedSeats': requestedSeats}),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
+              if (isParcel(widget.booking))
+                Center(
+                  child: ParcelInfo(booking: widget.booking, canCall: true),
+                )
+              else
+                Text(
+                  tr('{requestedSeats} ҷой гирифтан мехоҳад', {'requestedSeats': requestedSeats}),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
               if (pickupText.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -7326,6 +7444,10 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+              ),
+            ),
           ),
         ),
       ),

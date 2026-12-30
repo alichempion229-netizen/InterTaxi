@@ -119,6 +119,21 @@ class _DriverRideCardState extends State<DriverRideCard> {
                                 const SizedBox(height: 6),
                                 const WomenFamiliesBadge(),
                               ],
+                              if (widget.ride.parcelPrice > 0) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  tr('Посылка: {description}', {
+                                    'description': tr('{price} сомонӣ', {
+                                      'price': widget.ride.parcelPrice,
+                                    }),
+                                  }),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: dkFg(LightGlassColors.primaryBlue),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               _buildInfoRow(),
                               const SizedBox(height: 8),

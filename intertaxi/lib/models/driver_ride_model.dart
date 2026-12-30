@@ -20,6 +20,7 @@ class DriverRide {
   final double driverRating;
   final int driverRatingCount;
   final bool womenFamilies;
+  final int parcelPrice;
   final List<String> takenSeats;
   final int? freeSeats;
   final int? seatTotal;
@@ -48,6 +49,7 @@ class DriverRide {
     this.driverRating = 0,
     this.driverRatingCount = 0,
     this.womenFamilies = false,
+    this.parcelPrice = 0,
     this.takenSeats = const <String>[],
     this.freeSeats,
     this.seatTotal,
@@ -103,6 +105,7 @@ class DriverRide {
       driverRating: double.tryParse('${map['driver_rating']}') ?? 0,
       driverRatingCount: int.tryParse('${map['driver_rating_count']}') ?? 0,
       womenFamilies: map['women_families'] == true,
+      parcelPrice: int.tryParse('${map['parcel_price']}') ?? 0,
       takenSeats: [
         for (final code in map['taken_seats'] as List? ?? const []) '$code',
       ],
@@ -201,6 +204,7 @@ class DriverRide {
       'driver_rating': driverRating,
       'driver_rating_count': driverRatingCount,
       'women_families': womenFamilies,
+      'parcel_price': parcelPrice,
       'taken_seats': takenSeats,
       'free_seats': freeSeats,
       'seat_total': seatTotal,

@@ -146,6 +146,7 @@ def create_tables():
             'car_thumb_side': "VARCHAR(512) NULL",
             'owner_uid': "VARCHAR(128) NULL",
             'women_families': 'BOOLEAN DEFAULT FALSE NOT NULL',
+            'parcel_price': 'INTEGER DEFAULT 0 NOT NULL',
             'started_at': "TIMESTAMP NULL",
             'completed_at': "TIMESTAMP NULL",
         }
@@ -251,6 +252,10 @@ def create_tables():
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
             'pickup': "VARCHAR(16) DEFAULT '' NOT NULL",
             'seats': "VARCHAR(128) DEFAULT '' NOT NULL",
+            'kind': "VARCHAR(8) DEFAULT 'seat' NOT NULL",
+            'parcel_description': "VARCHAR(200) DEFAULT '' NOT NULL",
+            'receiver_name': "VARCHAR(128) DEFAULT '' NOT NULL",
+            'receiver_phone': "VARCHAR(32) DEFAULT '' NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
             'hidden_for_driver': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'hidden_for_passenger': 'BOOLEAN DEFAULT FALSE NOT NULL',
@@ -988,8 +993,8 @@ def _delete_passenger_bookings(uid):
     for booking in Booking.query.filter_by(passenger_uid=uid).all():
         Review.query.filter_by(booking_id=booking.id).delete()
         trip = Trip.query.filter_by(id=booking.trip_id).with_for_update().first()
-        if (booking.status == 'approved' and trip is not None
-                and trip.status in {'active', 'booked'}):
+        if (booking.status == 'approved' and booking.kind != 'parcel'
+                and trip is not None and trip.status in {'active', 'booked'}):
             if trip.started_at is not None:
                 # The passenger is on the way: the driver's earnings still
                 # need the seats, but not who sits there.
@@ -1167,6 +1172,13 @@ def index():
     return render_template_string(html)
 
 
+def _parcel_price(value):
+    try:
+        return min(max(int(value or 0), 0), 100000)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     """Validate payload and persist a new trip announcement.
 
@@ -1212,6 +1224,7 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
         car_color=str(data.get('car_color') or '').strip() or None,
         car_plate=str(data.get('car_plate') or '').strip() or None,
         women_families=data.get('women_families') is True,
+        parcel_price=_parcel_price(data.get('parcel_price')),
         price=price,
         available_seats=seats,
         status='active',
@@ -1258,6 +1271,32 @@ def _notify_route_alerts(trip):
             f'{trip.from_location} → {trip.to_location}: {trip.price} сомонӣ',
             {'type': 'alert', 'event': 'route_alert', 'trip_id': trip.id},
         )
+
+
+@app.route('/api/route-demand', methods=['GET'])
+def route_demand():
+    """How many passengers wait on each route, for approved drivers only."""
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    routes, waiting = {}, {}
+    for alert in RouteAlert.query.filter(
+        RouteAlert.created_at >= datetime.utcnow() - ROUTE_ALERT_LIFETIME
+    ).order_by(RouteAlert.created_at.asc()):
+        if alert.passenger_uid == owner_uid:
+            continue
+        key = _route_key(alert.from_location, alert.to_location)
+        routes.setdefault(key, (alert.from_location, alert.to_location))
+        waiting.setdefault(key, set()).add(alert.passenger_uid)
+    busiest = sorted(waiting, key=lambda key: -len(waiting[key]))[:5]
+    return {'routes': [{
+        'from_location': routes[key][0],
+        'to_location': routes[key][1],
+        'count': len(waiting[key]),
+    } for key in busiest]}, 200
 
 
 @app.route('/api/route-alerts', methods=['POST'])
@@ -1624,7 +1663,9 @@ def _complete_trip_for_owner(trip_id, owner_uid):
         to_location=trip.to_location,
         seats=seats,
         price_per_seat=price_per_seat,
-        amount=price_per_seat * seats,
+        amount=price_per_seat * seats + (trip.parcel_price or 0) * Booking.query.filter_by(
+            trip_id=trip.id, status='approved', kind='parcel'
+        ).count(),
         created_at=completed_at,
     )
     db.session.add(earning)
@@ -1652,7 +1693,9 @@ def _emit_trip_completed(trip, earning):
         'driver_id': trip.driver_id,
         'completed_at': earning.created_at.isoformat() + 'Z',
     }
-    for booking in Booking.query.filter_by(trip_id=trip.id, status='approved').all():
+    for booking in Booking.query.filter_by(
+        trip_id=trip.id, status='approved', kind='seat'
+    ).all():
         _emit_to_passenger(
             'trip_completed', booking,
             {**payload, 'booking_id': booking.id, 'driver_name': trip.driver_name},
@@ -1785,12 +1828,18 @@ def _create_booking(data, passenger_uid):
     passenger_phone = str(data.get('passenger_phone', '')).strip()
     if not passenger_phone:
         return None, 'Рақами телефони мусофир лозим аст'
+    parcel = data.get('parcel')
+    kind = 'seat' if parcel is None else 'parcel'
     duplicate = Booking.query.filter_by(
         trip_id=trip.id,
         passenger_phone=passenger_phone,
+        kind=kind,
     ).first()
     if duplicate is not None:
         return None, 'Шумо аллакай дархост фиристодед, лутфан мунтазир монед.'
+    if kind == 'parcel':
+        return _create_parcel(trip, data, parcel, passenger_uid)
+
     seats = data.get('seats') or []
     if not isinstance(seats, list) or any(
         code not in SEAT_CODES for code in seats
@@ -1838,6 +1887,49 @@ def _create_booking(data, passenger_uid):
         f'{booking.passenger_name or booking.passenger_phone}: '
         f'{booking.requested_seats} ҷой мехоҳад'
         + (f'. {PICKUP_TEXTS[pickup]}' if pickup else ''),
+        {'type': 'alert', 'event': 'booking_request', 'booking_id': booking.id},
+    )
+    return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
+
+
+def _create_parcel(trip, data, parcel, passenger_uid):
+    """A request to carry a parcel. It holds no seat."""
+    if not isinstance(parcel, dict):
+        return None, 'Маълумоти дархост нодуруст аст'
+    if trip.status != 'active' or not trip.parcel_price:
+        return None, 'Ин ронанда посылка намегирад'
+    description = str(parcel.get('description') or '').strip()[:200]
+    receiver_name = str(parcel.get('receiver_name') or '').strip()[:128]
+    receiver_phone = str(parcel.get('receiver_phone') or '').strip()[:32]
+    if not description or not receiver_name or len(
+        _last_nine_digits(receiver_phone)
+    ) < 9:
+        return None, 'Маълумоти посылкаро пурра нависед'
+    if parcel.get('accept_rules') is not True:
+        return None, 'Тасдиқ кунед, ки чизи манъшуда намефиристед'
+
+    booking = Booking(
+        trip_id=trip.id,
+        driver_id=trip.driver_id,
+        passenger_name=str(data.get('passenger_name', '')).strip(),
+        passenger_phone=str(data.get('passenger_phone', '')).strip(),
+        passenger_uid=passenger_uid,
+        from_location=trip.from_location,
+        to_location=trip.to_location,
+        requested_seats=0,
+        kind='parcel',
+        parcel_description=description,
+        receiver_name=receiver_name,
+        receiver_phone=receiver_phone,
+    )
+    db.session.add(booking)
+    db.session.commit()
+    if trip.owner_uid:
+        socketio.emit('passenger_booked', booking.to_dict(for_driver=True), to=f'driver:{trip.owner_uid}')
+    send_push(
+        trip.owner_uid,
+        'Дархости посылка',
+        f'{booking.passenger_name or booking.passenger_phone}: посылка — {description}',
         {'type': 'alert', 'event': 'booking_request', 'booking_id': booking.id},
     )
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
@@ -1968,7 +2060,11 @@ def decide_booking_rest(booking_id):
         return {'ok': False, 'error': 'Ба ин дархост аллакай ҷавоб дода шудааст'}, 409
 
     trip = db.session.get(Trip, booking.trip_id)
-    if decision == 'approved':
+    parcel = booking.kind == 'parcel'
+    if decision == 'approved' and parcel:
+        if trip is None or trip.status not in {'active', 'booked'}:
+            return {'ok': False, 'error': 'Ин сафарро анҷом додан мумкин нест'}, 409
+    elif decision == 'approved':
         if trip is None or trip.status != 'active' or trip.available_seats < booking.requested_seats:
             return {'ok': False, 'error': 'Ҷойҳои кофӣ дар мошин намонд'}, 409
         trip.available_seats -= booking.requested_seats
@@ -1982,6 +2078,11 @@ def decide_booking_rest(booking_id):
         if decision == 'approved'
         else 'Ба шумо рафтан иҷозат дода нашуд.'
     )
+    if parcel:
+        booking.decision_message = (
+            'Ронанда посылкаи шуморо қабул кард.' if decision == 'approved'
+            else 'Ронанда посылкаро қабул накард.'
+        )
     if decision == 'rejected':
         pass
     db.session.commit()
@@ -2045,7 +2146,8 @@ def create_review_rest():
     if booking is None or booking.passenger_uid != passenger_uid:
         return {'ok': False, 'error': 'Иҷозат нест'}, 403
     trip = db.session.get(Trip, booking.trip_id)
-    if booking.status != 'approved' or trip is None or trip.status != 'completed':
+    if (booking.kind != 'seat' or booking.status != 'approved'
+            or trip is None or trip.status != 'completed'):
         return {'ok': False, 'error': 'Сафар ҳоло анҷом наёфтааст'}, 409
     try:
         rating = int(data.get('rating'))

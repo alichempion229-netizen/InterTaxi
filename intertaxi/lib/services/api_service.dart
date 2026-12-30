@@ -1090,6 +1090,61 @@ class ApiService {
     }
   }
 
+  /// Asks the driver of a trip to carry a parcel.
+  static Future<Map<String, dynamic>> sendParcel({
+    required String tripId,
+    required String senderName,
+    required String senderPhone,
+    required Map<String, Object> parcel,
+  }) async {
+    try {
+      final base = await resolveBaseUrl();
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': tr('Барои идома ворид шавед')};
+      }
+      final response = await http
+          .post(
+            Uri.parse('$base/api/bookings'),
+            headers: headers,
+            body: jsonEncode({
+              'trip_id': tripId,
+              'passenger_name': senderName,
+              'passenger_phone': senderPhone,
+              'parcel': parcel,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
+      }
+      final error = decoded['error'];
+      if (error is Map) return {'ok': false, 'error': tr('${error['message']}')};
+      return decoded;
+    } catch (_) {
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
+    }
+  }
+
+  /// Routes where passengers wait, for an approved driver.
+  static Future<List<Map<String, dynamic>>> fetchRouteDemand() async {
+    try {
+      final headers = await _signedInHeaders();
+      if (headers == null) return const [];
+      final base = await resolveBaseUrl();
+      final response = await http
+          .get(Uri.parse('$base/api/route-demand'), headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return const [];
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final routes = data['routes'] as List<dynamic>? ?? const [];
+      return routes.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<Map<String, dynamic>> decideBooking({
     required String bookingId,
     required bool approved,

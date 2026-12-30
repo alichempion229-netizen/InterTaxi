@@ -42,6 +42,7 @@ import '../widgets/driver_ride_card.dart';
 import '../widgets/driver_rating_badge.dart';
 import '../widgets/route_alert_button.dart';
 import '../widgets/seat_picker.dart';
+import '../widgets/parcel_info.dart';
 import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
@@ -468,6 +469,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       return;
     }
     if (booking['status']?.toString() != 'approved' ||
+        isParcel(booking) ||
         !_reviewPromptBookingIds.add(bookingId)) {
       return;
     }
@@ -2530,10 +2532,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     : rejected
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
+                final parcel = isParcel(message);
                 final title = approved
-                    ? tr('Брон тасдиқ шуд')
+                    ? parcel
+                          ? tr('Посылка қабул шуд')
+                          : tr('Брон тасдиқ шуд')
                     : rejected
-                    ? tr('Брон рад шуд')
+                    ? parcel
+                          ? tr('Посылка қабул нашуд')
+                          : tr('Брон рад шуд')
+                    : parcel
+                    ? tr('Дархости посылка')
                     : tr('Дархости брон');
                 final detail = (message['driver_message']?.toString().trim().isNotEmpty == true)
                     ? message['driver_message'].toString()
@@ -2602,6 +2611,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (parcel)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: ParcelInfo(booking: message),
+                              ),
                             if (seatNames(message['seats']).isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
@@ -2620,6 +2634,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 children: [
                                   _buildCallDriver(message),
                                   if (approved &&
+                                      !parcel &&
                                       message['trip_status'] != 'completed')
                                     const Padding(
                                       padding: EdgeInsets.only(top: 6),

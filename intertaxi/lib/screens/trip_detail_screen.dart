@@ -17,6 +17,7 @@ import '../services/api_service.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/driver_rating_badge.dart';
 import '../widgets/seat_picker.dart';
+import '../widgets/parcel_sheet.dart';
 import '../widgets/women_families.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
@@ -576,6 +577,24 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               _buildInfoCard(),
               const SizedBox(height: 12),
               _buildSeatSelector(),
+              if (_parcelPrice > 0 && _isActive) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _booking ? null : _sendParcel,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(AppIcons.send_rounded, size: 18),
+                  label: Text(
+                    tr('Посылка фиристодан ({price} сомонӣ)', {
+                      'price': _parcelPrice,
+                    }),
+                  ),
+                ),
+              ],
               if (_hasVehicleDetails) ...[
                 const SizedBox(height: 12),
                 _buildVehicleCard(),
@@ -620,6 +639,32 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  int get _parcelPrice =>
+      int.tryParse('${_tripDetails['parcel_price']}') ?? 0;
+
+  Future<void> _sendParcel() async {
+    final parcel = await showParcelSheet(context, price: _parcelPrice);
+    if (parcel == null || !mounted || _booking) return;
+    setState(() => _booking = true);
+    final result = await ApiService.sendParcel(
+      tripId: _id,
+      senderName: widget.passengerName,
+      senderPhone: widget.passengerPhone,
+      parcel: parcel,
+    );
+    if (!mounted) return;
+    setState(() => _booking = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result['ok'] == true
+              ? tr('Дархости посылка фиристода шуд')
+              : result['error']?.toString() ?? tr('Хатогӣ рӯй дод'),
         ),
       ),
     );
