@@ -1127,6 +1127,38 @@ class ApiService {
     }
   }
 
+  /// Takes (+1) or gives back (-1) a seat for someone who did not book.
+  static Future<Map<String, dynamic>> changeStreetPassengers({
+    required String tripId,
+    required int delta,
+  }) async {
+    try {
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': tr('Барои идома ворид шавед')};
+      }
+      final base = await resolveBaseUrl();
+      final response = await http
+          .post(
+            Uri.parse(
+              '$base/api/trips/${Uri.encodeComponent(tripId)}/street-passengers',
+            ),
+            headers: headers,
+            body: jsonEncode({'delta': delta}),
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
+      }
+      final error = decoded['error'];
+      if (error is Map) return {'ok': false, 'error': tr('${error['message']}')};
+      return decoded;
+    } catch (_) {
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
+    }
+  }
+
   /// Routes where passengers wait, for an approved driver.
   static Future<List<Map<String, dynamic>>> fetchRouteDemand() async {
     try {

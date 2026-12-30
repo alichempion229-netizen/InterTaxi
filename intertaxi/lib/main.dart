@@ -38,6 +38,7 @@ import 'constants/light_glass_theme.dart';
 import 'constants/app_colors.dart';
 import 'screens/passenger_home_screen.dart';
 import 'widgets/seat_picker.dart';
+import 'widgets/street_passengers.dart';
 import 'widgets/parcel_info.dart';
 import 'widgets/waiting_passengers.dart';
 import 'widgets/sos_button.dart';
@@ -4505,6 +4506,7 @@ class Order {
   final String? completedAt;
   final bool womenFamilies;
   final int parcelPrice;
+  final int streetPassengers;
 
   Order({
     required this.id,
@@ -4528,9 +4530,10 @@ class Order {
     this.completedAt,
     this.womenFamilies = false,
     this.parcelPrice = 0,
+    this.streetPassengers = 0,
   });
 
-  Order copyWith({int? seats}) => Order(
+  Order copyWith({int? seats, int? streetPassengers}) => Order(
     id: id,
     fromLocation: fromLocation,
     toLocation: toLocation,
@@ -4552,6 +4555,7 @@ class Order {
     completedAt: completedAt,
     womenFamilies: womenFamilies,
     parcelPrice: parcelPrice,
+    streetPassengers: streetPassengers ?? this.streetPassengers,
   );
 
   Map<String, dynamic> toJson() => {
@@ -4576,6 +4580,7 @@ class Order {
     'completedAt': completedAt,
     'womenFamilies': womenFamilies,
     'parcelPrice': parcelPrice,
+    'streetPassengers': streetPassengers,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -4600,6 +4605,7 @@ class Order {
     completedAt: json['completedAt'] as String?,
     womenFamilies: json['womenFamilies'] == true,
     parcelPrice: json['parcelPrice'] as int? ?? 0,
+    streetPassengers: json['streetPassengers'] as int? ?? 0,
   );
 }
 
@@ -4614,12 +4620,19 @@ Future<void> saveOrder(Order order) async {
   );
 }
 
-Future<void> updateOrderSeats(String orderId, int seats) async {
+Future<void> updateOrderSeats(
+  String orderId,
+  int seats, {
+  int? streetPassengers,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   final orders = await loadOrders();
   final index = orders.indexWhere((order) => order.id == orderId);
   if (index < 0) return;
-  orders[index] = orders[index].copyWith(seats: seats);
+  orders[index] = orders[index].copyWith(
+    seats: seats,
+    streetPassengers: streetPassengers,
+  );
   await prefs.setString(
     'saved_orders',
     jsonEncode(orders.map((order) => order.toJson()).toList()),
@@ -5426,11 +5439,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     final tripId = trip['id']?.toString();
     final seats = int.tryParse(trip['available_seats']?.toString() ?? '');
     if (tripId == null || seats == null) return;
-    await updateOrderSeats(tripId, seats);
+    final street = int.tryParse('${trip['street_passengers']}');
+    await updateOrderSeats(tripId, seats, streetPassengers: street);
     if (!mounted) return;
     setState(() {
       final index = _orders.indexWhere((order) => order.id == tripId);
-      if (index >= 0) _orders[index] = _orders[index].copyWith(seats: seats);
+      if (index >= 0) {
+        _orders[index] = _orders[index].copyWith(
+          seats: seats,
+          streetPassengers: street,
+        );
+      }
     });
   }
 
@@ -5826,6 +5845,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
+  Future<void> _countStreetPassenger(String tripId, int delta) async {
+    final result = await ApiService.changeStreetPassengers(
+      tripId: tripId,
+      delta: delta,
+    );
+    if (!mounted) return;
+    final trip = result['trip'];
+    if (trip is Map<String, dynamic>) {
+      await _applyUpdatedTripSeats(trip);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${result['error'] ?? tr('Хатогӣ рӯй дод')}')),
+    );
+  }
+
   Widget _buildOrderCard(Order order) {
     final isDismissing = _dismissingTripIds.contains(order.id);
     final isEndTripPending =
@@ -5987,6 +6022,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   ),
                 ],
               ),
+              if (!isDismissing && !isEndTripPending)
+                StreetPassengerCounter(
+                  count: order.streetPassengers,
+                  freeSeats: order.seats,
+                  onChange: (delta) => _countStreetPassenger(order.id, delta),
+                ),
               const SizedBox(height: 12),
               AnimatedSize(
                 duration: const Duration(milliseconds: 300),

@@ -545,4 +545,9 @@ const Map<String, String> englishTranslations = {
   'Тасдиқ кунед, ки чизи манъшуда намефиристед': 'Confirm you send nothing forbidden',
   'Ронанда посылкаи шуморо қабул кард.': 'The driver accepted your parcel.',
   'Ронанда посылкаро қабул накард.': 'The driver refused the parcel.',
+  'Мусофирони кӯча: {count}': 'Walk-in passengers: {count}',
+  '+1 мусофир': '+1 passenger',
+  'Кам кардан': 'Remove one',
+  'Ҷойи холӣ нест': 'No free seats',
+  'Мусофири кӯча нест': 'No walk-in passengers',
 };

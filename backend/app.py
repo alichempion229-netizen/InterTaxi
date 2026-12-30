@@ -147,6 +147,7 @@ def create_tables():
             'owner_uid': "VARCHAR(128) NULL",
             'women_families': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'parcel_price': 'INTEGER DEFAULT 0 NOT NULL',
+            'street_passengers': 'INTEGER DEFAULT 0 NOT NULL',
             'started_at': "TIMESTAMP NULL",
             'completed_at': "TIMESTAMP NULL",
         }
@@ -1651,6 +1652,7 @@ def _complete_trip_for_owner(trip_id, owner_uid):
     seats = int(db.session.query(
         db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
     ).filter_by(trip_id=trip.id, status='approved').scalar() or 0)
+    seats += trip.street_passengers or 0
     price_per_seat = max(int(trip.price or 0), 0)
     completed_at = datetime.utcnow()
     trip.status = 'completed'
@@ -1701,6 +1703,37 @@ def _emit_trip_completed(trip, earning):
             {**payload, 'booking_id': booking.id, 'driver_name': trip.driver_name},
         )
     socketio.emit('trip_completed', payload, room=f'driver:{trip.owner_uid}')
+
+
+@app.route('/api/trips/<trip_id>/street-passengers', methods=['POST'])
+def street_passengers_rest(trip_id):
+    """Take (+1) or give back (-1) a seat for someone who did not book."""
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    delta = (request.get_json(silent=True) or {}).get('delta')
+    if type(delta) is not int or delta not in (1, -1):
+        return {'ok': False, 'error': 'Маълумоти дархост нодуруст аст'}, 400
+    trip = Trip.query.filter_by(id=trip_id).with_for_update().first()
+    if trip is None:
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
+    if trip.owner_uid != owner_uid:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
+    if trip.status not in {'active', 'booked'}:
+        return {'ok': False, 'error': 'Ин сафарро анҷом додан мумкин нест'}, 409
+    if delta == 1 and trip.available_seats < 1:
+        return {'ok': False, 'error': 'Ҷойи холӣ нест'}, 409
+    if delta == -1 and not trip.street_passengers:
+        return {'ok': False, 'error': 'Мусофири кӯча нест'}, 409
+    trip.street_passengers = (trip.street_passengers or 0) + delta
+    trip.available_seats -= delta
+    trip.status = 'active' if trip.available_seats > 0 else 'booked'
+    db.session.commit()
+    socketio.emit('trip_updated', trip.to_dict())
+    return {'ok': True, 'trip': trip.to_dict()}, 200
 
 
 @app.route('/api/trips/<trip_id>/complete', methods=['POST'])

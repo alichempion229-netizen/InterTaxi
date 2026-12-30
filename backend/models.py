@@ -75,6 +75,8 @@ class Trip(db.Model):
     status = db.Column(db.String(16), nullable=False, default='active')
     owner_uid = db.Column(db.String(128), nullable=True, index=True)
     women_families = db.Column(db.Boolean, nullable=False, default=False)
+    # Seats the driver gave to people who got in without a booking.
+    street_passengers = db.Column(db.Integer, nullable=False, default=0)
     # Somoni for one parcel; 0 when the driver takes none.
     parcel_price = db.Column(db.Integer, nullable=False, default=0)
     started_at = db.Column(db.DateTime, nullable=True)
@@ -110,7 +112,9 @@ class Trip(db.Model):
             'parcel_price': self.parcel_price or 0,
             'taken_seats': taken,
             'free_seats': max((self.available_seats or 0) - pending_seats, 0),
-            'seat_total': (self.available_seats or 0) + approved_seats,
+            'seat_total': (self.available_seats or 0) + approved_seats
+            + (self.street_passengers or 0),
+            'street_passengers': self.street_passengers or 0,
             'driver_avatar_url': UserProfile.query.filter_by(uid=self.owner_uid).with_entities(UserProfile.avatar_url).scalar() if self.owner_uid else None,
             'from_location': self.from_location,
             'to_location': self.to_location,
