@@ -1845,7 +1845,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
-                        child: avatar(width * .27),
+                        child: SettingsEntrance(order: 0, child: avatar(width * .27)),
                       ),
                     ),
                     Positioned(
@@ -1856,14 +1856,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
-                        child: Text(
+                        child: SettingsEntrance(order: 1, child: Text(
                           tr('Аксии худро илова кунед'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14 * scale,
                             color: dkFg(Color(0xFF6B7BA0)),
                           ),
-                        ),
+                        )),
                       ),
                     ),
                     Positioned(
@@ -1873,7 +1873,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
-                        child: Text(
+                        child: SettingsEntrance(order: 1, child: Text(
                           tr('Хуш омадед ба\nInterTaxi'),
                           style: TextStyle(
                             fontSize: 30 * scale,
@@ -1881,7 +1881,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             color: dkFg(Color(0xFF0B1B3F)),
                             height: 1.2,
                           ),
-                        ),
+                        )),
                       ),
                     ),
                     Positioned(
@@ -1892,13 +1892,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 180),
                         opacity: 1,
-                        child: Text(
+                        child: SettingsEntrance(order: 2, child: Text(
                           tr('Барои истифодаи хизматрасонихо,\nмаълумоти худро ворид кунед'),
                           style: TextStyle(
                             fontSize: 15 * scale,
                             color: dkFg(Color(0xFF6B7BA0)),
                           ),
-                        ),
+                        )),
                       ),
                     ),
                     for (var i = 0; i < fields.length; i++)
@@ -1910,7 +1910,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         left: inset,
                         width: fieldWidth,
                         height: i == 2 ? genderFieldHeight : normalFieldHeight,
-                        child: KeyedSubtree(
+                        child: SettingsEntrance(order: min(2 + i, 6), child: KeyedSubtree(
                           key: [
                             _firstNameFieldKey,
                             _lastNameFieldKey,
@@ -1919,18 +1919,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             _phoneFieldKey,
                           ][i],
                           child: fields[i],
-                        ),
+                        )),
                       ),
                     Positioned(
                       top: height * .88,
                       left: inset,
                       right: inset,
                       height: width * .124,
-                      child: _registrationButton(
+                      child: SettingsEntrance(order: 7, child: _registrationButton(
                         scale,
                         _isLoading,
                         _handleSubmit,
-                      ),
+                      )),
                     ),
                   ],
                 );
@@ -2921,7 +2921,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
       body: SnowBackdrop(
         child: Column(
           children: [
-            Padding(
+            SettingsEntrance(order: 0, child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
               child: TextField(
                 onChanged: (value) => setState(() => _query = value),
@@ -2935,9 +2935,9 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                   ),
                 ),
               ),
-            ),
+            )),
             Expanded(
-              child: ListView.builder(
+              child: SettingsEntrance(order: 1, child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 itemCount: _filteredBrands.length,
                 itemBuilder: (context, index) {
@@ -3000,7 +3000,7 @@ class _CarBrandSelectionScreenState extends State<CarBrandSelectionScreen> {
                     ),
                   );
                 },
-              ),
+              )),
             ),
           ],
         ),
@@ -3104,7 +3104,7 @@ class CarColorSelectionScreen extends StatelessWidget {
             final isSelected = selectedColor == color;
             final colorValue = _getColorFromName(color);
 
-            return GestureDetector(
+            return SettingsEntrance(order: min(index, 7), child: GestureDetector(
               onTap: () => Navigator.pop(context, color),
               child: Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -3149,7 +3149,7 @@ class CarColorSelectionScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            );
+            ));
           },
         ),
       ),
@@ -10200,7 +10200,7 @@ class _SettingsHero extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.12),
             ),
           ),
-          Padding(
+          SettingsEntrance(order: 5, child: Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
               children: [
@@ -10250,7 +10250,7 @@ class _SettingsHero extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -10450,18 +10450,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       resizeToAvoidBottomInset: false,
       extendBody: true,
       body: SnowBackdrop(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeOutCubic,
-          builder: (context, progress, child) => Opacity(
-            opacity: progress,
-            child: Transform.translate(
-              offset: Offset(0, (1 - progress) * 16),
-              child: child,
-            ),
-          ),
-          child: SizedBox.expand(
+        child: SizedBox.expand(
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -10489,24 +10478,24 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              SettingsEntrance(order: 0, child: Text(
                                 tr('Маълумоти мошин'),
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.w700,
                                   color: dkFg(Color(0xFF0F1B3D)),
                                 ),
-                              ),
+                              )),
                               const SizedBox(height: 8),
-                              Text(
+                              SettingsEntrance(order: 1, child: Text(
                                 tr('Маълумоти мошини худро ворид кунед'),
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: dkFg(Color(0xFF4B5B7C)),
                                 ),
-                              ),
+                              )),
                               const SizedBox(height: 24),
-                              Row(
+                              SettingsEntrance(order: 2, child: Row(
                                 children: [
                                   Expanded(
                                     flex: 3,
@@ -10633,20 +10622,20 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
+                              )),
                               const SizedBox(height: 12),
-                              Text(
+                              SettingsEntrance(order: 3, child: Text(
                                 tr('Рақами давлатӣ'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: dkFg(Color(0xFF6B7690)),
                                 ),
-                              ),
+                              )),
                               const SizedBox(height: 4),
-                              _LicensePlateCard(
+                              SettingsEntrance(order: 4, child: _LicensePlateCard(
                                 controller: _licensePlateController,
                                 onChanged: (_) => setState(() {}),
-                              ),
+                              )),
                               const SizedBox(height: 24),
                             ],
                           ),
@@ -10664,7 +10653,6 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
               ],
             ),
           ),
-        ),
       ),
     );
   }
@@ -11127,7 +11115,7 @@ class _DriverPhotoCollectionScreenState
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Container(
+                    SettingsEntrance(order: 0, child: Container(
                       height: 58,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
@@ -11153,9 +11141,9 @@ class _DriverPhotoCollectionScreenState
                           ),
                         ],
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 16),
-                    Container(
+                    SettingsEntrance(order: 1, child: Container(
                       decoration: BoxDecoration(
                         color: dkBg(Colors.white),
                         borderRadius: BorderRadius.circular(24),
@@ -11280,9 +11268,9 @@ class _DriverPhotoCollectionScreenState
                           ),
                         ),
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 14),
-                    Container(
+                    SettingsEntrance(order: 2, child: Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
                         color: dkBg(Color(0xFFF0F3F8)),
@@ -11327,9 +11315,9 @@ class _DriverPhotoCollectionScreenState
                           );
                         }),
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 16),
-                    AnimatedContainer(
+                    SettingsEntrance(order: 3, child: AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -11399,9 +11387,9 @@ class _DriverPhotoCollectionScreenState
                           ),
                         ],
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 20),
-                    Wrap(
+                    SettingsEntrance(order: 4, child: Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 14,
                       runSpacing: 14,
@@ -11469,9 +11457,9 @@ class _DriverPhotoCollectionScreenState
                           ),
                         );
                       }).toList(),
-                    ),
+                    )),
                     const SizedBox(height: 18),
-                    SizedBox(
+                    SettingsEntrance(order: 5, child: SizedBox(
                       height: 60,
                       child: ElevatedButton(
                         onPressed: selectedColor == null
@@ -11496,7 +11484,7 @@ class _DriverPhotoCollectionScreenState
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -11675,7 +11663,7 @@ class _DriverPhotoCollectionScreenState
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
+                        SettingsEntrance(order: 0, child: Text(
                           tr('Лутфан мошинро аз 3 тараф аксбардорӣ кунед'),
                           style: TextStyle(
                             fontSize: 22,
@@ -11683,7 +11671,7 @@ class _DriverPhotoCollectionScreenState
                             fontWeight: FontWeight.w700,
                             color: dkFg(Color(0xFF0F1B3D)),
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 7),
                         Expanded(
                           child: Column(
@@ -11693,7 +11681,7 @@ class _DriverPhotoCollectionScreenState
                                 index < _photoLabels.length;
                                 index++
                               ) ...[
-                                Expanded(child: _buildPhotoCard(index)),
+                                Expanded(child: SettingsEntrance(order: index + 1, child: _buildPhotoCard(index))),
                                 if (index < _photoLabels.length - 1)
                                   SizedBox(height: cardGap),
                               ],
@@ -11701,9 +11689,9 @@ class _DriverPhotoCollectionScreenState
                           ),
                         ),
                         const SizedBox(height: 7),
-                        _buildAnimatedContinueButton(
+                        SettingsEntrance(order: 4, child: _buildAnimatedContinueButton(
                           allPhotosTaken && !_isSaving,
-                        ),
+                        )),
                       ],
                     );
                   },

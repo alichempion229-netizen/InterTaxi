@@ -1,3 +1,4 @@
+import '../widgets/settings_widgets.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -317,7 +318,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
             32,
           ),
           children: [
-            if (widget.onboarding) _hero(),
+            if (widget.onboarding) SettingsEntrance(order: 0, child: _hero()),
             if (_error != null) ...[
               const SizedBox(height: 18),
               _message(
@@ -461,7 +462,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
       padding: const EdgeInsets.all(28),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 430),
-        child: Container(
+        child: SettingsEntrance(order: 0, child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: dkBg(Colors.white),
@@ -541,7 +542,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
               ),
             ],
           ),
-        ),
+        )),
       ),
     ),
   );
@@ -659,21 +660,21 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
   Widget _form() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _documentCard(
+      SettingsEntrance(order: 1, child: _documentCard(
         '01',
         AppIcons.badge_rounded,
         tr('Шаҳодатномаи ронандагӣ'),
         _documentImage,
         () => _pickImage(isDocument: true),
-      ),
+      )),
       const SizedBox(height: 14),
-      _documentCard(
+      SettingsEntrance(order: 2, child: _documentCard(
         '02',
         AppIcons.person_rounded,
         tr('Селфии ронанда'),
         _selfieImage,
         () => _pickImage(isDocument: false),
-      ),
+      )),
       if (_sending) ...[
         const SizedBox(height: 18),
         ClipRRect(
@@ -699,7 +700,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
         ),
       ],
       const SizedBox(height: 20),
-      SizedBox(
+      SettingsEntrance(order: 3, child: SizedBox(
         height: 56,
         child: FilledButton.icon(
           onPressed: _canSubmit ? _submit : null,
@@ -724,7 +725,7 @@ class _DriverVerificationScreenState extends State<DriverVerificationScreen>
             ),
           ),
         ),
-      ),
+      )),
     ],
   );
 

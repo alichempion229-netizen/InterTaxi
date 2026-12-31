@@ -1,4 +1,5 @@
 import 'package:intertaxi/widgets/snow_overlay.dart';
+import 'package:intertaxi/widgets/settings_widgets.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -134,7 +135,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                         child: Column(
                           children: [
                             const Spacer(flex: 27),
-                            Container(
+                            SettingsEntrance(order: 0, child: Container(
                               width: logoSize,
                               height: logoSize,
                               decoration: BoxDecoration(
@@ -161,9 +162,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                       ),
                                 ),
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 8),
-                            Text.rich(
+                            SettingsEntrance(order: 1, child: Text.rich(
                               TextSpan(
                                 children: [
                                   TextSpan(
@@ -182,9 +183,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                 fontWeight: FontWeight.w800,
                                 height: 1.15,
                               ),
-                            ),
+                            )),
                             SizedBox(height: compact ? 14 : 20),
-                            Text(
+                            SettingsEntrance(order: 2, child: Text(
                               tr('Бо Google ворид шавед,\nто идома дихед'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -193,9 +194,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                 fontWeight: FontWeight.w400,
                                 height: 1.4,
                               ),
-                            ),
+                            )),
                             SizedBox(height: compact ? 24 : 28),
-                            SizedBox(
+                            SettingsEntrance(order: 3, child: SizedBox(
                               height: 56,
                               width: double.infinity,
                               child: ElevatedButton(
@@ -281,7 +282,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                                         ],
                                       ),
                               ),
-                            ),
+                            )),
                             const Spacer(flex: 53),
                           ],
                         ),

@@ -1,3 +1,4 @@
+import 'package:intertaxi/widgets/settings_widgets.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/theme/app_theme.dart';
 import 'package:intertaxi/l10n/app_localizations.dart';
@@ -131,7 +132,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                SettingsEntrance(order: 0, child: Text(
                   tr('Шумо кистед?'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -139,41 +140,41 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                   ),
-                ),
+                )),
                 const SizedBox(height: 12),
                 Expanded(
                   child: Column(
                     children: [
                       Expanded(
-                        child: _RoleCard(
+                        child: SettingsEntrance(order: 1, child: _RoleCard(
                           asset: 'assets/passenger2.png',
                           title: tr('Мусофир'),
                           subtitle: tr('Сафар ёбед ва чой банд кунед'),
                           icon: Icons.luggage_rounded,
                           selected: _selectedRole == UserRole.passenger,
                           onTap: () => _select(UserRole.passenger),
-                        ),
+                        )),
                       ),
                       const SizedBox(height: 12),
                       Expanded(
-                        child: _RoleCard(
+                        child: SettingsEntrance(order: 2, child: _RoleCard(
                           asset: 'assets/driver1.png',
                           title: tr('Ронанда'),
                           subtitle: tr('Сафар эълон кунед, мусофир гиред'),
                           icon: Icons.local_taxi_rounded,
                           selected: _selectedRole == UserRole.driver,
                           onTap: () => _select(UserRole.driver),
-                        ),
+                        )),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                _ContinueButton(
+                SettingsEntrance(order: 3, child: _ContinueButton(
                   enabled: _selectedRole != null && !_isLoading,
                   loading: _isLoading,
                   onTap: _continue,
-                ),
+                )),
                 const SizedBox(height: 12),
               ],
             ),
