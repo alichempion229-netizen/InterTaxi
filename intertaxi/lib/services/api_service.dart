@@ -988,6 +988,11 @@ class ApiService {
   /// Completes a server trip and records the timestamp used by earnings filters.
   static Future<List<Map<String, dynamic>>> fetchPassengerBookings(
     String passengerPhone,
+  ) async => await fetchPassengerBookingsOrNull(passengerPhone) ?? const [];
+
+  /// Null when the server could not be asked, unlike an empty list.
+  static Future<List<Map<String, dynamic>>?> fetchPassengerBookingsOrNull(
+    String passengerPhone,
   ) async {
     try {
       final base = await resolveBaseUrl();
@@ -995,7 +1000,7 @@ class ApiService {
         '$base/api/bookings',
       ).replace(queryParameters: {'passenger_phone': passengerPhone});
       final headers = await _authenticatedHeaders();
-      if (headers == null) return const [];
+      if (headers == null) return null;
       final response = await http
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 10));
@@ -1007,7 +1012,7 @@ class ApiService {
     } catch (_) {
       // ignore transient network errors
     }
-    return const [];
+    return null;
   }
 
   /// Clears the Messages page of this account. The server only hides the

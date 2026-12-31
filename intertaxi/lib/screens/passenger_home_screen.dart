@@ -46,6 +46,9 @@ import '../widgets/parcel_info.dart';
 import '../widgets/booking_actions.dart';
 import '../widgets/share_trip_button.dart';
 import '../services/recent_routes.dart';
+import '../services/booking_cache.dart';
+import '../utils/ride_day.dart';
+import '../services/trip_reminders.dart';
 import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
@@ -419,11 +422,21 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   Future<void> _loadPassengerBookingMessages() async {
     final loadGeneration = _bookingMessagesLoadGeneration;
-    final messages = await ApiService.fetchPassengerBookings(
+    final messages = await ApiService.fetchPassengerBookingsOrNull(
       widget.passengerPhone,
     );
     if (!mounted || loadGeneration != _bookingMessagesLoadGeneration) return;
+    if (messages == null) {
+      await _showSavedBookings(loadGeneration);
+      return;
+    }
+    if (messages.isEmpty) {
+      unawaited(BookingCache.save(widget.passengerPhone, const []));
+    }
     setState(() {
+      // What the phone had saved may be gone from the server.
+      if (_offlineBookings) _bookingMessages.clear();
+      _offlineBookings = false;
       for (final message in messages.reversed) {
         _addBookingMessage(message);
       }
@@ -437,8 +450,49 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     }
   }
 
+  Future<void> _showSavedBookings(int loadGeneration) async {
+    final saved = await BookingCache.load(widget.passengerPhone);
+    if (!mounted || loadGeneration != _bookingMessagesLoadGeneration) return;
+    // Bookings already on the screen are newer than the saved ones.
+    if (saved.isEmpty || _bookingMessages.isNotEmpty) return;
+    setState(() {
+      _offlineBookings = true;
+      _bookingMessages.addAll(saved);
+    });
+  }
+
+  /// Only an accepted seat on a trip still ahead is reminded of.
+  void _syncReminder(Map<String, dynamic> booking) {
+    final id = booking['id']?.toString();
+    final status = booking['status']?.toString();
+    // Some live updates carry only part of a booking.
+    if (id == null || status == null) return;
+    final off =
+        status != 'approved' ||
+        booking['trip_status'] == 'completed' ||
+        booking['no_show'] == true ||
+        isParcel(booking);
+    final departure = booking['departure_time']?.toString() ?? '';
+    if (!off && departure.isEmpty) return;
+    unawaited(
+      TripReminders.put(
+        'passenger',
+        id,
+        off
+            ? null
+            : (
+                from: booking['from_location']?.toString() ?? '',
+                to: booking['to_location']?.toString() ?? '',
+                departure: departure,
+              ),
+      ),
+    );
+  }
+
   void _addBookingMessage(Map<String, dynamic> message, {bool unread = false}) {
     final id = message['id']?.toString();
+    // Before the check below: a cleared message is still a real booking.
+    _syncReminder(message);
     if (id != null && _clearedBookingMessageIds.contains(id)) return;
     final index = _bookingMessages.indexWhere(
       (item) => item['id']?.toString() == id,
@@ -448,6 +502,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     } else {
       _bookingMessages.insert(0, message);
     }
+    unawaited(
+      BookingCache.save(widget.passengerPhone, List.of(_bookingMessages)),
+    );
     if (unread && message['decision_message']?.toString().isNotEmpty == true) {
       _unreadBookingMessages++;
       final text = tr(message['decision_message']!.toString());
@@ -611,9 +668,21 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   List<DriverRide> _searchResults = [];
   bool _womenFamiliesOnly = false;
 
-  List<DriverRide> get _shownResults => _womenFamiliesOnly
-      ? _searchResults.where((ride) => ride.womenFamilies).toList()
-      : _searchResults;
+  RideDay _rideDay = RideDay.all;
+
+  /// True while the messages come from the phone, not the server.
+  bool _offlineBookings = false;
+
+  List<DriverRide> get _shownResults {
+    final now = DateTime.now();
+    return _searchResults
+        .where(
+          (ride) =>
+              (!_womenFamiliesOnly || ride.womenFamilies) &&
+              _rideDay.includes(ride.departureTime, now),
+        )
+        .toList();
+  }
 
   int _searchRequestId = 0;
 
@@ -2165,6 +2234,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final from = _fromCity!;
     final to = _toCity!;
     final searchStartedAt = DateTime.now();
+    _rideDay = RideDay.all;
 
     unawaited(RecentRoutes.add(from, to));
 
@@ -2350,6 +2420,22 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
         const SizedBox(height: 18),
 
+        if (!_isSearching && !_searchError && _searchResults.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final day in RideDay.values)
+                  ChoiceChip(
+                    label: Text(tr(day.label)),
+                    selected: _rideDay == day,
+                    onSelected: (_) => setState(() => _rideDay = day),
+                  ),
+              ],
+            ),
+          ),
+
         if (!_isSearching &&
             !_searchError &&
             (_womenFamiliesOnly ||
@@ -2437,6 +2523,21 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                   ),
                 ),
               ],
+            ),
+          )
+        else if (_shownResults.isEmpty &&
+            _searchResults.isNotEmpty &&
+            _rideDay != RideDay.all)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                tr('Дар ин рӯз сафар нест'),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: dkFgN(Colors.grey[600]),
+                ),
+              ),
             ),
           )
         else if (_shownResults.isEmpty)
@@ -2634,6 +2735,17 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (_offlineBookings)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  _savedRideDetails(message),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: dkFg(Colors.black87),
+                                  ),
+                                ),
+                              ),
                             if (parcel)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
@@ -2824,6 +2936,18 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     );
   }
 
+  /// The departure time and the car, from the lines a family would get.
+  String _savedRideDetails(Map<String, dynamic> booking) => tripMessage({
+    for (final key in const [
+      'departure_time',
+      'car_brand',
+      'car_model',
+      'car_color',
+      'car_plate',
+    ])
+      key: booking[key],
+  }).split('\n').skip(2).join('\n');
+
   Widget _buildPassengerMessageHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
@@ -2856,6 +2980,24 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
             ),
           ),
           const Spacer(),
+          if (_offlineBookings) ...[
+            Icon(
+              AppIcons.cloud_off_rounded,
+              size: 16,
+              color: dkFgN(Colors.grey[600]),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                tr('Бе интернет'),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: dkFgN(Colors.grey[600]),
+                ),
+              ),
+            ),
+          ],
           IconButton(
             onPressed: _clearPassengerMessages,
             tooltip: tr('Ҳамаашро тоза кардан'),
@@ -2880,6 +3022,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       _bookingMessages.clear();
       _unreadBookingMessages = 0;
     });
+    unawaited(BookingCache.save(widget.passengerPhone, const []));
     final cleared = await ApiService.deleteAllBookings(
       passengerPhone: widget.passengerPhone,
     );
@@ -2919,6 +3062,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       onTap: (index) {
         setState(() {
           _currentIndex = index;
+          // Opening the messages again may find the internet back.
+          if (_offlineBookings) unawaited(_loadPassengerBookingMessages());
           _mountedTabs.add(index);
           if (index == 1) _adsTabEpoch++;
         });

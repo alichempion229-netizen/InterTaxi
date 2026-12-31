@@ -587,4 +587,9 @@ const Map<String, String> englishTranslations = {
   'Матн нусхабардорӣ шуд': 'Text copied',
   'Ман бо InterTaxi меравам.': 'I am travelling with InterTaxi.',
   'Масирҳои охирин': 'Recent routes',
+  'Баъди 20 дақиқа сафари шумо оғоз мешавад': 'Your trip starts in 20 minutes',
+  'Бе интернет': 'Offline',
+  'Имрӯз': 'Today',
+  'Пагоҳ': 'Tomorrow',
+  'Дар ин рӯз сафар нест': 'No rides on this day',
 };

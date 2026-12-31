@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import 'api_service.dart';
+import 'trip_reminders.dart';
 import 'socket_service.dart';
 
 /// Deletes the signed-in account: first on the server, then the sign-in
@@ -69,6 +70,7 @@ abstract final class AccountDeletion {
     } catch (error) {
       debugPrint('Could not sign out: $error');
     }
+    await TripReminders.clear();
     await clearLocalData();
     ApiService.resetInMemoryState();
   }

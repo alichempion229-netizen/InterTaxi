@@ -63,6 +63,7 @@ import 'services/driver_car_info.dart';
 import 'services/socket_service.dart';
 import 'services/map_tile_cache.dart';
 import 'services/push_notification_service.dart';
+import 'services/trip_reminders.dart';
 import 'services/user_role.dart';
 import 'widgets/chroma_key_image.dart';
 import 'widgets/app_bottom_nav.dart';
@@ -73,6 +74,7 @@ import 'widgets/somoni_letter.dart';
 import 'widgets/pickup_choice_dialog.dart';
 import 'widgets/return_trip_dialog.dart';
 import 'utils/last_route_trip.dart';
+import 'utils/route_progress.dart';
 import 'widgets/splash_loading_line.dart';
 import 'widgets/splash_view.dart';
 import 'widgets/city_selection_modal.dart';
@@ -660,6 +662,7 @@ Future<void> _resetInAppState() async {
     debugPrint('Could not clear the Google sign-in session: $error');
   }
   await FirebaseAuth.instance.signOut();
+  await TripReminders.clear();
   final prefs = await SharedPreferences.getInstance();
   final avatarPath = prefs.getString('user_avatar_path');
   final avatarBase64 = prefs.getString('user_avatar_base64');
@@ -4680,6 +4683,24 @@ class Order {
 }
 
 /// Persists an order to SharedPreferences so it survives app restarts / refresh
+/// Reminds the driver of every announced trip that has not started yet.
+Future<void> _syncDriverReminders() async {
+  final orders = await loadOrders();
+  final prefs = await SharedPreferences.getInstance();
+  final startedId = prefs.getBool('trip_started') == true
+      ? prefs.getString('active_trip_id')
+      : null;
+  await TripReminders.replace('driver', {
+    for (final order in orders)
+      if (order.id != startedId)
+        order.id: (
+          from: order.fromLocation,
+          to: order.toLocation,
+          departure: order.departureTime,
+        ),
+  });
+}
+
 Future<void> saveOrder(Order order) async {
   final prefs = await SharedPreferences.getInstance();
   final orders = await loadOrders();
@@ -4688,6 +4709,7 @@ Future<void> saveOrder(Order order) async {
     'saved_orders',
     jsonEncode(orders.map((o) => o.toJson()).toList()),
   );
+  unawaited(_syncDriverReminders());
 }
 
 Future<void> updateOrderSeats(
@@ -4744,6 +4766,7 @@ Future<bool> deleteOrder(String id, {bool deleteFromServer = true}) async {
     'saved_orders',
     jsonEncode(orders.map((candidate) => candidate.toJson()).toList()),
   );
+  unawaited(_syncDriverReminders());
 
   if (!deleteFromServer) return true;
 
@@ -5564,6 +5587,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
 
   Future<void> _loadOrders() async {
     final orders = await loadOrders();
+    unawaited(_syncDriverReminders());
     if (!mounted) return;
     setState(
       () => _orders = orders
@@ -6270,6 +6294,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     await prefs.setString('active_trip_id', order.id);
     await prefs.setString('user_phone', widget.driverPhone);
     await prefs.setBool('trip_started', true);
+    unawaited(_syncDriverReminders());
     await prefs.setInt('active_route_duration_minutes', durationMinutes);
     await prefs.setDouble('active_route_distance_km', distanceKm);
     final fromPoint = locationCoordinatesFor(fromCity);
@@ -7679,6 +7704,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
   bool _isSearching = false;
   String? _searchError;
   List<LatLng> _routePoints = [];
+  RouteProgress? _routeProgress;
   double? _routeMeters;
   double? _routeSeconds;
   bool _routeEstimated = false;
@@ -8099,6 +8125,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
     _previousGoodPosition = position;
     if (_tripStarted) {
       final point = LatLng(position.latitude, position.longitude);
+      // Before the car moves its marker, which redraws the line.
+      _progressOnRoute?.update(point, accuracy: position.accuracy);
       final previousPoint = _carPosition.value;
       if (previousPoint != null) {
         _traveledDistance.value += const Distance().as(
@@ -8306,11 +8334,21 @@ class _RouteMapTabState extends State<_RouteMapTab>
     _routeDrawController.forward(from: 0);
   }
 
+  /// Starts over whenever another route is shown.
+  RouteProgress? get _progressOnRoute {
+    if (_routePoints.length < 2) return null;
+    if (!identical(_routeProgress?.route, _routePoints)) {
+      _routeProgress = RouteProgress(_routePoints);
+    }
+    return _routeProgress;
+  }
+
   List<LatLng> get _visibleRoutePoints {
     if (_routePoints.length < 2) return _routePoints;
-    if (!_animateRouteLine) return _routePoints;
+    final ahead = _progressOnRoute!.remaining;
+    if (!_animateRouteLine) return ahead;
     final progress = _routeDrawController.value;
-    if (progress >= 1) return _routePoints;
+    if (progress >= 1) return ahead;
     final segments = _routePoints.length - 1;
     final visibleSegments = (progress * segments).floor();
     final points = _routePoints.take(visibleSegments + 1).toList();
@@ -8464,7 +8502,10 @@ class _RouteMapTabState extends State<_RouteMapTab>
                 ),
                 if (_routePoints.isNotEmpty)
                   AnimatedBuilder(
-                    animation: _routeDrawController,
+                    animation: Listenable.merge([
+                      _routeDrawController,
+                      _carPosition,
+                    ]),
                     builder: (context, _) {
                       final visiblePoints = _visibleRoutePoints;
                       if (visiblePoints.length < 2)
