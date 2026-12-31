@@ -297,6 +297,20 @@ class RouteAlert(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class FavoriteDriver(db.Model):
+    """A driver a passenger wants to travel with again."""
+
+    __tablename__ = 'favorite_drivers'
+    __table_args__ = (
+        db.UniqueConstraint('passenger_uid', 'driver_uid', name='uq_favorite_driver'),
+    )
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    passenger_uid = db.Column(db.String(128), nullable=False, index=True)
+    driver_uid = db.Column(db.String(128), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class Review(db.Model):
     """One passenger review for one completed booking."""
 

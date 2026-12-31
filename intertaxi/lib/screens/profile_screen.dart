@@ -17,6 +17,7 @@ import '../constants/app_constants.dart';
 import '../l10n/app_localizations.dart';
 import '../models/intertaxi_models.dart';
 import '../screens/driver_earnings_screen.dart';
+import '../screens/favorite_drivers_screen.dart';
 import '../widgets/about_app_sheet.dart';
 import '../widgets/city_selection_modal.dart';
 import '../widgets/delete_account_tile.dart';
@@ -243,6 +244,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: tr('Манзалҳои дӯстдошта'),
                 onTap: _openFavorites,
               ),
+              if (_role != 'driver') ...[
+                _buildMenuDivider(),
+                _buildMenuTile(
+                  icon: AppIcons.people_outline_rounded,
+                  label: tr('Ронандаҳои дӯстдошта'),
+                  onTap: () => AppRoute.push<void>(
+                    context,
+                    FavoriteDriversScreen(
+                      passengerName: _displayName,
+                      passengerPhone: _displayPhone,
+                    ),
+                  ),
+                ),
+              ],
               _buildMenuDivider(),
               _buildMenuTile(
                 icon: AppIcons.settings_rounded,

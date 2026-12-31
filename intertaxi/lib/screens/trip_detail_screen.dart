@@ -16,6 +16,7 @@ import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/driver_rating_badge.dart';
+import '../widgets/favorite_driver_button.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/parcel_sheet.dart';
 import '../widgets/women_families.dart';
@@ -555,6 +556,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         backgroundColor: dkBg(AppColors.white),
         foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
+        actions: [FavoriteDriverButton(tripId: _id)],
       ),
       body: SnowBackdrop(
         child: SingleChildScrollView(

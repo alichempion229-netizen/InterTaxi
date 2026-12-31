@@ -550,4 +550,10 @@ const Map<String, String> englishTranslations = {
   'Кам кардан': 'Remove one',
   'Ҷойи холӣ нест': 'No free seats',
   'Мусофири кӯча нест': 'No walk-in passengers',
+  'Ронандаҳои дӯстдошта': 'Favourite drivers',
+  'Ронандаи дӯстдошта': 'Favourite driver',
+  'Ба ронандаҳои дӯстдошта илова шуд': 'Added to favourite drivers',
+  'Аз ронандаҳои дӯстдошта хориҷ шуд': 'Removed from favourite drivers',
+  'Ҳоло эълони фаъол надорад': 'No active rides now',
+  'Ҳоло ронандаи дӯстдошта надоред. Дар саҳифаи эълон ❤️-ро пахш кунед.': 'You have no favourite drivers yet. Tap ❤️ on a ride’s page.',
 };

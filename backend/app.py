@@ -34,6 +34,7 @@ from models import (
     db, Trip, Booking, Earning, Review, UserProfile, DriverVerification, DriverNotification,
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt, RouteAlert, SEAT_CODES, seat_usage,
+    FavoriteDriver, driver_rating,
 )
 from PIL import Image, ImageOps, UnidentifiedImageError
 from storage import create_verification_storage
@@ -918,6 +919,13 @@ def reject_admin_verification(verification_id):
     return _review_verification(verification_id, 'rejected', reason)
 
 
+def _delete_favorites(uid):
+    """Forget favourites kept by or about a user. The caller commits."""
+    FavoriteDriver.query.filter(
+        (FavoriteDriver.passenger_uid == uid) | (FavoriteDriver.driver_uid == uid)
+    ).delete()
+
+
 def _delete_user_records(uid, actor_id):
     """Delete what is kept about a user as a driver, and their profile.
 
@@ -935,6 +943,7 @@ def _delete_user_records(uid, actor_id):
     for model in (DriverNotification, VerificationSubmissionAttempt, Review):
         model.query.filter_by(driver_id=uid).delete()
     Earning.query.filter_by(owner_uid=uid).delete()
+    _delete_favorites(uid)
     avatar_names = [
         name for (name,) in db.session.query(AvatarImage.filename).filter_by(uid=uid)
     ]
@@ -1232,7 +1241,8 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     )
     db.session.add(trip)
     db.session.commit()
-    _notify_route_alerts(trip)
+    alerted = _notify_route_alerts(trip)
+    _notify_followers(trip, skip=alerted)
     return trip, None
 
 
@@ -1251,7 +1261,7 @@ def _route_key(from_location, to_location):
 def _notify_route_alerts(trip):
     """Tell the waiting passengers about a new trip, once each."""
     if _has_departed(trip):
-        return
+        return []
     RouteAlert.query.filter(
         RouteAlert.created_at < datetime.utcnow() - ROUTE_ALERT_LIFETIME
     ).delete()
@@ -1272,6 +1282,100 @@ def _notify_route_alerts(trip):
             f'{trip.from_location} → {trip.to_location}: {trip.price} сомонӣ',
             {'type': 'alert', 'event': 'route_alert', 'trip_id': trip.id},
         )
+    return passengers
+
+
+def _notify_followers(trip, skip):
+    """Tell passengers who keep this driver about the new trip."""
+    if _has_departed(trip) or not trip.owner_uid:
+        return
+    for favorite in FavoriteDriver.query.filter_by(driver_uid=trip.owner_uid).all():
+        if favorite.passenger_uid in skip:
+            continue
+        send_push(
+            favorite.passenger_uid,
+            'Ронандаи дӯстдошта эълон гузошт',
+            f'{trip.from_location} → {trip.to_location}: {trip.price} сомонӣ',
+            {'type': 'alert', 'event': 'route_alert', 'trip_id': trip.id},
+        )
+
+
+def _favorite_driver_dict(favorite):
+    trips = Trip.query.filter_by(owner_uid=favorite.driver_uid).order_by(
+        Trip.created_at.desc()
+    ).all()
+    profile = db.session.get(UserProfile, favorite.driver_uid)
+    name = next((trip.driver_name for trip in trips if trip.driver_name), '')
+    if not name and profile:
+        name = f'{profile.first_name or ""} {profile.last_name or ""}'.strip()
+    rating, rating_count = driver_rating(favorite.driver_uid)
+    return {
+        'id': favorite.id,
+        'name': name,
+        'avatar_url': profile.to_dict()['avatar_url'] if profile else None,
+        'rating': rating,
+        'rating_count': rating_count,
+        # The same public rides anyone sees, without the phone.
+        'trips': [
+            trip.to_dict() for trip in trips
+            if trip.status == 'active' and not _has_departed(trip)
+        ],
+    }
+
+
+@app.route('/api/favorite-drivers', methods=['GET'])
+def get_favorite_drivers():
+    """The caller's favourites, or with trip_id whether its driver is one."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    mine = FavoriteDriver.query.filter_by(passenger_uid=passenger_uid)
+    trip_id = request.args.get('trip_id', '').strip()
+    if trip_id:
+        trip = db.session.get(Trip, trip_id)
+        favorite = mine.filter_by(driver_uid=trip.owner_uid).first() if trip else None
+        return {'favorite_id': favorite.id if favorite else None}, 200
+    return {'drivers': [
+        _favorite_driver_dict(favorite)
+        for favorite in mine.order_by(FavoriteDriver.created_at.desc())
+    ]}, 200
+
+
+@app.route('/api/favorite-drivers', methods=['POST'])
+def add_favorite_driver():
+    """Keep the driver of a trip. The driver's account id is never sent out."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    trip_id = str((request.get_json(silent=True) or {}).get('trip_id') or '')
+    trip = db.session.get(Trip, trip_id)
+    if trip is None or not trip.owner_uid:
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
+    if trip.owner_uid == passenger_uid:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 409
+    keys = {'passenger_uid': passenger_uid, 'driver_uid': trip.owner_uid}
+    favorite = FavoriteDriver.query.filter_by(**keys).first()
+    if favorite is None:
+        favorite = FavoriteDriver(**keys)
+        db.session.add(favorite)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            favorite = FavoriteDriver.query.filter_by(**keys).first()
+    return {'ok': True, 'id': favorite.id}, 200
+
+
+@app.route('/api/favorite-drivers/<favorite_id>', methods=['DELETE'])
+def remove_favorite_driver(favorite_id):
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    FavoriteDriver.query.filter_by(
+        id=favorite_id, passenger_uid=passenger_uid
+    ).delete()
+    db.session.commit()
+    return {'ok': True}, 200
 
 
 @app.route('/api/route-demand', methods=['GET'])

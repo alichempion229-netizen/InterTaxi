@@ -1159,6 +1159,85 @@ class ApiService {
     }
   }
 
+  /// The id when the driver of [tripId] is a favourite, '' when not, and
+  /// null when it cannot be known.
+  static Future<String?> findFavoriteDriver(String tripId) async {
+    try {
+      final headers = await _signedInHeaders();
+      if (headers == null || tripId.isEmpty) return null;
+      final base = await resolveBaseUrl();
+      final response = await http
+          .get(
+            Uri.parse(
+              '$base/api/favorite-drivers?trip_id=${Uri.encodeQueryComponent(tripId)}',
+            ),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return '${data['favorite_id'] ?? ''}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The new favourite's id, or null when it failed.
+  static Future<String?> addFavoriteDriver(String tripId) async {
+    try {
+      final headers = await _signedInHeaders();
+      if (headers == null) return null;
+      final base = await resolveBaseUrl();
+      final response = await http
+          .post(
+            Uri.parse('$base/api/favorite-drivers'),
+            headers: headers,
+            body: jsonEncode({'trip_id': tripId}),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data['id']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> removeFavoriteDriver(String id) async {
+    try {
+      final headers = await _signedInHeaders();
+      if (headers == null) return false;
+      final base = await resolveBaseUrl();
+      final response = await http
+          .delete(
+            Uri.parse('$base/api/favorite-drivers/${Uri.encodeComponent(id)}'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 20));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The favourites with their rides, or null when they could not be loaded.
+  static Future<List<Map<String, dynamic>>?> fetchFavoriteDrivers() async {
+    try {
+      final headers = await _signedInHeaders();
+      if (headers == null) return null;
+      final base = await resolveBaseUrl();
+      final response = await http
+          .get(Uri.parse('$base/api/favorite-drivers'), headers: headers)
+          .timeout(const Duration(seconds: 45));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final drivers = data['drivers'] as List<dynamic>? ?? const [];
+      return drivers.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Routes where passengers wait, for an approved driver.
   static Future<List<Map<String, dynamic>>> fetchRouteDemand() async {
     try {
