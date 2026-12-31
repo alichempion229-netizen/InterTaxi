@@ -263,6 +263,8 @@ def create_tables():
             'receiver_phone': "VARCHAR(32) DEFAULT '' NOT NULL",
             'cancel_reason': "VARCHAR(16) DEFAULT '' NOT NULL",
             'no_show': 'BOOLEAN DEFAULT FALSE NOT NULL',
+            'lost_item': "VARCHAR(200) DEFAULT '' NOT NULL",
+            'lost_item_status': "VARCHAR(10) DEFAULT '' NOT NULL",
             'passenger_uid': 'VARCHAR(128) NULL',
             'hidden_for_driver': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'hidden_for_passenger': 'BOOLEAN DEFAULT FALSE NOT NULL',
@@ -2177,8 +2179,14 @@ def get_bookings_rest():
         if eligibility_error:
             return eligibility_error
         owned_trip_ids = db.session.query(Trip.id).filter_by(owner_uid=owner_uid).subquery()
+        # A deleted ride stays reachable while something left in it is asked for.
+        earned_trip_ids = db.session.query(Earning.trip_id).filter_by(owner_uid=owner_uid)
         bookings = Booking.query.filter(
-            Booking.trip_id.in_(owned_trip_ids), Booking.hidden_for_driver.is_(False),
+            db.or_(
+                Booking.trip_id.in_(owned_trip_ids),
+                db.and_(Booking.trip_id.in_(earned_trip_ids), Booking.lost_item != ''),
+            ),
+            Booking.hidden_for_driver.is_(False),
         ).order_by(
             Booking.created_at.desc()
         ).all()
@@ -2378,6 +2386,79 @@ def no_show_rest(booking_id):
         return {'ok': False, 'error': 'Вақти рафтан ҳанӯз нарасидааст'}, 409
     booking.no_show = value
     db.session.commit()
+    return {'ok': True, 'booking': booking.to_dict(for_driver=True)}, 200
+
+
+def _ride_owner_uid(booking):
+    """The driver's account for a finished ride, or None while it goes on."""
+    trip = db.session.get(Trip, booking.trip_id)
+    if trip is not None:
+        return trip.owner_uid if trip.status == 'completed' else None
+    earning = Earning.query.filter_by(trip_id=booking.trip_id).first()
+    return earning.owner_uid if earning else None
+
+
+@app.route('/api/bookings/<booking_id>/lost-item', methods=['POST'])
+def lost_item_rest(booking_id):
+    """The passenger asks the driver about something left in the car."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    data = request.get_json(silent=True)
+    description = data.get('description') if isinstance(data, dict) else None
+    description = description.strip()[:200] if isinstance(description, str) else ''
+    if not description:
+        return {'ok': False, 'error': 'Нависед, ки чӣ мондааст'}, 400
+    booking = Booking.query.filter_by(id=booking_id).with_for_update().first()
+    if booking is None or booking.passenger_uid != passenger_uid:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
+    owner_uid = _ride_owner_uid(booking)
+    if (booking.kind != 'seat' or booking.status != 'approved' or booking.no_show
+            or owner_uid is None):
+        return {'ok': False, 'error': 'Сафар ҳоло анҷом наёфтааст'}, 409
+    if booking.lost_item_status:
+        return {'ok': False, 'error': 'Шумо аллакай хабар додаед'}, 409
+    booking.lost_item = description
+    booking.lost_item_status = 'open'
+    booking.hidden_for_driver = False
+    db.session.commit()
+    send_push(
+        owner_uid, 'Дар мошин чизе мондааст',
+        f'{booking.passenger_name or booking.passenger_phone}: {description}',
+        {'type': 'alert', 'event': 'lost_item', 'booking_id': booking.id},
+    )
+    return {'ok': True, 'booking': booking.to_dict()}, 200
+
+
+@app.route('/api/bookings/<booking_id>/lost-item/reply', methods=['POST'])
+def lost_item_reply_rest(booking_id):
+    """The driver says whether the forgotten thing is in the car."""
+    uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(uid)
+    if eligibility_error:
+        return eligibility_error
+    found = (request.get_json(silent=True) or {}).get('found')
+    if not isinstance(found, bool):
+        return {'ok': False, 'error': 'Маълумоти дархост нодуруст аст'}, 400
+    booking = Booking.query.filter_by(id=booking_id).with_for_update().first()
+    if booking is None:
+        return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
+    if _ride_owner_uid(booking) != uid:
+        return {'ok': False, 'error': 'Ин брон ба шумо тааллуқ надорад'}, 403
+    if not booking.lost_item_status:
+        return {'ok': False, 'error': 'Дар ин бора хабаре нест'}, 409
+    booking.lost_item_status = 'found' if found else 'not_found'
+    booking.hidden_for_passenger = False
+    db.session.commit()
+    _emit_to_passenger('booking_message', booking, booking.to_dict())
+    send_push(
+        booking.passenger_uid,
+        'Чизи шумо ёфт шуд' if found else 'Чизи шумо ёфт нашуд',
+        'Бо ронанда тамос гиред.' if found else 'Ронанда онро дар мошин наёфт.',
+        {'type': 'alert', 'event': 'lost_item', 'booking_id': booking.id},
+    )
     return {'ok': True, 'booking': booking.to_dict(for_driver=True)}, 200
 
 

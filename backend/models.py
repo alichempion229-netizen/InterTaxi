@@ -245,6 +245,10 @@ class Booking(db.Model):
     cancel_reason = db.Column(db.String(16), nullable=False, default='')
     # The driver marked that the passenger did not come.
     no_show = db.Column(db.Boolean, nullable=False, default=False)
+    # Something the passenger left in the car; lost_item_status is '' until
+    # reported, then 'open', 'found' or 'not_found'.
+    lost_item = db.Column(db.String(200), nullable=False, default='')
+    lost_item_status = db.Column(db.String(10), nullable=False, default='')
     # 'station', 'home', or '' for bookings made without a choice.
     pickup = db.Column(db.String(16), nullable=False, default='')
     # "Clear messages" only hides the booking from the side that cleared it.
@@ -266,6 +270,8 @@ class Booking(db.Model):
             'id': self.id,
             'cancel_reason': self.cancel_reason,
             'no_show': bool(self.no_show),
+            'lost_item': self.lost_item,
+            'lost_item_status': self.lost_item_status,
             'trip_id': self.trip_id,
             'driver_id': self.driver_id,
             'driver_phone': phone,

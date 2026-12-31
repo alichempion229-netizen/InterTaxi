@@ -11,6 +11,7 @@ import 'widgets/language_selector.dart';
 import 'widgets/map_credit.dart';
 import 'screens/first_setup_screen.dart';
 import 'widgets/settings_widgets.dart';
+import 'widgets/lost_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -6392,7 +6393,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     : status == 'rejected' || status == 'cancelled'
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
-                final statusText = message['no_show'] == true
+                final statusText = message['lost_item_status'] == 'open'
+                    ? tr('Дар мошин чизе мондааст')
+                    : message['no_show'] == true
                     ? tr('Наомад')
                     : status == 'cancelled'
                     ? '${tr('Мусофир бекор кард')}: ${cancelReasonName(message['cancel_reason'])}'
@@ -7602,6 +7605,7 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   label: Text(tr('Нусха гирифтани рақами мусофир')),
                 ),
               ],
+              LostItemDriver(booking: widget.booking),
               Center(
                 child: NoShowWarning(
                   count: widget.booking['passenger_no_shows'],

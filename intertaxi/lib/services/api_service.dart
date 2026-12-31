@@ -1298,6 +1298,18 @@ class ApiService {
     required bool value,
   }) => _changeBooking(bookingId, 'no-show', {'no_show': value});
 
+  /// The passenger asks the driver about something left in the car.
+  static Future<Map<String, dynamic>> reportLostItem(
+    String bookingId,
+    String description,
+  ) => _changeBooking(bookingId, 'lost-item', {'description': description});
+
+  /// The driver says whether it is in the car.
+  static Future<Map<String, dynamic>> replyLostItem(
+    String bookingId,
+    bool found,
+  ) => _changeBooking(bookingId, 'lost-item/reply', {'found': found});
+
   static Future<Map<String, dynamic>> _changeBooking(
     String bookingId,
     String action,

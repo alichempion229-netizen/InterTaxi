@@ -1,3 +1,4 @@
+import '../widgets/lost_item.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 import 'package:intertaxi/widgets/user_avatar.dart';
 import 'package:intertaxi/theme/app_theme.dart';
@@ -2791,6 +2792,16 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.end,
                                 children: [
                                   _buildCallDriver(message),
+                                  if (approved &&
+                                      !parcel &&
+                                      message['trip_status'] == 'completed' &&
+                                      message['no_show'] != true)
+                                    LostItemPassenger(
+                                      key: ValueKey(
+                                        'lost-${message['id']}-${message['lost_item_status']}',
+                                      ),
+                                      booking: message,
+                                    ),
                                   if (approved &&
                                       !parcel &&
                                       message['trip_status'] != 'completed')
