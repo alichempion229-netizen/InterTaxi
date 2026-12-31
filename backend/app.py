@@ -66,6 +66,8 @@ if database_url.startswith('postgres://'):
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url or (
     'sqlite:///' + os.path.join(basedir, 'intertaxi-local.db')
 )
+# A hosted database closes idle connections; test one before using it.
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024
 CORS(app)
