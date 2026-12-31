@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import secrets
 import shutil
+import threading
 import tempfile
 import uuid
 import warnings
@@ -260,6 +261,8 @@ def create_tables():
             'parcel_description': "VARCHAR(200) DEFAULT '' NOT NULL",
             'receiver_name': "VARCHAR(128) DEFAULT '' NOT NULL",
             'receiver_phone': "VARCHAR(32) DEFAULT '' NOT NULL",
+            'cancel_reason': "VARCHAR(16) DEFAULT '' NOT NULL",
+            'no_show': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'passenger_uid': 'VARCHAR(128) NULL',
             'hidden_for_driver': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'hidden_for_passenger': 'BOOLEAN DEFAULT FALSE NOT NULL',
@@ -1458,6 +1461,7 @@ def get_trips_rest():
     not returned. The full list keeps them: the driver app looks up its own
     running trip there.
     """
+    expire_stale_bookings()
     trips = Trip.query.filter_by(status='active').order_by(Trip.created_at.desc()).all()
     if request.args.get('from', '').strip() or request.args.get('to', '').strip():
         trips = [trip for trip in trips if not _has_departed(trip)]
@@ -1757,7 +1761,7 @@ def _complete_trip_for_owner(trip_id, owner_uid):
 
     seats = int(db.session.query(
         db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
-    ).filter_by(trip_id=trip.id, status='approved').scalar() or 0)
+    ).filter_by(trip_id=trip.id, status='approved', no_show=False).scalar() or 0)
     seats += trip.street_passengers or 0
     price_per_seat = max(int(trip.price or 0), 0)
     completed_at = datetime.utcnow()
@@ -1919,6 +1923,7 @@ def delete_driver_earning(trip_id):
 @app.route('/api/trips/search', methods=['GET'])
 def search_trips_rest():
     """Search active trips by from/to location (case-insensitive partial match)."""
+    expire_stale_bookings()
     from_loc = request.args.get('from', '').strip()
     to_loc = request.args.get('to', '').strip()
     query = Trip.query.filter_by(status='active')
@@ -1954,8 +1959,67 @@ PICKUP_TEXTS = {
 }
 
 
+# A request the driver does not answer in this time is closed.
+ANSWER_TIME = timedelta(minutes=15)
+EXPIRED_TEXT = 'Ронанда дар 15 дақиқа ҷавоб надод. Мошини дигарро интихоб кунед.'
+MAX_REQUESTS_PER_TRIP = 3
+CANCEL_REASONS = {
+    'plans': 'Нақшаам тағйир ёфт',
+    'other_car': 'Мошини дигар ёфтам',
+    'driver': 'Бо ронанда мувофиқ нашудем',
+    'other': 'Сабаби дигар',
+}
+
+
+def expire_stale_bookings():
+    """Close the requests nobody answered. Each passenger is told once.
+
+    Called before bookings or seats are read, so it also works after the
+    server has slept.
+    """
+    stale = Booking.query.filter(
+        Booking.status == 'pending',
+        Booking.created_at < datetime.utcnow() - ANSWER_TIME,
+    ).with_for_update(skip_locked=True).all()
+    if not stale:
+        return
+    for booking in stale:
+        booking.status = 'rejected'
+        booking.decision_message = EXPIRED_TEXT
+        booking.hidden_for_passenger = False
+    db.session.commit()
+    for booking in stale:
+        _emit_to_passenger('booking_decision', booking, booking.to_dict())
+        send_push(
+            booking.passenger_uid, 'Ронанда ҷавоб надод', EXPIRED_TEXT,
+            {'type': 'alert', 'event': 'booking_decision', 'booking_id': booking.id},
+        )
+        trip = db.session.get(Trip, booking.trip_id)
+        if trip is not None:
+            socketio.emit('trip_updated', trip.to_dict())
+
+
+def _expire_in_app_context():
+    with app.app_context():
+        try:
+            expire_stale_bookings()
+        except Exception:
+            db.session.rollback()
+            logger.exception('Could not close unanswered requests.')
+
+
+def _schedule_expiry():
+    """Tell the passenger on time even if nobody opens the app."""
+    timer = threading.Timer(
+        ANSWER_TIME.total_seconds() + 1, _expire_in_app_context
+    )
+    timer.daemon = True
+    timer.start()
+
+
 def _create_booking(data, passenger_uid):
     """Persist a booking and notify connected drivers after commit."""
+    expire_stale_bookings()
     if not isinstance(data, dict):
         return None, 'Маълумоти дархост нодуруст аст'
     trip_id = str(data.get('trip_id', '')).strip()
@@ -1969,12 +2033,17 @@ def _create_booking(data, passenger_uid):
         return None, 'Рақами телефони мусофир лозим аст'
     parcel = data.get('parcel')
     kind = 'seat' if parcel is None else 'parcel'
-    duplicate = Booking.query.filter_by(
+    earlier = Booking.query.filter_by(
         trip_id=trip.id,
         passenger_phone=passenger_phone,
         kind=kind,
-    ).first()
-    if duplicate is not None:
+    ).all()
+    # A cancelled or unanswered request may be sent again, but not endlessly.
+    duplicate = any(
+        item.status != 'cancelled' and item.decision_message != EXPIRED_TEXT
+        for item in earlier
+    ) or len(earlier) >= MAX_REQUESTS_PER_TRIP
+    if duplicate:
         return None, 'Шумо аллакай дархост фиристодед, лутфан мунтазир монед.'
     if kind == 'parcel':
         return _create_parcel(trip, data, parcel, passenger_uid)
@@ -2017,6 +2086,7 @@ def _create_booking(data, passenger_uid):
     )
     db.session.add(booking)
     db.session.commit()
+    _schedule_expiry()
     socketio.emit('trip_updated', trip.to_dict())
     if trip.owner_uid:
         socketio.emit('passenger_booked', booking.to_dict(for_driver=True), to=f'driver:{trip.owner_uid}')
@@ -2063,6 +2133,7 @@ def _create_parcel(trip, data, parcel, passenger_uid):
     )
     db.session.add(booking)
     db.session.commit()
+    _schedule_expiry()
     if trip.owner_uid:
         socketio.emit('passenger_booked', booking.to_dict(for_driver=True), to=f'driver:{trip.owner_uid}')
     send_push(
@@ -2095,6 +2166,7 @@ def _booking_list(bookings, for_driver=False):
 
 @app.route('/api/bookings', methods=['GET'])
 def get_bookings_rest():
+    expire_stale_bookings()
     driver_id = request.args.get('driver_id', '').strip()
     passenger_phone = request.args.get('passenger_phone', '').strip()
     if 'driver_id' in request.args:
@@ -2187,6 +2259,7 @@ def decide_booking_rest(booking_id):
         return eligibility_error
     data = request.get_json(silent=True) or {}
     decision = str(data.get('decision', '')).strip().lower()
+    expire_stale_bookings()
     booking = Booking.query.filter_by(id=booking_id).with_for_update().first()
     if booking is None:
         return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
@@ -2242,6 +2315,72 @@ def decide_booking_rest(booking_id):
     }, 200
 
 
+@app.route('/api/bookings/<booking_id>/cancel', methods=['POST'])
+def cancel_booking_rest(booking_id):
+    """A passenger takes back their own request or booking."""
+    passenger_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    reason = (request.get_json(silent=True) or {}).get('reason')
+    if not isinstance(reason, str) or reason not in CANCEL_REASONS:
+        return {'ok': False, 'error': 'Маълумоти дархост нодуруст аст'}, 400
+    expire_stale_bookings()
+    booking = Booking.query.filter_by(
+        id=booking_id, passenger_uid=passenger_uid
+    ).with_for_update().first()
+    if booking is None:
+        return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
+    if booking.status not in ('pending', 'approved'):
+        return {'ok': False, 'error': 'Ин бронро бекор кардан мумкин нест'}, 409
+    trip = Trip.query.filter_by(id=booking.trip_id).with_for_update().first()
+    if booking.status == 'approved' and trip is not None:
+        if trip.status == 'completed' or trip.started_at or _has_departed(trip):
+            return {'ok': False, 'error': 'Сафар аллакай оғоз шудааст'}, 409
+        if booking.kind != 'parcel':
+            trip.available_seats += booking.requested_seats
+            trip.status = 'active'
+    booking.status = 'cancelled'
+    booking.cancel_reason = reason
+    booking.hidden_for_driver = False
+    db.session.commit()
+    if trip is not None:
+        socketio.emit('trip_updated', trip.to_dict())
+        send_push(
+            trip.owner_uid, 'Мусофир бронро бекор кард',
+            f'{booking.passenger_name or booking.passenger_phone}: '
+            f'{CANCEL_REASONS[reason]}',
+            {'type': 'alert', 'event': 'booking_cancelled'},
+        )
+    return {'ok': True, 'booking': booking.to_dict()}, 200
+
+
+@app.route('/api/bookings/<booking_id>/no-show', methods=['POST'])
+def no_show_rest(booking_id):
+    """The driver marks, or unmarks, a passenger who did not come."""
+    owner_uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    value = (request.get_json(silent=True) or {}).get('no_show')
+    if not isinstance(value, bool):
+        return {'ok': False, 'error': 'Маълумоти дархост нодуруст аст'}, 400
+    booking = Booking.query.filter_by(id=booking_id).with_for_update().first()
+    if booking is None:
+        return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
+    trip = db.session.get(Trip, booking.trip_id)
+    if trip is None or trip.owner_uid != owner_uid:
+        return {'ok': False, 'error': 'Ин брон ба шумо тааллуқ надорад'}, 403
+    if booking.status != 'approved' or booking.kind != 'seat':
+        return {'ok': False, 'error': 'Танҳо мусофири тасдиқшударо қайд кардан мумкин аст'}, 409
+    if not (trip.started_at or _has_departed(trip)):
+        return {'ok': False, 'error': 'Вақти рафтан ҳанӯз нарасидааст'}, 409
+    booking.no_show = value
+    db.session.commit()
+    return {'ok': True, 'booking': booking.to_dict(for_driver=True)}, 200
+
+
 @app.route('/api/bookings/<booking_id>/message', methods=['POST'])
 def message_booking_rest(booking_id):
     """Driver sends a message to the passenger of one booking."""
@@ -2285,7 +2424,7 @@ def create_review_rest():
     if booking is None or booking.passenger_uid != passenger_uid:
         return {'ok': False, 'error': 'Иҷозат нест'}, 403
     trip = db.session.get(Trip, booking.trip_id)
-    if (booking.kind != 'seat' or booking.status != 'approved'
+    if (booking.kind != 'seat' or booking.status != 'approved' or booking.no_show
             or trip is None or trip.status != 'completed'):
         return {'ok': False, 'error': 'Сафар ҳоло анҷом наёфтааст'}, 409
     try:

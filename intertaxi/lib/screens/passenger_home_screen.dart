@@ -43,6 +43,7 @@ import '../widgets/driver_rating_badge.dart';
 import '../widgets/route_alert_button.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/parcel_info.dart';
+import '../widgets/booking_actions.dart';
 import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
@@ -447,7 +448,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     }
     if (unread && message['decision_message']?.toString().isNotEmpty == true) {
       _unreadBookingMessages++;
-      final text = message['decision_message']!.toString();
+      final text = tr(message['decision_message']!.toString());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(text), duration: const Duration(seconds: 6)),
       );
@@ -2526,14 +2527,20 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                 final message = _bookingMessages[index];
                 final status = message['status']?.toString() ?? 'pending';
                 final approved = status == 'approved';
-                final rejected = status == 'rejected';
+                final cancelled = status == 'cancelled';
+                final expired = isExpiredBooking(message);
+                final rejected = status == 'rejected' || cancelled;
                 final color = approved
                     ? const Color(0xFF159957)
                     : rejected
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
                 final parcel = isParcel(message);
-                final title = approved
+                final title = cancelled
+                    ? tr('Шумо бронро бекор кардед')
+                    : expired
+                    ? tr('Ронанда ҷавоб надод')
+                    : approved
                     ? parcel
                           ? tr('Посылка қабул шуд')
                           : tr('Брон тасдиқ шуд')
@@ -2546,7 +2553,7 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                     : tr('Дархости брон');
                 final detail = (message['driver_message']?.toString().trim().isNotEmpty == true)
                     ? message['driver_message'].toString()
-                    : (message['decision_message']?.toString() ?? '');
+                    : tr(message['decision_message']?.toString() ?? '');
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -2593,7 +2600,9 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              detail.isNotEmpty
+                              cancelled
+                                  ? cancelReasonName(message['cancel_reason'])
+                                  : detail.isNotEmpty
                                   ? detail
                                   : tr('Ҷавоби ронанда ҳоло интизор аст.'),
                               style: TextStyle(
@@ -2627,6 +2636,29 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                   ),
                                 ),
                               ),
+                            if (message['no_show'] == true)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  tr('Ронанда қайд кард, ки шумо наомадед'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: dkFg(const Color(0xFFD97706)),
+                                  ),
+                                ),
+                              ),
+                            if (status == 'pending')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  tr('Агар ронанда дар 15 дақиқа ҷавоб надиҳад, дархост пӯшида мешавад.'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: dkFgN(Colors.grey[600]),
+                                  ),
+                                ),
+                              ),
                             if (!rejected)
                               Wrap(
                                 spacing: 8,
@@ -2639,6 +2671,12 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                     const Padding(
                                       padding: EdgeInsets.only(top: 6),
                                       child: SosButton(),
+                                    ),
+                                  if (message['trip_status'] != 'completed' &&
+                                      message['no_show'] != true)
+                                    CancelBookingButton(
+                                      onCancel: (reason) =>
+                                          _cancelBooking(message, reason),
                                     ),
                                 ],
                               ),
@@ -2688,6 +2726,24 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   }
 
   /// The driver's number, which the server sends to a passenger who booked.
+  Future<void> _cancelBooking(
+    Map<String, dynamic> booking,
+    String reason,
+  ) async {
+    final result = await ApiService.cancelBooking(
+      bookingId: '${booking['id']}',
+      reason: reason,
+    );
+    if (!mounted) return;
+    if (result['ok'] == true) {
+      await _loadPassengerBookingMessages();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${result['error'] ?? tr('Хатогӣ рӯй дод')}')),
+    );
+  }
+
   Widget _buildCallDriver(Map<String, dynamic> booking) {
     final phone = booking['driver_phone']?.toString() ?? '';
     if (phone.isEmpty) return const SizedBox.shrink();

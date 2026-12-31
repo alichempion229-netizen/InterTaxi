@@ -1281,6 +1281,50 @@ class ApiService {
     }
   }
 
+  /// The passenger takes back a request or booking.
+  static Future<Map<String, dynamic>> cancelBooking({
+    required String bookingId,
+    required String reason,
+  }) => _changeBooking(bookingId, 'cancel', {'reason': reason});
+
+  /// The driver marks, or unmarks, a passenger who did not come.
+  static Future<Map<String, dynamic>> markNoShow({
+    required String bookingId,
+    required bool value,
+  }) => _changeBooking(bookingId, 'no-show', {'no_show': value});
+
+  static Future<Map<String, dynamic>> _changeBooking(
+    String bookingId,
+    String action,
+    Map<String, Object> body,
+  ) async {
+    try {
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': tr('Барои идома ворид шавед')};
+      }
+      final base = await resolveBaseUrl();
+      final response = await http
+          .post(
+            Uri.parse(
+              '$base/api/bookings/${Uri.encodeComponent(bookingId)}/$action',
+            ),
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
+      }
+      final error = decoded['error'];
+      if (error is Map) return {'ok': false, 'error': tr('${error['message']}')};
+      return decoded;
+    } catch (_) {
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
+    }
+  }
+
   static Future<Map<String, dynamic>> sendBookingMessage({
     required String bookingId,
     required String message,

@@ -1,7 +1,7 @@
 """Database models for the InterTaxi backend."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from flask import has_request_context, request
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
@@ -241,6 +241,10 @@ class Booking(db.Model):
     parcel_description = db.Column(db.String(200), nullable=False, default='')
     receiver_name = db.Column(db.String(128), nullable=False, default='')
     receiver_phone = db.Column(db.String(32), nullable=False, default='')
+    # Why the passenger cancelled; '' unless the status is 'cancelled'.
+    cancel_reason = db.Column(db.String(16), nullable=False, default='')
+    # The driver marked that the passenger did not come.
+    no_show = db.Column(db.Boolean, nullable=False, default=False)
     # 'station', 'home', or '' for bookings made without a choice.
     pickup = db.Column(db.String(16), nullable=False, default='')
     # "Clear messages" only hides the booking from the side that cleared it.
@@ -258,8 +262,10 @@ class Booking(db.Model):
         rating, rating_count = driver_rating(
             Trip.query.filter_by(id=self.trip_id).with_entities(Trip.driver_id).scalar()
         )
-        return {
+        data = {
             'id': self.id,
+            'cancel_reason': self.cancel_reason,
+            'no_show': bool(self.no_show),
             'trip_id': self.trip_id,
             'driver_id': self.driver_id,
             'driver_phone': phone,
@@ -283,6 +289,25 @@ class Booking(db.Model):
             'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+        # Only a driver is warned about a passenger.
+        if for_driver:
+            data['passenger_no_shows'] = passenger_no_shows(self)
+        return data
+
+
+NO_SHOW_MEMORY = timedelta(days=90)
+
+
+def passenger_no_shows(booking):
+    """How often this passenger did not come to other recent rides."""
+    if not booking.passenger_uid:
+        return 0
+    return Booking.query.filter(
+        Booking.passenger_uid == booking.passenger_uid,
+        Booking.id != booking.id,
+        Booking.no_show.is_(True),
+        Booking.created_at >= datetime.utcnow() - NO_SHOW_MEMORY,
+    ).count()
 
 
 class RouteAlert(db.Model):

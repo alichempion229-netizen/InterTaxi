@@ -40,6 +40,7 @@ import 'screens/passenger_home_screen.dart';
 import 'widgets/seat_picker.dart';
 import 'widgets/street_passengers.dart';
 import 'widgets/parcel_info.dart';
+import 'widgets/booking_actions.dart';
 import 'widgets/waiting_passengers.dart';
 import 'widgets/sos_button.dart';
 import 'utils/next_departure.dart';
@@ -6255,10 +6256,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 final status = message['status']?.toString() ?? 'pending';
                 final statusColor = status == 'approved'
                     ? const Color(0xFF159957)
-                    : status == 'rejected'
+                    : status == 'rejected' || status == 'cancelled'
                     ? const Color(0xFFD64545)
                     : const Color(0xFF1769E0);
-                final statusText = status == 'approved'
+                final statusText = message['no_show'] == true
+                    ? tr('Наомад')
+                    : status == 'cancelled'
+                    ? '${tr('Мусофир бекор кард')}: ${cancelReasonName(message['cancel_reason'])}'
+                    : isExpiredBooking(message)
+                    ? tr('Вақти ҷавоб гузашт')
+                    : status == 'approved'
                     ? tr('Брон тасдиқ шуд')
                     : status == 'rejected'
                     ? tr('Брон рад карда шуд')
@@ -6368,6 +6375,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                       ),
                                     ),
                                   ],
+                                  NoShowWarning(
+                                    count: message['passenger_no_shows'],
+                                  ),
                                   const SizedBox(height: 5),
                                   Text(
                                     statusText,
@@ -7325,6 +7335,23 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
     }
   }
 
+  Future<bool> _markNoShow(bool value) async {
+    final result = await ApiService.markNoShow(
+      bookingId: widget.booking['id']?.toString() ?? '',
+      value: value,
+    );
+    if (result['ok'] == true) {
+      widget.booking['no_show'] = value;
+      return true;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${result['error'] ?? tr('Хатогӣ рӯй дод')}')),
+      );
+    }
+    return false;
+  }
+
   Future<void> _decide(bool approved) async {
     if (_sending) return;
     setState(() => _sending = true);
@@ -7440,6 +7467,18 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   },
                   icon: const Icon(AppIcons.phone_rounded),
                   label: Text(tr('Нусха гирифтани рақами мусофир')),
+                ),
+              ],
+              Center(
+                child: NoShowWarning(
+                  count: widget.booking['passenger_no_shows'],
+                ),
+              ),
+              if (pending == 'approved' && !isParcel(widget.booking)) ...[
+                const SizedBox(height: 8),
+                NoShowButton(
+                  marked: widget.booking['no_show'] == true,
+                  onChange: _markNoShow,
                 ),
               ],
               const SizedBox(height: 8),
