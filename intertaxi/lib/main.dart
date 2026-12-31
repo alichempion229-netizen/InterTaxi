@@ -71,6 +71,7 @@ import 'widgets/privacy_policy_tile.dart';
 import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
 import 'widgets/pickup_choice_dialog.dart';
+import 'widgets/return_trip_dialog.dart';
 import 'widgets/splash_loading_line.dart';
 import 'widgets/splash_view.dart';
 import 'widgets/city_selection_modal.dart';
@@ -4559,6 +4560,20 @@ class Order {
     streetPassengers: streetPassengers ?? this.streetPassengers,
   );
 
+  /// The same ride driven the other way, to prefill a new announcement.
+  Order returnTrip({int bookedSeats = 0}) => Order(
+    id: '',
+    fromLocation: toLocation,
+    toLocation: fromLocation,
+    price: price,
+    duration: '',
+    seats: seats + bookedSeats,
+    notes: '',
+    createdAt: '',
+    womenFamilies: womenFamilies,
+    parcelPrice: parcelPrice,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'fromLocation': fromLocation,
@@ -5211,6 +5226,25 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     await _resumePendingCompletedTripRemoval();
   }
 
+  Future<void> _offerReturnTrip(Order back) async {
+    if (back.fromLocation.isEmpty || back.toLocation.isEmpty) return;
+    final publish = await showReturnTripDialog(
+      context,
+      from: back.fromLocation,
+      to: back.toLocation,
+    );
+    if (!publish || !mounted) return;
+    final wasCreated = await AppRoute.pushModal<bool>(
+      context,
+      CreateOrderScreen(
+        driverName: widget.driverName,
+        driverPhone: widget.driverPhone,
+        template: back,
+      ),
+    );
+    if (wasCreated == true && mounted) _loadOrders();
+  }
+
   Future<void> _finishTripOnBackend(
     String tripId,
     Order? completedOrder,
@@ -5301,6 +5335,26 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             _isEndingTripFromHome = false;
           });
           await _removeCompletedTripAnnouncement(tripId);
+        }
+        if (mounted) {
+          final finished =
+              completedOrder ??
+              Order(
+                id: completedTripId,
+                fromLocation: completion['from_location']?.toString() ?? '',
+                toLocation: completion['to_location']?.toString() ?? '',
+                price: completion['price_per_seat']?.toString() ?? '',
+                duration: '',
+                seats: 0,
+                notes: '',
+                createdAt: '',
+              );
+          // Not awaited: the trip is already saved, whatever the driver picks.
+          unawaited(
+            _offerReturnTrip(
+              finished.returnTrip(bookedSeats: completedSeats ?? 0),
+            ),
+          );
         }
       } catch (error, stackTrace) {
         requestError =

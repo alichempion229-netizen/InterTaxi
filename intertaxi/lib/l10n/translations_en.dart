@@ -580,4 +580,7 @@ const Map<String, String> englishTranslations = {
   'Сафар аллакай оғоз шудааст': 'The ride has already started',
   'Танҳо мусофири тасдиқшударо қайд кардан мумкин аст': 'Only an approved passenger can be marked',
   'Вақти рафтан ҳанӯз нарасидааст': 'It is not departure time yet',
+  'Сафар ба охир расид': 'Trip completed',
+  'Ҳоло не': 'Not now',
+  'Эълони бозгашт': 'Publish return trip',
 };
