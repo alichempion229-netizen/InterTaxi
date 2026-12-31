@@ -44,6 +44,7 @@ import '../widgets/route_alert_button.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/parcel_info.dart';
 import '../widgets/booking_actions.dart';
+import '../widgets/share_trip_button.dart';
 import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
@@ -2671,6 +2672,14 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                     const Padding(
                                       padding: EdgeInsets.only(top: 6),
                                       child: SosButton(),
+                                    ),
+                                  if (approved &&
+                                      !parcel &&
+                                      message['trip_status'] != 'completed' &&
+                                      message['no_show'] != true)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: ShareTripButton(booking: message),
                                     ),
                                   if (message['trip_status'] != 'completed' &&
                                       message['no_show'] != true)

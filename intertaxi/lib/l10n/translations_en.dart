@@ -583,4 +583,7 @@ const Map<String, String> englishTranslations = {
   'Сафар ба охир расид': 'Trip completed',
   'Ҳоло не': 'Not now',
   'Эълони бозгашт': 'Publish return trip',
+  'Фиристодан ба оила': 'Send to family',
+  'Матн нусхабардорӣ шуд': 'Text copied',
+  'Ман бо InterTaxi меравам.': 'I am travelling with InterTaxi.',
 };

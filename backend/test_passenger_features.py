@@ -140,6 +140,15 @@ class PassengerFeaturesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["bookings"], [])
 
+    def test_passenger_booking_carries_what_family_needs(self):
+        self.create_booking()
+
+        booking = self.passenger_bookings().get_json()["bookings"][0]
+        self.assertEqual(booking["driver_name"], "Test Driver")
+        self.assertEqual(booking["departure_time"], "2026-10-08T08:00:00")
+        for key in ("car_brand", "car_model", "car_color", "car_plate"):
+            self.assertIn(key, booking)
+
     def test_passenger_sees_own_booking(self):
         booking = self.create_booking()
         bookings = self.passenger_bookings().get_json()["bookings"]

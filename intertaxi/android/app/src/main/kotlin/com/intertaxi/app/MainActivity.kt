@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "dial" -> result.success(openDialer(argument))
                     "openUrl" -> result.success(openBrowser(argument))
+                    "shareText" -> result.success(shareText(argument))
                     else -> result.notImplemented()
                 }
             }
@@ -27,6 +28,20 @@ class MainActivity : FlutterActivity() {
         if (number.isEmpty()) return false
         return try {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    // The system share menu; the user picks the app and the person.
+    private fun shareText(text: String): Boolean {
+        if (text.isEmpty()) return false
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        return try {
+            startActivity(Intent.createChooser(send, null))
             true
         } catch (_: ActivityNotFoundException) {
             false

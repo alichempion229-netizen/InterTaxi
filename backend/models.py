@@ -289,6 +289,17 @@ class Booking(db.Model):
             'pickup': self.pickup,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+        # What the passenger may pass on to family about the ride.
+        trip = db.session.get(Trip, self.trip_id)
+        if trip:
+            data.update(
+                driver_name=trip.driver_name,
+                departure_time=trip.departure_time,
+                car_brand=trip.car_brand,
+                car_model=trip.car_model,
+                car_color=trip.car_color,
+                car_plate=trip.car_plate,
+            )
         # Only a driver is warned about a passenger.
         if for_driver:
             data['passenger_no_shows'] = passenger_no_shows(self)
