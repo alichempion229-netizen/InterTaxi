@@ -12,6 +12,8 @@ import 'widgets/map_credit.dart';
 import 'screens/first_setup_screen.dart';
 import 'widgets/settings_widgets.dart';
 import 'widgets/lost_item.dart';
+import 'widgets/departure_change.dart';
+import 'widgets/trip_assistant.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show TickerCanceled;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -4593,7 +4595,11 @@ class Order {
     this.streetPassengers = 0,
   });
 
-  Order copyWith({int? seats, int? streetPassengers}) => Order(
+  Order copyWith({
+    int? seats,
+    int? streetPassengers,
+    String? departureTime,
+  }) => Order(
     id: id,
     fromLocation: fromLocation,
     toLocation: toLocation,
@@ -4603,7 +4609,7 @@ class Order {
     seats: seats ?? this.seats,
     notes: notes,
     createdAt: createdAt,
-    departureTime: departureTime,
+    departureTime: departureTime ?? this.departureTime,
     driverName: driverName,
     driverPhone: driverPhone,
     carBrand: carBrand,
@@ -4730,6 +4736,20 @@ Future<void> updateOrderSeats(
     'saved_orders',
     jsonEncode(orders.map((order) => order.toJson()).toList()),
   );
+}
+
+/// Keeps a moved departure time and plans the reminder again.
+Future<void> updateOrderDeparture(String orderId, String departureTime) async {
+  final prefs = await SharedPreferences.getInstance();
+  final orders = await loadOrders();
+  final index = orders.indexWhere((order) => order.id == orderId);
+  if (index < 0) return;
+  orders[index] = orders[index].copyWith(departureTime: departureTime);
+  await prefs.setString(
+    'saved_orders',
+    jsonEncode(orders.map((order) => order.toJson()).toList()),
+  );
+  unawaited(_syncDriverReminders());
 }
 
 /// Loads all saved orders from SharedPreferences
@@ -5995,6 +6015,34 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
+  Future<void> _changeDeparture(Order order) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await pickNewDeparture(context, order.departureTime);
+    if (picked == null || !mounted) return;
+    final value = picked.toIso8601String();
+    final result = await ApiService.changeDeparture(
+      tripId: order.id,
+      departureTime: value,
+    );
+    if (result['ok'] != true) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('${result['error'] ?? tr('Хатогӣ рӯй дод')}')),
+      );
+      return;
+    }
+    await updateOrderDeparture(order.id, value);
+    if (!mounted) return;
+    setState(() {
+      final index = _orders.indexWhere((item) => item.id == order.id);
+      if (index >= 0) {
+        _orders[index] = _orders[index].copyWith(departureTime: value);
+      }
+    });
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('Вақт тағйир ёфт. Мусофирон огоҳ шуданд.'))),
+    );
+  }
+
   Widget _buildOrderCard(Order order) {
     final isDismissing = _dismissingTripIds.contains(order.id);
     final isEndTripPending =
@@ -6162,6 +6210,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   freeSeats: order.seats,
                   onChange: (delta) => _countStreetPassenger(order.id, delta),
                 ),
+              if (!isDismissing && !isEndTripPending && _activeTripId != order.id)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ChangeDepartureButton(
+                    onPressed: () => _changeDeparture(order),
+                  ),
+                ),
               const SizedBox(height: 12),
               AnimatedSize(
                 duration: const Duration(milliseconds: 300),
@@ -6310,6 +6365,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       _activeTripId = order.id;
       _currentIndex = 1;
     });
+    unawaited(
+      showTripAssistant(
+        context,
+        from: fromCity,
+        to: toCity,
+        distanceKm: distanceKm,
+        durationMinutes: durationMinutes,
+        destination: toPoint,
+      ),
+    );
   }
 
   /// Estimates the straight-line distance (km) between two known cities.

@@ -1133,6 +1133,39 @@ class ApiService {
   }
 
   /// Takes (+1) or gives back (-1) a seat for someone who did not book.
+  /// The driver moves the departure time of an announced trip.
+  static Future<Map<String, dynamic>> changeDeparture({
+    required String tripId,
+    required String departureTime,
+  }) async {
+    try {
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': tr('Барои идома ворид шавед')};
+      }
+      final base = await resolveBaseUrl();
+      final response = await http
+          .post(
+            Uri.parse(
+              '$base/api/trips/${Uri.encodeComponent(tripId)}/departure',
+            ),
+            headers: headers,
+            body: jsonEncode({'departure_time': departureTime}),
+          )
+          .timeout(const Duration(seconds: 45));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return {'ok': false, 'error': tr('Ҷавоби нодуруст аз сервер')};
+      }
+      final error = decoded['error'];
+      if (error is Map) return {'ok': false, 'error': tr('${error['message']}')};
+      if (error is String) return {'ok': false, 'error': tr(error)};
+      return decoded;
+    } catch (_) {
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
+    }
+  }
+
   static Future<Map<String, dynamic>> changeStreetPassengers({
     required String tripId,
     required int delta,

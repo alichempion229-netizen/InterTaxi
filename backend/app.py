@@ -1744,6 +1744,58 @@ def start_trip_rest(trip_id):
     }, 200
 
 
+@app.route('/api/trips/<trip_id>/departure', methods=['POST'])
+def change_departure_rest(trip_id):
+    """The driver moves the departure time; waiting passengers are told."""
+    owner_uid, error = _firebase_uid_from_request()
+    if error:
+        return error
+    eligibility_error = _driver_eligibility_error(owner_uid)
+    if eligibility_error:
+        return eligibility_error
+    value = (request.get_json(silent=True) or {}).get('departure_time')
+    value = value.strip()[:64] if isinstance(value, str) else ''
+    try:
+        departure = datetime.fromisoformat(value)
+    except ValueError:
+        return {'ok': False, 'error': 'Вақти рафтан нодуруст аст'}, 400
+    moment = departure if departure.tzinfo else departure.replace(tzinfo=TAJIKISTAN_TIME)
+    now = datetime.now(timezone.utc)
+    if moment <= now:
+        return {'ok': False, 'error': 'Вақти рафтан бояд дар оянда бошад'}, 400
+
+    trip = Trip.query.filter_by(id=trip_id).with_for_update().first()
+    if trip is None:
+        return {'ok': False, 'error': 'Сафар ёфт нашуд'}, 404
+    if trip.owner_uid != owner_uid:
+        return {'ok': False, 'error': 'Иҷозат нест'}, 403
+    if trip.started_at is not None or trip.status not in {'active', 'booked'}:
+        return {'ok': False, 'error': 'Вақти ин сафарро тағйир додан мумкин нест'}, 409
+    if value == trip.departure_time:
+        return {'ok': True, 'trip': trip.to_dict(include_phone=True)}, 200
+
+    trip.departure_time = value
+    text = f"Вақти рафтан тағйир ёфт: {departure.strftime('%d.%m %H:%M')}"
+    waiting = Booking.query.filter(
+        Booking.trip_id == trip.id,
+        Booking.status.in_(('pending', 'approved')),
+    ).all()
+    for booking in waiting:
+        booking.decision_message = text
+        booking.hidden_for_passenger = False
+    db.session.commit()
+    socketio.emit('trip_updated', trip.to_dict())
+    for booking in waiting:
+        _emit_to_passenger('booking_decision', booking, booking.to_dict())
+        send_push(
+            booking.passenger_uid,
+            'Вақти сафар тағйир ёфт',
+            f'{trip.from_location} → {trip.to_location}. {text}',
+            {'type': 'alert', 'event': 'departure_changed', 'booking_id': booking.id},
+        )
+    return {'ok': True, 'trip': trip.to_dict(include_phone=True)}, 200
+
+
 def _complete_trip_for_owner(trip_id, owner_uid):
     trip = Trip.query.filter_by(id=trip_id).with_for_update().first()
     if trip is None:

@@ -1,0 +1,100 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intertaxi/services/assistant_voice.dart';
+import 'package:intertaxi/utils/trip_briefing.dart';
+import 'package:intertaxi/widgets/trip_assistant.dart';
+
+class _FakeVoice implements AssistantVoice {
+  final said = <String>[];
+  Completer<bool>? current;
+  bool stopped = false;
+
+  @override
+  Future<bool> speak(String sentence) {
+    said.add(sentence);
+    return (current = Completer<bool>()).future;
+  }
+
+  @override
+  Future<void> stop() async => stopped = true;
+}
+
+void main() {
+  test('the briefing names the route, distance, time and weather', () {
+    final lines = tripBriefing(
+      from: 'Душанбе',
+      to: 'Хуҷанд',
+      distanceKm: 302.4,
+      durationMinutes: 290,
+      hour: 8,
+      weather: (temperature: -3, code: 73),
+    );
+
+    expect(lines.first, startsWith('Субҳ ба хайр'));
+    expect(lines.join(' '), contains('302 километр'));
+    expect(lines.join(' '), contains('4 соат 50 дақиқа'));
+    expect(lines.join(' '), contains('-3 дараҷа, барф'));
+  });
+
+  test('unknown facts are left out', () {
+    final lines = tripBriefing(
+      from: 'Душанбе',
+      to: 'Хуҷанд',
+      distanceKm: 0,
+      durationMinutes: 0,
+      hour: 14,
+    );
+
+    expect(lines, hasLength(3));
+  });
+
+  test('numbers are said in Tajik', () {
+    expect(tajikNumber(8), 'ҳашт');
+    expect(tajikNumber(35), 'сию панҷ');
+    expect(tajikNumber(302), 'сесаду ду');
+    expect(spellNumbers('-3 дараҷа'), 'манфии се дараҷа');
+    expect(forRussianVoice('Ҷаҳон'), 'Джахон');
+  });
+
+  testWidgets('the car says each sentence in turn and then leaves', (
+    tester,
+  ) async {
+    final voice = _FakeVoice();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTripAssistant(
+              context,
+              from: 'Душанбе',
+              to: 'Хуҷанд',
+              distanceKm: 302,
+              durationMinutes: 290,
+              voice: voice,
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TalkingCar), findsOneWidget);
+    expect(find.text(voice.said.single), findsOneWidget);
+
+    while (voice.current!.isCompleted == false) {
+      voice.current!.complete(true);
+      await tester.pump();
+    }
+    expect(voice.said, hasLength(5));
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TalkingCar), findsNothing);
+    expect(voice.stopped, isTrue);
+  });
+}
