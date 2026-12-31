@@ -72,6 +72,7 @@ import 'widgets/animated_tab_body.dart';
 import 'widgets/somoni_letter.dart';
 import 'widgets/pickup_choice_dialog.dart';
 import 'widgets/return_trip_dialog.dart';
+import 'utils/last_route_trip.dart';
 import 'widgets/splash_loading_line.dart';
 import 'widgets/splash_view.dart';
 import 'widgets/city_selection_modal.dart';
@@ -3191,6 +3192,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   final _formKey = GlobalKey<FormState>();
   final _priceController = TextEditingController();
   int _seats = 3;
+  // What the last trip on the route filled in; the driver's own entry stays.
+  String _autoPrice = '';
+  bool _seatsChosen = false;
   bool _womenFamilies = false;
   bool _takesParcels = false;
   final _parcelPriceController = TextEditingController();
@@ -3245,6 +3249,41 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       duration: const Duration(milliseconds: 900),
     );
     _fillFrom(widget.template);
+    unawaited(_fillFromLastTrip());
+  }
+
+  Future<void> _fillFromLastTrip() async {
+    final from = _selectedFromLocation;
+    final to = _selectedToLocation;
+    if (from == null || to == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final trips = <Map<String, dynamic>>[];
+    for (final key in const ['driver_trip_history', 'saved_orders']) {
+      try {
+        trips.addAll(
+          (jsonDecode(prefs.getString(key) ?? '[]') as List)
+              .whereType<Map<String, dynamic>>(),
+        );
+      } catch (_) {
+        // A damaged list only means there is nothing to fill in.
+      }
+    }
+    if (!mounted ||
+        from != _selectedFromLocation ||
+        to != _selectedToLocation) {
+      return;
+    }
+    final last = lastTripOnRoute(trips, from, to);
+    setState(() {
+      if (_priceController.text.isEmpty ||
+          _priceController.text == _autoPrice) {
+        _autoPrice = last?.price ?? '';
+        _priceController.text = _autoPrice;
+      }
+      if (!_seatsChosen && last != null && last.seats > 0) {
+        _seats = last.seats.clamp(1, 8);
+      }
+    });
   }
 
   void _fillFrom(Order? order) {
@@ -3255,7 +3294,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     // Booked places were taken off the seats while the ride was open.
     final seats = order.seats + (order.completedSeats ?? 0);
     // A route picked from waiting passengers carries no seats yet.
-    if (seats > 0) _seats = seats.clamp(1, 8);
+    if (seats > 0) {
+      _seats = seats.clamp(1, 8);
+      _seatsChosen = true;
+    }
     _takesParcels = order.parcelPrice > 0;
     if (_takesParcels) _parcelPriceController.text = '${order.parcelPrice}';
     _womenFamilies = order.womenFamilies;
@@ -3625,6 +3667,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                           );
                           if (selected != null) {
                             setState(() => _selectedFromLocation = selected);
+                            unawaited(_fillFromLastTrip());
                           }
                         },
                       ),
@@ -3651,6 +3694,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                           );
                           if (selected != null) {
                             setState(() => _selectedToLocation = selected);
+                            unawaited(_fillFromLastTrip());
                           }
                         },
                       ),
@@ -3920,7 +3964,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
               children: [
                 _buildSeatButton(
                   icon: Icons.remove,
-                  onTap: _seats > 1 ? () => setState(() => _seats--) : null,
+                  onTap: _seats > 1
+                      ? () => setState(() {
+                          _seats--;
+                          _seatsChosen = true;
+                        })
+                      : null,
                 ),
                 const SizedBox(width: 28),
                 SizedBox(
@@ -3945,7 +3994,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                 const SizedBox(width: 28),
                 _buildSeatButton(
                   icon: Icons.add,
-                  onTap: _seats < 8 ? () => setState(() => _seats++) : null,
+                  onTap: _seats < 8
+                      ? () => setState(() {
+                          _seats++;
+                          _seatsChosen = true;
+                        })
+                      : null,
                   isAdd: true,
                 ),
               ],

@@ -45,6 +45,7 @@ import '../widgets/seat_picker.dart';
 import '../widgets/parcel_info.dart';
 import '../widgets/booking_actions.dart';
 import '../widgets/share_trip_button.dart';
+import '../services/recent_routes.dart';
 import '../widgets/sos_button.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/announcement_entry_animation.dart';
@@ -2069,20 +2070,30 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
   /// Opens the city selection modal bottom sheet and stores the result.
 
   Future<void> _showCityPicker({required bool isFrom}) async {
+    final recentRoutes = await RecentRoutes.load();
+    if (!mounted) return;
+    RecentRoute? route;
     final selectedCity = await showCitySelectionSheet(
       context: context,
 
       title: isFrom ? tr('Аз куҷо меравед?') : tr('Ба куҷо рафтан мехоҳед?'),
 
       selectedCity: isFrom ? _fromCity : _toCity,
+
+      recentRoutes: recentRoutes,
+
+      onRoutePicked: (picked) => route = picked,
     );
 
-    if (selectedCity == null || !mounted) return;
+    if ((selectedCity == null && route == null) || !mounted) return;
 
     _searchRequestId++;
 
     setState(() {
-      if (isFrom) {
+      if (route != null) {
+        _fromCity = route!.from;
+        _toCity = route!.to;
+      } else if (isFrom) {
         _fromCity = selectedCity;
 
         // Keep From/To different — reset the other one if it now duplicates.
@@ -2154,6 +2165,8 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
     final from = _fromCity!;
     final to = _toCity!;
     final searchStartedAt = DateTime.now();
+
+    unawaited(RecentRoutes.add(from, to));
 
     setState(() {
       _hasSearched = true;

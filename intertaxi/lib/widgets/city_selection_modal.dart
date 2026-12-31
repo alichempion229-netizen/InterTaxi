@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
+import '../services/recent_routes.dart';
+
+export '../services/recent_routes.dart' show RecentRoute;
 
 /// The supported Tajik cities / districts available for route selection.
 ///
@@ -41,6 +44,8 @@ Future<String?> showCitySelectionSheet({
   required String title,
   List<String> cities = tajikCities,
   String? selectedCity,
+  List<RecentRoute> recentRoutes = const [],
+  ValueChanged<RecentRoute>? onRoutePicked,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -50,6 +55,8 @@ Future<String?> showCitySelectionSheet({
       title: title,
       cities: cities,
       selectedCity: selectedCity,
+      recentRoutes: recentRoutes,
+      onRoutePicked: onRoutePicked,
     ),
   );
 }
@@ -62,10 +69,15 @@ class _CitySelectionSheet extends StatefulWidget {
   final List<String> cities;
   final String? selectedCity;
 
+  final List<RecentRoute> recentRoutes;
+  final ValueChanged<RecentRoute>? onRoutePicked;
+
   const _CitySelectionSheet({
     required this.title,
     required this.cities,
     this.selectedCity,
+    required this.recentRoutes,
+    this.onRoutePicked,
   });
 
   @override
@@ -332,6 +344,12 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
       );
     }
 
+    // Recent routes lead the untouched list; a search or a filter hides them.
+    final routes = _query.trim().isEmpty && _placeType == 'Ҳама'
+        ? widget.recentRoutes
+        : const <RecentRoute>[];
+    final header = routes.isEmpty ? 0 : 1;
+
     return ListView.builder(
       shrinkWrap: true,
       padding: EdgeInsets.only(
@@ -339,9 +357,10 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
         right: AppConstants.screenPadding,
         bottom: MediaQuery.of(context).padding.bottom + 16,
       ),
-      itemCount: filteredCities.length,
+      itemCount: filteredCities.length + header,
       itemBuilder: (context, index) {
-        final city = filteredCities[index];
+        if (index < header) return _buildRecentRoutes(context, routes);
+        final city = filteredCities[index - header];
         return _CityEntrance(
           index: index,
           child: Padding(
@@ -356,6 +375,55 @@ class _CitySelectionSheetState extends State<_CitySelectionSheet> {
       },
     );
   }
+
+  Widget _buildRecentRoutes(BuildContext context, List<RecentRoute> routes) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('Масирҳои охирин'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: dkFg(AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final route in routes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: dkBg(_kPrimaryAccent.withValues(alpha: 0.07)),
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    minTileHeight: 52,
+                    horizontalTitleGap: 12,
+                    leading: Icon(
+                      AppIcons.history_rounded,
+                      size: 20,
+                      color: dkFg(_kPrimaryAccent),
+                    ),
+                    title: Text(
+                      '${tr(route.from)} → ${tr(route.to)}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: dkFg(AppColors.textPrimary),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      widget.onRoutePicked?.call(route);
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 /// Reveals each row with a short upward motion. Lower rows start first, so the
