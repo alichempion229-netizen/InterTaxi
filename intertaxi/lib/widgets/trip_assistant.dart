@@ -7,7 +7,6 @@ import 'package:latlong2/latlong.dart';
 import '../l10n/app_localizations.dart';
 import '../services/assistant_voice.dart';
 import '../services/weather_service.dart';
-import '../theme/app_theme.dart';
 import '../utils/trip_briefing.dart';
 
 /// Raises the car assistant from the bottom edge. It leaves by itself shortly
@@ -98,7 +97,7 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
       if (_leaving) return;
       setState(() => _speaking = true);
       final spoken = await widget.voice.speak(sentence);
-      if (_leaving) return;
+      if (!mounted || _leaving) return;
       // There are no subtitles, so a silent car would explain nothing.
       if (!spoken) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(

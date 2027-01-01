@@ -77,6 +77,15 @@
     cannotLoadImage: 'Акс дастрас нест.',
     count: 'дархост',
     notAvailable: '—',
+    reports: 'Шикоятҳо',
+    noReports: 'Шикоят нест.',
+    reportedUser: 'Аз болои кӣ',
+    reportReason: 'Сабаб',
+    reporter: 'Кӣ фиристод',
+    reason_rude: 'Муомилаи дағал',
+    reason_danger: 'Рондани хатарнок',
+    reason_fraud: 'Фиреб ё нархи дигар',
+    reason_other: 'Сабаби дигар',
   };
   window.AdminI18n = {
     get: (key) => messages[key] || key,

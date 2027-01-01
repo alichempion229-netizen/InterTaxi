@@ -11,6 +11,7 @@
     authDisabled: false,
     screen: 'dashboard',
     list: [],
+    reports: [],
     detail: null,
     counts: { pending: 0, approved: 0, rejected: 0 },
     page: 1,
@@ -143,6 +144,8 @@
         state.page = Number(data.page) || 1;
         state.pages = Math.max(1, Number(data.pages) || 1);
         state.total = Number(data.total) || 0;
+        const complaints = await api('/api/admin/reports');
+        state.reports = Array.isArray(complaints.reports) ? complaints.reports : [];
       }
     } catch (error) {
       state.error = error.code === 'ALREADY_REVIEWED' ? t('alreadyReviewed') : t('loadError');
@@ -262,7 +265,36 @@
       const next = button(t('next'), 'next', 'button secondary'); next.disabled = state.page >= state.pages;
       pagination.append(previous, pageLabel, next); footer.append(pagination); tableCard.append(footer);
     }
-    main.append(tableCard); wrapper.append(main); app.replaceChildren(wrapper);
+    main.append(tableCard, reportsCard()); wrapper.append(main); app.replaceChildren(wrapper);
+  }
+
+  function reportsCard() {
+    const card = node('section', 'card');
+    const title = node('div', 'toolbar');
+    title.append(node('h2', '', t('reports')));
+    card.append(title);
+    if (!state.reports.length) {
+      card.append(stateView('empty', t('noReports')));
+      return card;
+    }
+    const scroll = node('div', 'table-scroll');
+    const table = node('table');
+    const head = node('thead'); const headerRow = node('tr');
+    for (const key of ['reportedUser', 'reportReason', 'reporter', 'submitted']) headerRow.append(node('th', '', t(key)));
+    head.append(headerRow); table.append(head);
+    const body = node('tbody');
+    const who = (person, uid) => [person?.name, person?.phone].filter(Boolean).join(' · ') || uid;
+    for (const item of state.reports) {
+      const row = node('tr');
+      row.append(node('td', 'driver-id', who(item.reported, item.reported_uid)));
+      const reason = t(`reason_${item.reason}`);
+      row.append(node('td', '', item.note ? `${reason}: ${item.note}` : reason));
+      row.append(node('td', '', who(item.reporter, item.reporter_uid)));
+      row.append(node('td', '', formattedDate(item.created_at)));
+      body.append(row);
+    }
+    table.append(body); scroll.append(table); card.append(scroll);
+    return card;
   }
 
   function stateView(kind, message) {

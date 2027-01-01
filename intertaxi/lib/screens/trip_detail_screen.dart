@@ -16,6 +16,8 @@ import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../services/phone_dialer.dart';
 import '../widgets/driver_rating_badge.dart';
+import '../widgets/driver_reliability.dart';
+import '../widgets/report_user.dart';
 import '../widgets/favorite_driver_button.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/parcel_sheet.dart';
@@ -556,7 +558,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         backgroundColor: dkBg(AppColors.white),
         foregroundColor: dkFg(AppColors.textPrimary),
         elevation: 0,
-        actions: [FavoriteDriverButton(tripId: _id)],
+        actions: [
+          ReportUserButton(tripId: _id, compact: true),
+          FavoriteDriverButton(tripId: _id),
+        ],
       ),
       body: SnowBackdrop(
         child: SingleChildScrollView(
@@ -814,6 +819,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               const SizedBox(height: 2),
               DriverRatingBadge.fromMap(
                 _tripDetails,
+                color: dkFg(Colors.white70),
+              ),
+              DriverReliability(
+                trip: _tripDetails,
                 color: dkFg(Colors.white70),
               ),
             ],

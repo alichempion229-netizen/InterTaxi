@@ -36,6 +36,7 @@ from models import (
     VerificationAuditLog, AdminAccount, AdminSession, AdminLoginAttempt,
     VerificationSubmissionAttempt, RouteAlert, SEAT_CODES, seat_usage,
     FavoriteDriver, driver_rating,
+    DriverStat, driver_record, UserBlock, UserReport, is_blocked,
 )
 from PIL import Image, ImageOps, UnidentifiedImageError
 from storage import create_verification_storage
@@ -981,6 +982,13 @@ def _delete_user_records(uid, actor_id):
     for model in (DriverNotification, VerificationSubmissionAttempt, Review):
         model.query.filter_by(driver_id=uid).delete()
     Earning.query.filter_by(owner_uid=uid).delete()
+    DriverStat.query.filter_by(uid=uid).delete()
+    UserReport.query.filter(
+        (UserReport.reporter_uid == uid) | (UserReport.reported_uid == uid)
+    ).delete()
+    UserBlock.query.filter(
+        (UserBlock.blocker_uid == uid) | (UserBlock.blocked_uid == uid)
+    ).delete()
     _delete_favorites(uid)
     avatar_names = [
         name for (name,) in db.session.query(AvatarImage.filename).filter_by(uid=uid)
@@ -1850,6 +1858,7 @@ def _complete_trip_for_owner(trip_id, owner_uid):
     seats += trip.street_passengers or 0
     price_per_seat = max(int(trip.price or 0), 0)
     completed_at = datetime.utcnow()
+    _driver_stat(owner_uid).completed += 1
     trip.status = 'completed'
     trip.completed_at = completed_at
     earning = Earning(
@@ -2044,6 +2053,10 @@ PICKUP_TEXTS = {
 }
 
 
+BLOCKED_TEXT = 'Бо ин корбар брон кардан мумкин нест'
+REPORT_REASONS = ('rude', 'danger', 'fraud', 'other')
+MAX_REPORTS_PER_DAY = 10
+
 # A request the driver does not answer in this time is closed.
 ANSWER_TIME = timedelta(minutes=15)
 EXPIRED_TEXT = 'Ронанда дар 15 дақиқа ҷавоб надод. Мошини дигарро интихоб кунед.'
@@ -2116,6 +2129,8 @@ def _create_booking(data, passenger_uid):
     passenger_phone = str(data.get('passenger_phone', '')).strip()
     if not passenger_phone:
         return None, 'Рақами телефони мусофир лозим аст'
+    if is_blocked(passenger_uid, trip.owner_uid):
+        return None, BLOCKED_TEXT
     parcel = data.get('parcel')
     kind = 'seat' if parcel is None else 'parcel'
     earlier = Booking.query.filter_by(
@@ -2501,6 +2516,8 @@ def lost_item_rest(booking_id):
         return {'ok': False, 'error': 'Сафар ҳоло анҷом наёфтааст'}, 409
     if booking.lost_item_status:
         return {'ok': False, 'error': 'Шумо аллакай хабар додаед'}, 409
+    if is_blocked(passenger_uid, owner_uid):
+        return {'ok': False, 'error': 'Бо ин корбар тамос гирифтан мумкин нест'}, 409
     booking.lost_item = description
     booking.lost_item_status = 'open'
     booking.hidden_for_driver = False
@@ -2562,6 +2579,8 @@ def message_booking_rest(booking_id):
     message = str(data.get('message') or '').strip() if isinstance(data, dict) else ''
     if not message:
         return {'ok': False, 'error': 'Паёмро нависед'}, 400
+    if is_blocked(owner_uid, booking.passenger_uid):
+        return {'ok': False, 'error': 'Бо ин корбар тамос гирифтан мумкин нест'}, 409
     booking.driver_message = message[:500]
     booking.hidden_for_passenger = False
     db.session.commit()
@@ -2574,6 +2593,124 @@ def message_booking_rest(booking_id):
         {'type': 'alert', 'event': 'booking_message', 'booking_id': booking.id},
     )
     return {'ok': True, 'booking': booking.to_dict(for_driver=True)}, 200
+
+
+def _other_side(uid, booking_id, trip_id):
+    """The account [uid] is complaining about, or None when not theirs to name.
+
+    Account ids never leave the server, so the other side is found through a
+    booking of the two, or a passenger names a trip's driver.
+    """
+    if booking_id:
+        booking = db.session.get(Booking, booking_id)
+        if booking is None:
+            return None
+        trip = db.session.get(Trip, booking.trip_id)
+        earning = Earning.query.filter_by(trip_id=booking.trip_id).first()
+        owner = (trip.owner_uid if trip else None) or (
+            earning.owner_uid if earning else None)
+        if uid == booking.passenger_uid:
+            return owner
+        return booking.passenger_uid if uid == owner else None
+    trip = db.session.get(Trip, trip_id) if trip_id else None
+    return trip.owner_uid if trip and trip.owner_uid != uid else None
+
+
+def _close_requests_between(blocker_uid, blocked_uid):
+    """Unanswered requests between the two are closed. The caller commits."""
+    closed = []
+    for booking in Booking.query.filter(
+        Booking.status == 'pending',
+        Booking.passenger_uid.in_((blocker_uid, blocked_uid)),
+    ).all():
+        trip = db.session.get(Trip, booking.trip_id)
+        if trip is None or {trip.owner_uid, booking.passenger_uid} != {blocker_uid, blocked_uid}:
+            continue
+        if booking.passenger_uid == blocker_uid:
+            booking.status, booking.cancel_reason = 'cancelled', 'driver'
+        else:
+            booking.status = 'rejected'
+            booking.decision_message = 'Ба шумо рафтан иҷозат дода нашуд.'
+            booking.hidden_for_passenger = False
+        closed.append((booking, trip))
+    return closed
+
+
+@app.route('/api/reports', methods=['POST'])
+def create_report_rest():
+    """Report, and optionally block, the other side of a ride."""
+    uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    reason = data.get('reason')
+    if reason not in REPORT_REASONS:
+        return {'ok': False, 'error': 'Маълумоти дархост нодуруст аст'}, 400
+    booking_id = str(data.get('booking_id') or '')[:36]
+    trip_id = str(data.get('trip_id') or '')[:36]
+    other = _other_side(uid, booking_id, trip_id)
+    if not other:
+        return {'ok': False, 'error': 'Брон ёфт нашуд'}, 404
+    recent = UserReport.query.filter(
+        UserReport.reporter_uid == uid,
+        UserReport.created_at >= datetime.utcnow() - timedelta(days=1),
+    ).count()
+    if recent >= MAX_REPORTS_PER_DAY:
+        return {'ok': False, 'error': 'Имрӯз шикоятҳо бисёр шуданд'}, 429
+
+    db.session.add(UserReport(
+        reporter_uid=uid, reported_uid=other, booking_id=booking_id,
+        trip_id=trip_id, reason=reason,
+        note=str(data.get('note') or '').strip()[:300],
+    ))
+    block, closed = None, []
+    if data.get('block') is True:
+        keys = {'blocker_uid': uid, 'blocked_uid': other}
+        block = UserBlock.query.filter_by(**keys).first()
+        if block is None:
+            block = UserBlock(**keys)
+            db.session.add(block)
+        closed = _close_requests_between(uid, other)
+    db.session.commit()
+    for booking, trip in closed:
+        socketio.emit('trip_updated', trip.to_dict())
+        _emit_to_passenger('booking_decision', booking, booking.to_dict())
+    return {'ok': True, 'block_id': block.id if block else ''}, 201
+
+
+@app.route('/api/blocks/<block_id>', methods=['DELETE'])
+def remove_block_rest(block_id):
+    uid, auth_error = _firebase_uid_from_request()
+    if auth_error:
+        return auth_error
+    UserBlock.query.filter_by(id=block_id, blocker_uid=uid).delete()
+    db.session.commit()
+    return {'ok': True}, 200
+
+
+@app.route('/api/admin/reports', methods=['GET'])
+@require_admin
+def list_admin_reports():
+    """The newest 100 complaints, with both sides named."""
+    def person(uid):
+        profile = db.session.get(UserProfile, uid)
+        if profile is None:
+            return {'name': '', 'phone': ''}
+        name = f"{profile.first_name or ''} {profile.last_name or ''}".strip()
+        return {'name': name, 'phone': profile.phone or ''}
+
+    reports = UserReport.query.order_by(UserReport.created_at.desc()).limit(100)
+    return {'reports': [{
+        'id': report.id,
+        'reason': report.reason,
+        'note': report.note,
+        'created_at': report.created_at.isoformat() + 'Z',
+        'reporter_uid': report.reporter_uid,
+        'reporter': person(report.reporter_uid),
+        'reported_uid': report.reported_uid,
+        'reported': person(report.reported_uid),
+    } for report in reports]}, 200
 
 
 @app.route('/api/reviews', methods=['POST'])
@@ -2627,6 +2764,16 @@ def create_review_rest():
 TRIP_CANCELLED_TEXT = 'Ронанда ин сафарро бекор кард.'
 
 
+def _driver_stat(uid):
+    """The driver's counters, started from the earlier earnings. Caller commits."""
+    stat = db.session.get(DriverStat, uid)
+    if stat is None:
+        completed, cancelled = driver_record(uid)
+        stat = DriverStat(uid=uid, completed=completed, cancelled=cancelled)
+        db.session.add(stat)
+    return stat
+
+
 def _delete_trip(trip):
     """Delete a trip and tell the passengers who were waiting for it."""
     trip_id = str(trip.id)
@@ -2636,6 +2783,10 @@ def _delete_trip(trip):
             Booking.trip_id == trip.id,
             Booking.status.in_(('pending', 'approved')),
         ).all()
+    # Leaving accepted passengers before the ride counts against the driver.
+    if (trip.owner_uid and trip.started_at is None and not _has_departed(trip)
+            and any(booking.status == 'approved' for booking in cancelled)):
+        _driver_stat(trip.owner_uid).cancelled += 1
     for booking in cancelled:
         booking.status = 'rejected'
         booking.decision_message = TRIP_CANCELLED_TEXT

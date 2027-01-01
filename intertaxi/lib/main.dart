@@ -44,6 +44,7 @@ import 'widgets/seat_picker.dart';
 import 'widgets/street_passengers.dart';
 import 'widgets/parcel_info.dart';
 import 'widgets/booking_actions.dart';
+import 'widgets/report_user.dart';
 import 'widgets/waiting_passengers.dart';
 import 'widgets/sos_button.dart';
 import 'utils/next_departure.dart';
@@ -7671,6 +7672,9 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                 ),
               ],
               LostItemDriver(booking: widget.booking),
+              Center(
+                child: ReportUserButton(bookingId: '${widget.booking['id']}'),
+              ),
               Center(
                 child: NoShowWarning(
                   count: widget.booking['passenger_no_shows'],

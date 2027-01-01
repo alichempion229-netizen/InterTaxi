@@ -1343,6 +1343,46 @@ class ApiService {
     bool found,
   ) => _changeBooking(bookingId, 'lost-item/reply', {'found': found});
 
+  /// Reports, and optionally blocks, the other side of a ride.
+  static Future<Map<String, dynamic>> reportUser(
+    Map<String, Object> body,
+  ) async {
+    try {
+      final headers = await _authenticatedHeaders();
+      if (headers == null) {
+        return {'ok': false, 'error': tr('Барои идома ворид шавед')};
+      }
+      final base = await resolveBaseUrl();
+      final response = await http
+          .post(
+            Uri.parse('$base/api/reports'),
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 45));
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      return {'ok': false, 'error': tr('Пайвастшавӣ ба сервер иҷро нашуд')};
+    }
+  }
+
+  static Future<bool> unblockUser(String blockId) async {
+    try {
+      final headers = await _authenticatedHeaders();
+      if (headers == null) return false;
+      final base = await resolveBaseUrl();
+      final response = await http
+          .delete(
+            Uri.parse('$base/api/blocks/${Uri.encodeComponent(blockId)}'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 20));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> _changeBooking(
     String bookingId,
     String action,

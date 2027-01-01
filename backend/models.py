@@ -91,6 +91,7 @@ class Trip(db.Model):
         """
         rating, rating_count = driver_rating(self.driver_id)
         taken, pending_seats, approved_seats = seat_usage(self.id)
+        completed, cancelled = driver_record(self.owner_uid)
         car_photos = [
             self.car_photo_front,
             self.car_photo_rear,
@@ -108,6 +109,8 @@ class Trip(db.Model):
             'driver_phone': self.driver_phone if include_phone else '',
             'driver_rating': rating,
             'driver_rating_count': rating_count,
+            'driver_completed_trips': completed,
+            'driver_cancelled_trips': cancelled,
             'women_families': bool(self.women_families),
             'parcel_price': self.parcel_price or 0,
             'taken_seats': taken,
@@ -325,6 +328,65 @@ def passenger_no_shows(booking):
         Booking.no_show.is_(True),
         Booking.created_at >= datetime.utcnow() - NO_SHOW_MEMORY,
     ).count()
+
+
+class DriverStat(db.Model):
+    """Trips a driver finished, and those cancelled on accepted passengers."""
+
+    __tablename__ = 'driver_stats'
+
+    uid = db.Column(db.String(128), primary_key=True)
+    completed = db.Column(db.Integer, nullable=False, default=0)
+    cancelled = db.Column(db.Integer, nullable=False, default=0)
+
+
+def driver_record(uid):
+    """(completed, cancelled) trips. Rides from before counting come from earnings."""
+    if not uid:
+        return 0, 0
+    stat = db.session.get(DriverStat, uid)
+    if stat:
+        return stat.completed, stat.cancelled
+    return Earning.query.filter_by(owner_uid=uid).count(), 0
+
+
+class UserBlock(db.Model):
+    """Two accounts that must not book each other."""
+
+    __tablename__ = 'user_blocks'
+    __table_args__ = (db.UniqueConstraint('blocker_uid', 'blocked_uid'),)
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    blocker_uid = db.Column(db.String(128), nullable=False, index=True)
+    blocked_uid = db.Column(db.String(128), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+def is_blocked(first_uid, second_uid):
+    """Whether either of the two has blocked the other."""
+    if not first_uid or not second_uid:
+        return False
+    return UserBlock.query.filter(
+        db.or_(
+            db.and_(UserBlock.blocker_uid == first_uid, UserBlock.blocked_uid == second_uid),
+            db.and_(UserBlock.blocker_uid == second_uid, UserBlock.blocked_uid == first_uid),
+        )
+    ).first() is not None
+
+
+class UserReport(db.Model):
+    """A complaint about a driver or a passenger, read by the administrator."""
+
+    __tablename__ = 'user_reports'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    reporter_uid = db.Column(db.String(128), nullable=False, index=True)
+    reported_uid = db.Column(db.String(128), nullable=False, index=True)
+    booking_id = db.Column(db.String(36), nullable=False, default='')
+    trip_id = db.Column(db.String(36), nullable=False, default='')
+    reason = db.Column(db.String(16), nullable=False)
+    note = db.Column(db.String(300), nullable=False, default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 
 class RouteAlert(db.Model):

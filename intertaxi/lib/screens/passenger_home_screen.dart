@@ -45,6 +45,7 @@ import '../widgets/route_alert_button.dart';
 import '../widgets/seat_picker.dart';
 import '../widgets/parcel_info.dart';
 import '../widgets/booking_actions.dart';
+import '../widgets/report_user.dart';
 import '../widgets/share_trip_button.dart';
 import '../services/recent_routes.dart';
 import '../services/booking_cache.dart';
@@ -2792,6 +2793,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.end,
                                 children: [
                                   _buildCallDriver(message),
+                                  if (approved)
+                                    ReportUserButton(
+                                      bookingId: '${message['id']}',
+                                    ),
                                   if (approved &&
                                       !parcel &&
                                       message['trip_status'] == 'completed' &&
