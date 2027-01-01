@@ -47,7 +47,7 @@ void main() {
       hour: 14,
     );
 
-    expect(lines, hasLength(3));
+    expect(lines, hasLength(4));
   });
 
   test('numbers are said in Tajik', () {
@@ -93,7 +93,8 @@ void main() {
       voice.current!.complete(true);
       await tester.pump();
     }
-    expect(voice.said, hasLength(5));
+    expect(voice.said, hasLength(8));
+    expect(voice.said.join(' '), contains('мерасед'));
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(seconds: 1));

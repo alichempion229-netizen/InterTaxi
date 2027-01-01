@@ -9,6 +9,7 @@ List<String> tripBriefing({
   required double distanceKm,
   required int durationMinutes,
   required int hour,
+  int minute = 0,
   Weather? weather,
 }) {
   final greeting = hour >= 5 && hour < 11
@@ -33,15 +34,30 @@ List<String> tripBriefing({
     if (km > 0) tr('Масофа тақрибан {km} километр аст.', {'km': km}),
     if (durationMinutes > 0)
       tr('Роҳ тақрибан {duration} давом мекунад.', {'duration': duration}),
+    if (durationMinutes > 0)
+      tr('Тақрибан соати {time} ба {to} мерасед.', {
+        'time': _clock(hour * 60 + minute + durationMinutes),
+        'to': tr(to),
+      }),
     if (weather != null)
       tr('Дар {to} ҳоло {degrees} дараҷа, {sky}.', {
         'to': tr(to),
         'degrees': weather.temperature,
         'sky': weatherName(weather.code),
       }),
+    // Fog, rain, snow and storms start at code 45.
+    if (weather != null && (weather.code >= 45 || weather.temperature <= 0))
+      tr('Роҳ метавонад лағжон бошад, оҳиста ва бодиққат ронед.'),
+    if (durationMinutes >= 120)
+      tr('Роҳ дур аст. Агар хаста шавед, каме истед ва дам гиред.'),
+    tr('Мусофирон ба шумо бовар мекунанд, шумо ронандаи олӣ ҳастед.'),
     tr('Камарбандро бандед. Роҳи сафед ва сафари хуш!'),
   ];
 }
+
+/// Minutes since midnight as "14:05".
+String _clock(int minutes) =>
+    '${minutes ~/ 60 % 24}:${(minutes % 60).toString().padLeft(2, '0')}';
 
 const _units = [
   'сифр', 'як', 'ду', 'се', 'чор', 'панҷ', 'шаш', 'ҳафт', 'ҳашт', 'нӯҳ',

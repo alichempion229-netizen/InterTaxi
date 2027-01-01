@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../l10n/app_localizations.dart';
 import '../services/assistant_voice.dart';
+import '../services/clip_voice.dart';
 import '../services/weather_service.dart';
 import '../utils/trip_briefing.dart';
+import '../utils/trip_clips.dart';
 
 /// Raises the car assistant from the bottom edge. It leaves by itself shortly
 /// after it has finished speaking, or when the driver taps outside or closes it.
@@ -20,46 +23,68 @@ Future<void> showTripAssistant(
   LatLng? destination,
   AssistantVoice? voice,
   Future<Weather?> Function(LatLng point) weather = fetchWeather,
-}) => showGeneralDialog<void>(
-  context: context,
-  barrierDismissible: true,
-  barrierLabel: tr('Пӯшидан'),
-  // Only the car is shown, so the screen behind it stays as it is.
-  barrierColor: Colors.transparent,
-  transitionDuration: const Duration(milliseconds: 750),
-  pageBuilder: (context, _, _) => Align(
-    alignment: Alignment.bottomCenter,
-    child: TripAssistantSheet(
-      voice: voice ?? SystemAssistantVoice(),
-      briefing: () async {
-        final now = destination == null ? null : await weather(destination);
-        return tripBriefing(
-          from: from,
-          to: to,
-          distanceKm: distanceKm,
-          durationMinutes: durationMinutes,
-          hour: DateTime.now().hour,
-          weather: now,
-        );
-      },
-    ),
-  ),
-  transitionBuilder: (context, animation, _, child) {
-    // Rises from under the screen, overshoots a little and settles.
-    final rise = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutBack,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return SlideTransition(
-      position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(rise),
-      child: FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        child: child,
+}) {
+  // Phones rarely read Tajik well, so Tajik uses the recorded voice.
+  final recorded =
+      voice == null &&
+      AppLocalizations.language.value == 'tg' &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: tr('Пӯшидан'),
+    // Only the car is shown, so the screen behind it stays as it is.
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 750),
+    pageBuilder: (context, _, _) => Align(
+      alignment: Alignment.bottomCenter,
+      child: TripAssistantSheet(
+        voice:
+            voice ?? (recorded ? ClipAssistantVoice() : SystemAssistantVoice()),
+        briefing: () async {
+          if (recorded) {
+            return tripClips(
+              destination: to,
+              durationMinutes: durationMinutes,
+              now: DateTime.now(),
+              available: await ClipAssistantVoice.available(),
+            );
+          }
+          final now = destination == null ? null : await weather(destination);
+          return tripBriefing(
+            from: from,
+            to: to,
+            distanceKm: distanceKm,
+            durationMinutes: durationMinutes,
+            hour: DateTime.now().hour,
+            minute: DateTime.now().minute,
+            weather: now,
+          );
+        },
       ),
-    );
-  },
-);
+    ),
+    transitionBuilder: (context, animation, _, child) {
+      // Rises from under the screen, overshoots a little and settles.
+      final rise = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 1),
+          end: Offset.zero,
+        ).animate(rise),
+        child: FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
+        ),
+      );
+    },
+  );
+}
 
 class TripAssistantSheet extends StatefulWidget {
   final AssistantVoice voice;
@@ -141,8 +166,8 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
   );
 }
 
-/// A soft, glowing car with a face. It is never still: it breathes, sways and
-/// blinks, and its mouth moves while it speaks.
+/// The InterTaxi car. It is never still: it breathes and sways, and while it
+/// speaks its eyes open and look around and its mouth moves.
 class TalkingCar extends StatefulWidget {
   final bool speaking;
 
@@ -179,153 +204,125 @@ class _TalkingCarState extends State<TalkingCar>
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: RepaintBoundary(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: widget.speaking ? 1 : 0),
-        duration: const Duration(milliseconds: 250),
-        builder: (context, voice, _) => CustomPaint(
-          size: const Size(220, 150),
-          painter: _CarPainter(_life, voice),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: AspectRatio(
+          aspectRatio: 1.5,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: widget.speaking ? 1 : 0),
+            duration: const Duration(milliseconds: 250),
+            builder: (context, voice, _) => AnimatedBuilder(
+              animation: _life,
+              child: Image.asset(
+                'assets/assistent_face.png',
+                fit: BoxFit.fill,
+                gaplessPlayback: true,
+              ),
+              builder: (context, picture) {
+                final t = _life.value * 2 * math.pi;
+                // Every wave is a whole number of turns, so the loop has no
+                // jump.
+                return Transform.translate(
+                  offset: Offset(
+                    0,
+                    math.sin(t * 3) * 4 + math.sin(t * 17) * 2 * voice,
+                  ),
+                  child: Transform.rotate(
+                    angle: math.sin(t * 2) * .02,
+                    child: CustomPaint(
+                      foregroundPainter: _FacePainter(_life.value, voice),
+                      child: picture,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     ),
   );
 }
 
-class _CarPainter extends CustomPainter {
-  _CarPainter(this.life, this.voice) : super(repaint: life);
+/// The glowing eyes and mouth, in the coordinates of the 1536x1024 artwork.
+class _FacePainter extends CustomPainter {
+  const _FacePainter(this.life, this.voice);
 
-  final Animation<double> life;
+  final double life;
 
   /// 0 silent, 1 speaking.
   final double voice;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = life.value * 2 * math.pi;
-    final middle = Offset(size.width / 2, size.height / 2);
-    // Every wave is a whole number of turns, so the loop has no jump.
-    final bob = math.sin(t * 3) * 3 + math.sin(t * 17) * 1.5 * voice;
-    final sway = math.sin(t * 2) * .025;
+    canvas.scale(size.width / 1536, size.height / 1024);
+    final t = life * 2 * math.pi;
     final blink = math.pow(math.max(0, math.cos(t * 2)), 80).toDouble();
     final mouth =
-        voice *
-        (.25 + .75 * (math.sin(t * 29) * math.sin(t * 13 + 1)).abs());
+        voice * (.15 + .85 * (math.sin(t * 29) * math.sin(t * 13 + 1)).abs());
+    // The eyes look left and right while speaking.
+    final look = math.sin(t * 4) * 14 * voice;
+    final glow = Paint()
+      ..color = const Color(0xFF1E90FF)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
+    final light = Paint()..color = const Color(0xFFF2FBFF);
 
-    Paint soft(Color color, double blur) => Paint()
-      ..color = color
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-
-    // The glow behind the car swells with its voice.
-    canvas.drawCircle(
-      middle,
-      52 + math.sin(t * 4) * 4 + mouth * 14,
-      soft(const Color(0xFF38BDF8).withValues(alpha: .35), 28),
-    );
-    // Sound ripples.
-    if (voice > 0) {
-      for (var i = 0; i < 3; i++) {
-        final phase = (life.value * 5 + i / 3) % 1;
-        canvas.drawCircle(
-          middle,
-          58 + phase * 46,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(
-              0xFF2563EB,
-            ).withValues(alpha: (1 - phase) * .35 * voice),
-        );
-      }
+    void shine(Path path) {
+      canvas.drawPath(path, glow);
+      canvas.drawPath(path, light);
     }
-    // The shadow shrinks as the car rises.
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(middle.dx, middle.dy + 56),
-        width: 112 + bob * 2,
-        height: 12,
-      ),
-      soft(const Color(0x33000000), 6),
-    );
 
-    canvas.save();
-    canvas.translate(middle.dx, middle.dy + bob);
-    canvas.rotate(sway);
-
-    RRect box(double x, double y, double width, double height, double round) =>
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, y), width: width, height: height),
-          Radius.circular(round),
+    for (final x in const [586.0, 952.0]) {
+      if (voice < .5) {
+        // Happy closed eyes, as in the artwork.
+        final arc = Path()
+          ..moveTo(x - 68, 466)
+          ..quadraticBezierTo(x, 386, x + 68, 466);
+        for (final paint in [glow, light]) {
+          canvas.drawPath(
+            arc,
+            Paint()
+              ..color = paint.color
+              ..maskFilter = paint.maskFilter
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 36
+              ..strokeCap = StrokeCap.round,
+          );
+        }
+      } else {
+        final height = math.max(14.0, 108 * (1 - blink));
+        shine(
+          Path()..addOval(
+            Rect.fromCenter(
+              center: Offset(x + look, 444),
+              width: 88,
+              height: height,
+            ),
+          ),
         );
-
-    final wheel = Paint()..color = const Color(0xFF1E293B);
-    canvas.drawRRect(box(-42, 40, 24, 24, 8), wheel);
-    canvas.drawRRect(box(42, 40, 24, 24, 8), wheel);
-
-    final body = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF60A5FA), Color(0xFF1D4ED8)],
-      ).createShader(const Rect.fromLTWH(-66, -46, 132, 90));
-    // A blurred copy underneath gives the soft edge.
-    final halo = soft(const Color(0x991D4ED8), 9);
-    final cabin = box(0, -19, 92, 58, 26);
-    final chassis = box(0, 13, 132, 50, 22);
-    canvas.drawRRect(cabin, halo);
-    canvas.drawRRect(chassis, halo);
-    canvas.drawRRect(cabin, body);
-    canvas.drawRRect(chassis, body);
-
-    // Windscreen with two eyes that look around.
-    canvas.drawRRect(
-      box(0, -21, 74, 34, 15),
-      Paint()..color = const Color(0xFFE0F2FE),
-    );
-    final look = math.sin(t) * 3;
-    final ink = Paint()..color = const Color(0xFF0F172A);
-    for (final x in const [-17.0, 17.0]) {
-      final open = math.max(1.5, 15 * (1 - blink));
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(x + look, -21), width: 11, height: open),
-        ink,
-      );
-      if (blink < .5) {
-        canvas.drawCircle(
-          Offset(x + look + 2, -24),
-          2,
-          Paint()..color = Colors.white,
-        );
+        if (blink < .5) {
+          canvas.drawCircle(
+            Offset(x + look * 1.6 + 14, 428),
+            14,
+            Paint()..color = const Color(0xFF0B2A6B),
+          );
+        }
       }
     }
 
-    // Headlights pulse like breathing.
-    for (final x in const [-48.0, 48.0]) {
-      canvas.drawCircle(
-        Offset(x, 9),
-        10,
-        soft(
-          const Color(0xFFFDE68A).withValues(alpha: .6 + .3 * math.sin(t * 5)),
-          6,
-        ),
-      );
-      canvas.drawCircle(
-        Offset(x, 9),
-        6.5,
-        Paint()..color = const Color(0xFFFEF9C3),
-      );
-    }
-
-    // The mouth: a smile when silent, opening with each syllable.
-    canvas.drawRRect(box(0, 19, 40 - mouth * 8, 6 + mouth * 17, 12), ink);
-    if (mouth > .35) {
-      canvas.drawRRect(
-        box(0, 19 + mouth * 6, 18, mouth * 5, 4),
-        Paint()..color = const Color(0xFFFB7185),
-      );
-    }
-    canvas.restore();
+    // A smile when silent, opening with each syllable.
+    final half = 60 - mouth * 14;
+    final top = 486 - mouth * 8;
+    shine(
+      Path()
+        ..moveTo(770 - half, top)
+        ..quadraticBezierTo(770, top - mouth * 24, 770 + half, top)
+        ..quadraticBezierTo(770, top + 80 + mouth * 80, 770 - half, top)
+        ..close(),
+    );
   }
 
   @override
-  bool shouldRepaint(_CarPainter old) => old.voice != voice;
+  bool shouldRepaint(_FacePainter old) =>
+      old.life != life || old.voice != voice;
 }

@@ -623,6 +623,14 @@ const Map<String, String> englishTranslations = {
   'Шикоят қабул шуд': 'Report received',
   'Шикоят қабул шуд. Корбар блок шуд.': 'Report received. User blocked.',
   'Кушодани блок': 'Unblock',
+  'Тақрибан соати {time} ба {to} мерасед.':
+      'You will reach {to} at about {time}.',
+  'Роҳ метавонад лағжон бошад, оҳиста ва бодиққат ронед.':
+      'The road may be slippery, so drive slowly and carefully.',
+  'Роҳ дур аст. Агар хаста шавед, каме истед ва дам гиред.':
+      'It is a long way. If you get tired, stop and rest.',
+  'Мусофирон ба шумо бовар мекунанд, шумо ронандаи олӣ ҳастед.':
+      'Your passengers trust you. You are a great driver.',
   'Ёрдамчии InterTaxi': 'InterTaxi assistant',
   'Субҳ ба хайр, ронандаи азиз!': 'Good morning, dear driver!',
   'Шаб ба хайр, ронандаи азиз!': 'Good evening, dear driver!',
