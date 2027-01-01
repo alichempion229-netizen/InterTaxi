@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_map_cache/flutter_map_cache.dart';
 import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,46 +11,76 @@ import 'package:path_provider/path_provider.dart';
 
 class MapTileCache {
   static const _maxCacheBytes = 500 * 1024 * 1024;
-  static const _maxPrefetchTilesPerZoom = 48;
+  static const _maxPrefetchTilesPerZoom = 16;
+  static const _userAgent = 'flutter_map (com.intertaxi.app)';
   static const _tileUrl = 'https://tile.openstreetmap.org';
   static final Future<FileCacheStore> _store = _createStore();
+  static bool _pruned = false;
 
   static Future<FileCacheStore> get store async {
     final cacheStore = await _store;
-    unawaited(_pruneCache());
+    // Reading the whole cache is slow, so it happens once per start.
+    if (!_pruned) {
+      _pruned = true;
+      unawaited(_pruneCache());
+    }
     return cacheStore;
+  }
+
+  /// Saved tiles first. A request that stalls or fails is tried again, so no
+  /// hole is left in the map.
+  static CachedTileProvider provider(
+    CacheStore store, {
+    HttpClientAdapter? adapter,
+    Duration retryDelay = const Duration(milliseconds: 600),
+  }) {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 10),
+        // OpenStreetMap refuses requests that do not name the app.
+        headers: {'User-Agent': _userAgent},
+      ),
+    );
+    if (adapter != null) dio.httpClientAdapter = adapter;
+    return CachedTileProvider(
+      store: store,
+      dio: dio,
+      maxStale: const Duration(days: 30),
+      interceptors: [_RetryTiles(dio, retryDelay)],
+    );
   }
 
   static Future<void> prefetchRoute(List<LatLng> route) async {
     if (route.length < 2) return;
     try {
       final cacheStore = await _store;
-      final tileProvider = CachedTileProvider(
-        store: cacheStore,
-        maxStale: const Duration(days: 30),
-        headers: const {'User-Agent': 'com.intertaxi.app'},
-      );
+      final tileProvider = provider(cacheStore);
       final tiles = <String>[];
-      for (var zoom = 8; zoom <= 13; zoom++) {
+      for (var zoom = 8; zoom <= 12; zoom++) {
         final candidates = _corridorTiles(route, zoom);
         final selected = candidates.length <= _maxPrefetchTilesPerZoom
             ? candidates
             : List<String>.generate(
                 _maxPrefetchTilesPerZoom,
-                (index) => candidates[
-                  (index * candidates.length / _maxPrefetchTilesPerZoom)
-                      .floor()
-                ],
+                (index) =>
+                    candidates[(index *
+                            candidates.length /
+                            _maxPrefetchTilesPerZoom)
+                        .floor()],
               );
         tiles.addAll(selected.map((tile) => '$zoom/$tile'));
       }
 
-      for (var start = 0; start < tiles.length; start += 4) {
-        final batch = tiles.skip(start).take(4);
+      for (var start = 0; start < tiles.length; start += 2) {
+        final batch = tiles.skip(start).take(2);
         await Future.wait(
           batch.map((tile) async {
             try {
-              await tileProvider.dio.get('$_tileUrl/$tile.png');
+              await tileProvider.dio.get<List<int>>(
+                '$_tileUrl/$tile.png',
+                options: Options(responseType: ResponseType.bytes),
+              );
             } catch (_) {
               // Keep tile prefetch in the background and let the map retry.
             }
@@ -149,5 +181,33 @@ class MapTileCache {
   static Future<Directory> _cacheDirectory() async {
     final directory = await getApplicationSupportDirectory();
     return Directory('${directory.path}${Platform.pathSeparator}map_tiles');
+  }
+}
+
+class _RetryTiles extends Interceptor {
+  _RetryTiles(this._dio, this._delay);
+
+  final Dio _dio;
+  final Duration _delay;
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final attempt = err.requestOptions.extra['tileAttempt'] as int? ?? 1;
+    final status = err.response?.statusCode;
+    // A refusal stays a refusal; a lost or busy connection may pass.
+    final worthIt = status == null || status >= 500 || status == 429;
+    if (err.type == DioExceptionType.cancel || !worthIt || attempt >= 3) {
+      return handler.next(err);
+    }
+    await Future<void>.delayed(_delay * attempt);
+    err.requestOptions.extra['tileAttempt'] = attempt + 1;
+    try {
+      handler.resolve(await _dio.fetch<dynamic>(err.requestOptions));
+    } on DioException catch (error) {
+      handler.next(error);
+    }
   }
 }

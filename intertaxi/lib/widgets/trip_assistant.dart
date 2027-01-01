@@ -12,6 +12,15 @@ import '../services/weather_service.dart';
 import '../utils/trip_briefing.dart';
 import '../utils/trip_clips.dart';
 
+/// The car's picture, decoded near the size it is shown at.
+const _carPicture = ResizeImage(
+  AssetImage('assets/assistent_face.png'),
+  width: 540,
+);
+
+/// Just below the map's SOS button (18 from the top, 48 high).
+const _belowSos = EdgeInsets.only(left: 8, top: 74);
+
 /// Raises the car assistant from the bottom edge. It leaves by itself shortly
 /// after it has finished speaking, or when the driver taps outside or closes it.
 Future<void> showTripAssistant(
@@ -31,55 +40,65 @@ Future<void> showTripAssistant(
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
+  unawaited(precacheImage(_carPicture, context));
+  final speaker =
+      voice ?? (recorded ? ClipAssistantVoice() : SystemAssistantVoice());
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: tr('Пӯшидан'),
     // Only the car is shown, so the screen behind it stays as it is.
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 750),
+    transitionDuration: const Duration(milliseconds: 900),
     pageBuilder: (context, _, _) => Align(
-      alignment: Alignment.bottomCenter,
-      child: TripAssistantSheet(
-        voice:
-            voice ?? (recorded ? ClipAssistantVoice() : SystemAssistantVoice()),
-        briefing: () async {
-          if (recorded) {
-            return tripClips(
-              destination: to,
-              durationMinutes: durationMinutes,
-              now: DateTime.now(),
-              available: await ClipAssistantVoice.available(),
-            );
-          }
-          final now = destination == null ? null : await weather(destination);
-          return tripBriefing(
-            from: from,
-            to: to,
-            distanceKm: distanceKm,
-            durationMinutes: durationMinutes,
-            hour: DateTime.now().hour,
-            minute: DateTime.now().minute,
-            weather: now,
-          );
-        },
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: _belowSos,
+        child: SizedBox(
+          width: 180,
+          child: TripAssistantSheet(
+            voice: speaker,
+            briefing: () async {
+              if (recorded) {
+                return tripClips(
+                  destination: to,
+                  durationMinutes: durationMinutes,
+                  now: DateTime.now(),
+                  available: await ClipAssistantVoice.available(),
+                );
+              }
+              final now = destination == null
+                  ? null
+                  : await weather(destination);
+              return tripBriefing(
+                from: from,
+                to: to,
+                distanceKm: distanceKm,
+                durationMinutes: durationMinutes,
+                hour: DateTime.now().hour,
+                minute: DateTime.now().minute,
+                weather: now,
+              );
+            },
+          ),
+        ),
       ),
     ),
     transitionBuilder: (context, animation, _, child) {
-      // Rises from under the screen, overshoots a little and settles.
-      final rise = CurvedAnimation(
+      // Drives up from under the screen to its place. Only a move, no fading,
+      // so that it stays smooth over the map.
+      final drive = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       );
-      return SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 1),
-          end: Offset.zero,
-        ).animate(rise),
-        child: FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
+      final distance = MediaQuery.sizeOf(context).height;
+      return AnimatedBuilder(
+        animation: drive,
+        child: RepaintBoundary(child: child),
+        builder: (context, car) => Transform.translate(
+          offset: Offset(0, (1 - drive.value) * distance),
+          child: car,
         ),
       );
     },
@@ -120,9 +139,14 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
     await arrived;
     for (final sentence in sentences) {
       if (_leaving) return;
-      setState(() => _speaking = true);
-      final spoken = await widget.voice.speak(sentence);
+      final spoken = await widget.voice.speak(
+        sentence,
+        onStart: () {
+          if (!_leaving) setState(() => _speaking = true);
+        },
+      );
       if (!mounted || _leaving) return;
+      setState(() => _speaking = false);
       // There are no subtitles, so a silent car would explain nothing.
       if (!spoken) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -138,7 +162,6 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
         break;
       }
     }
-    setState(() => _speaking = false);
     await Future<void>.delayed(const Duration(seconds: 4));
     if (mounted && !_leaving) Navigator.of(context).pop();
   }
@@ -151,17 +174,12 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Semantics(
-        button: true,
-        label: '${tr('Ёрдамчии InterTaxi')}. ${tr('Пӯшидан')}',
-        child: GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: TalkingCar(speaking: _speaking),
-        ),
-      ),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '${tr('Ёрдамчии InterTaxi')}. ${tr('Пӯшидан')}',
+    child: GestureDetector(
+      onTap: () => Navigator.of(context).pop(),
+      child: TalkingCar(speaking: _speaking),
     ),
   );
 }
@@ -205,7 +223,7 @@ class _TalkingCarState extends State<TalkingCar>
   Widget build(BuildContext context) => ExcludeSemantics(
     child: RepaintBoundary(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+        constraints: const BoxConstraints(maxWidth: 180),
         child: AspectRatio(
           aspectRatio: 1.5,
           child: TweenAnimationBuilder<double>(
@@ -213,10 +231,13 @@ class _TalkingCarState extends State<TalkingCar>
             duration: const Duration(milliseconds: 250),
             builder: (context, voice, _) => AnimatedBuilder(
               animation: _life,
-              child: Image.asset(
-                'assets/assistent_face.png',
-                fit: BoxFit.fill,
-                gaplessPlayback: true,
+              child: const RepaintBoundary(
+                child: Image(
+                  image: _carPicture,
+                  fit: BoxFit.fill,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                ),
               ),
               builder: (context, picture) {
                 final t = _life.value * 2 * math.pi;
@@ -262,10 +283,14 @@ class _FacePainter extends CustomPainter {
         voice * (.15 + .85 * (math.sin(t * 29) * math.sin(t * 13 + 1)).abs());
     // The eyes look left and right while speaking.
     final look = math.sin(t * 4) * 14 * voice;
-    final glow = Paint()
-      ..color = const Color(0xFF1E90FF)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
     final light = Paint()..color = const Color(0xFFF2FBFF);
+    Paint line(Color color, double width) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final glow = line(const Color(0x661E90FF), 30);
 
     void shine(Path path) {
       canvas.drawPath(path, glow);
@@ -278,17 +303,8 @@ class _FacePainter extends CustomPainter {
         final arc = Path()
           ..moveTo(x - 68, 466)
           ..quadraticBezierTo(x, 386, x + 68, 466);
-        for (final paint in [glow, light]) {
-          canvas.drawPath(
-            arc,
-            Paint()
-              ..color = paint.color
-              ..maskFilter = paint.maskFilter
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 36
-              ..strokeCap = StrokeCap.round,
-          );
-        }
+        canvas.drawPath(arc, line(const Color(0x661E90FF), 66));
+        canvas.drawPath(arc, line(light.color, 36));
       } else {
         final height = math.max(14.0, 108 * (1 - blink));
         shine(

@@ -10,9 +10,11 @@ class _FakeVoice implements AssistantVoice {
   final said = <String>[];
   Completer<bool>? current;
   bool stopped = false;
+  VoidCallback? begin;
 
   @override
-  Future<bool> speak(String sentence) {
+  Future<bool> speak(String sentence, {VoidCallback? onStart}) {
+    begin = onStart;
     said.add(sentence);
     return (current = Completer<bool>()).future;
   }
@@ -84,6 +86,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TalkingCar), findsOneWidget);
+    // It stops under the SOS button, at half of its earlier size.
+    final car = tester.getRect(find.byType(TalkingCar));
+    expect(car.width, 180);
+    expect(car.top, inInclusiveRange(66, 100));
+    expect(car.left, lessThan(24));
+    // The mouth waits for the sound.
+    bool speaking() =>
+        tester.widget<TalkingCar>(find.byType(TalkingCar)).speaking;
+    expect(speaking(), isFalse);
+    voice.begin!();
+    await tester.pump();
+    expect(speaking(), isTrue);
     // Only the car: no subtitles, no title and no card behind it.
     expect(find.text(voice.said.single), findsNothing);
     expect(find.text('Ёрдамчии InterTaxi'), findsNothing);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../l10n/app_localizations.dart';
@@ -6,8 +7,8 @@ import '../utils/trip_briefing.dart';
 /// Reads the assistant's sentences aloud.
 abstract class AssistantVoice {
   /// Completes when the sentence has been said. False when this phone has no
-  /// voice that can say it.
-  Future<bool> speak(String sentence);
+  /// voice that can say it. [onStart] is called once it can be heard.
+  Future<bool> speak(String sentence, {VoidCallback? onStart});
 
   Future<void> stop();
 }
@@ -60,7 +61,7 @@ class SystemAssistantVoice implements AssistantVoice {
   }
 
   @override
-  Future<bool> speak(String sentence) async {
+  Future<bool> speak(String sentence, {VoidCallback? onStart}) async {
     try {
       final language = await _prepare();
       if (language == null) return false;
@@ -69,6 +70,7 @@ class SystemAssistantVoice implements AssistantVoice {
         text = spellNumbers(text);
         if (language == 'ru-RU') text = forRussianVoice(text);
       }
+      _tts.setStartHandler(() => onStart?.call());
       // The engine answers 0 when it refuses the sentence.
       return await _tts.speak(text) != 0;
     } catch (_) {

@@ -7763,7 +7763,12 @@ class _RouteMapTabState extends State<_RouteMapTab>
   static const _cameraFocusDuration = Duration(milliseconds: 700);
   static const _cameraPauseDuration = Duration(seconds: 1);
   final _mapController = MapController();
-  final Future<FileCacheStore> _tileCacheStore = MapTileCache.store;
+  final Future<CachedTileProvider> _tileProvider = MapTileCache.store.then(
+    MapTileCache.provider,
+  );
+  // Asks again for tiles that stayed blank, for example after a lost signal.
+  final _tileReset = StreamController<void>.broadcast();
+  Timer? _tileRetry;
   late final AnimationController _cameraAnimationController;
   late final AnimationController _routeDrawController;
   final _searchController = TextEditingController();
@@ -8297,6 +8302,8 @@ class _RouteMapTabState extends State<_RouteMapTab>
   );
   @override
   void dispose() {
+    _tileRetry?.cancel();
+    _tileReset.close();
     WidgetsBinding.instance.removeObserver(this);
     _focusCheckTimer?.cancel();
     _speedStaleTimer?.cancel();
@@ -8540,11 +8547,11 @@ class _RouteMapTabState extends State<_RouteMapTab>
     if (kDebugMode) debugPrint('driver map build'); // TEMP DEBUG
     return Stack(
       children: [
-        FutureBuilder<FileCacheStore>(
-          future: _tileCacheStore,
+        FutureBuilder<CachedTileProvider>(
+          future: _tileProvider,
           builder: (context, snapshot) {
-            final cacheStore = snapshot.data;
-            if (cacheStore == null) {
+            final tileProvider = snapshot.data;
+            if (tileProvider == null) {
               return ColoredBox(color: dkBg(Color(0xFFE8ECF1)));
             }
             return FlutterMap(
@@ -8561,17 +8568,23 @@ class _RouteMapTabState extends State<_RouteMapTab>
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.intertaxi.app',
-                  tileProvider: CachedTileProvider(
-                    store: cacheStore,
-                    maxStale: const Duration(days: 30),
-                  ),
-                  keepBuffer: 4,
-                  panBuffer: 2,
+                  tileProvider: tileProvider,
+                  keepBuffer: 3,
+                  // What is on screen comes first.
+                  panBuffer: 1,
+                  reset: _tileReset.stream,
+                  evictErrorTileStrategy:
+                      EvictErrorTileStrategy.notVisibleRespectMargin,
                   tileDisplay: const TileDisplay.fadeIn(
                     duration: Duration(milliseconds: 150),
                   ),
                   maxNativeZoom: 19,
-                  errorTileCallback: (tile, error, stackTrace) {},
+                  errorTileCallback: (tile, error, stackTrace) {
+                    _tileRetry ??= Timer(const Duration(seconds: 8), () {
+                      _tileRetry = null;
+                      if (mounted) _tileReset.add(null);
+                    });
+                  },
                 ),
                 if (_routePoints.isNotEmpty)
                   AnimatedBuilder(
