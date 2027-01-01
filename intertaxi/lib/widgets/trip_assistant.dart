@@ -25,7 +25,8 @@ Future<void> showTripAssistant(
   context: context,
   barrierDismissible: true,
   barrierLabel: tr('Пӯшидан'),
-  barrierColor: const Color(0x40000000),
+  // Only the car is shown, so the screen behind it stays as it is.
+  barrierColor: Colors.transparent,
   transitionDuration: const Duration(milliseconds: 750),
   pageBuilder: (context, _, _) => Align(
     alignment: Alignment.bottomCenter,
@@ -76,7 +77,6 @@ class TripAssistantSheet extends StatefulWidget {
 }
 
 class _TripAssistantSheetState extends State<TripAssistantSheet> {
-  String _sentence = '';
   bool _speaking = false;
   bool _closed = false;
 
@@ -96,19 +96,24 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
     await arrived;
     for (final sentence in sentences) {
       if (_leaving) return;
-      setState(() {
-        _sentence = sentence;
-        _speaking = true;
-      });
+      setState(() => _speaking = true);
       final spoken = await widget.voice.speak(sentence);
-      // Without a voice the words stay long enough to be read.
+      if (_leaving) return;
+      // There are no subtitles, so a silent car would explain nothing.
       if (!spoken) {
-        await Future<void>.delayed(
-          Duration(milliseconds: 900 + sentence.length * 45),
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Дар телефон овози тоҷикӣ ё русӣ нест. Онро дар танзимоти «Text-to-speech» насб кунед.',
+              ),
+            ),
+            duration: const Duration(seconds: 8),
+          ),
         );
+        break;
       }
     }
-    if (_leaving) return;
     setState(() => _speaking = false);
     await Future<void>.delayed(const Duration(seconds: 4));
     if (mounted && !_leaving) Navigator.of(context).pop();
@@ -125,79 +130,12 @@ class _TripAssistantSheetState extends State<TripAssistantSheet> {
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.all(12),
-      child: Material(
-        color: dkBg(Colors.white),
-        elevation: 16,
-        shadowColor: const Color(0x552563EB),
-        borderRadius: BorderRadius.circular(32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TalkingCar(speaking: _speaking),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr('Ёрдамчии InterTaxi'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: dkFg(const Color(0xFF2563EB)),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 78,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 350),
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: SlideTransition(
-                            position: Tween(
-                              begin: const Offset(0, .25),
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: child,
-                          ),
-                        ),
-                        child: Center(
-                          key: ValueKey(_sentence),
-                          child: Text(
-                            _sentence,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 17,
-                              height: 1.35,
-                              fontWeight: FontWeight.w600,
-                              color: dkFg(const Color(0xFF142033)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: IconButton(
-                  tooltip: tr('Пӯшидан'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: dkFg(const Color(0xFF6B7280)),
-                  ),
-                ),
-              ),
-            ],
-          ),
+      child: Semantics(
+        button: true,
+        label: '${tr('Ёрдамчии InterTaxi')}. ${tr('Пӯшидан')}',
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          child: TalkingCar(speaking: _speaking),
         ),
       ),
     ),

@@ -608,6 +608,8 @@ const Map<String, String> englishTranslations = {
   'Вақти рафтан нодуруст аст': 'The departure time is not valid',
   'Вақти рафтан бояд дар оянда бошад': 'The departure time must be in the future',
   'Вақти ин сафарро тағйир додан мумкин нест': 'The time of this trip cannot be changed',
+  'Дар телефон овози тоҷикӣ ё русӣ нест. Онро дар танзимоти «Text-to-speech» насб кунед.':
+      'This phone has no Tajik or Russian voice. Install one in the Text-to-speech settings.',
   'Ёрдамчии InterTaxi': 'InterTaxi assistant',
   'Субҳ ба хайр, ронандаи азиз!': 'Good morning, dear driver!',
   'Шаб ба хайр, ронандаи азиз!': 'Good evening, dear driver!',

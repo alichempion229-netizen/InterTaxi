@@ -84,7 +84,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TalkingCar), findsOneWidget);
-    expect(find.text(voice.said.single), findsOneWidget);
+    // Only the car: no subtitles, no title and no card behind it.
+    expect(find.text(voice.said.single), findsNothing);
+    expect(find.text('Ёрдамчии InterTaxi'), findsNothing);
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
 
     while (voice.current!.isCompleted == false) {
       voice.current!.complete(true);
@@ -96,5 +99,42 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TalkingCar), findsNothing);
     expect(voice.stopped, isTrue);
+  });
+
+  testWidgets('without a voice the driver is told why and the car leaves', (
+    tester,
+  ) async {
+    final voice = _FakeVoice();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showTripAssistant(
+                context,
+                from: 'Душанбе',
+                to: 'Хуҷанд',
+                distanceKm: 302,
+                durationMinutes: 290,
+                voice: voice,
+              ),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    voice.current!.complete(false);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(voice.said, hasLength(1));
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TalkingCar), findsNothing);
   });
 }

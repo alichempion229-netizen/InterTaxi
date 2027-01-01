@@ -26,18 +26,37 @@ class SystemAssistantVoice implements AssistantVoice {
       'en' => const ['en-US'],
       _ => const ['tg-TJ', 'ru-RU'],
     };
-    for (final language in wanted) {
-      if (await _tts.isLanguageAvailable(language) == true) {
-        await _tts.setLanguage(language);
-        _language = language;
-        break;
-      }
-    }
+    _language = await _pick(wanted) ?? await _pickFromOtherEngines(wanted);
     await _tts.setSpeechRate(0.45);
     await _tts.setPitch(1.05);
     await _tts.awaitSpeakCompletion(true);
     _ready = true;
     return _language;
+  }
+
+  /// The first of [wanted] that the current speech engine can read.
+  Future<String?> _pick(List<String> wanted) async {
+    for (final language in wanted) {
+      if (await _tts.isLanguageAvailable(language) == true) {
+        await _tts.setLanguage(language);
+        return language;
+      }
+    }
+    return null;
+  }
+
+  /// A phone's default engine may lack the voice that another one has.
+  Future<String?> _pickFromOtherEngines(List<String> wanted) async {
+    try {
+      for (final engine in await _tts.getEngines as List) {
+        await _tts.setEngine(engine as String);
+        final language = await _pick(wanted);
+        if (language != null) return language;
+      }
+    } catch (_) {
+      // Only Android lets an app choose the engine.
+    }
+    return null;
   }
 
   @override
@@ -50,8 +69,8 @@ class SystemAssistantVoice implements AssistantVoice {
         text = spellNumbers(text);
         if (language == 'ru-RU') text = forRussianVoice(text);
       }
-      await _tts.speak(text);
-      return true;
+      // The engine answers 0 when it refuses the sentence.
+      return await _tts.speak(text) != 0;
     } catch (_) {
       return false;
     }
