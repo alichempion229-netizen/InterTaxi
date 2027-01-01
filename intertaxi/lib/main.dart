@@ -80,8 +80,10 @@ import 'widgets/pickup_choice_dialog.dart';
 import 'widgets/return_trip_dialog.dart';
 import 'utils/last_route_trip.dart';
 import 'utils/route_progress.dart';
+import 'utils/trip_part.dart';
 import 'widgets/splash_loading_line.dart';
 import 'widgets/splash_view.dart';
+import 'widgets/stops_card.dart';
 import 'widgets/city_selection_modal.dart';
 import 'data/tajik_location_coordinates.dart';
 import 'utils/app_route.dart';
@@ -3212,6 +3214,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
   bool _womenFamilies = false;
   bool _takesParcels = false;
   final _parcelPriceController = TextEditingController();
+  // Towns on the way where the driver also takes passengers.
+  Set<String> _stops = {};
   bool _isLoading = false;
   bool _routeDurationApproximate = false;
   DateTime? _departureTime;
@@ -3304,6 +3308,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     if (order == null) return;
     _selectedFromLocation = order.fromLocation;
     _selectedToLocation = order.toLocation;
+    _stops = order.stops.toSet();
     _priceController.text = order.price.replaceAll(RegExp(r'[^0-9]'), '');
     // Booked places were taken off the seats while the ride was open.
     final seats = order.seats + (order.completedSeats ?? 0);
@@ -3383,6 +3388,14 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
     return '$hours соат $minutes дақиқа';
   }
 
+  /// A new route keeps only the chosen towns that are still on the way.
+  void _keepStopsOnRoute() => _stops = {
+    for (final stop in _routeStops) stop.name,
+  };
+
+  List<TripStop> get _routeStops =>
+      stopsFor(_selectedFromLocation, _selectedToLocation, _stops);
+
   int get _parcelPrice => _takesParcels
       ? int.tryParse(
               _parcelPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
@@ -3447,6 +3460,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         'available_seats': _seats,
         'women_families': _womenFamilies,
         'parcel_price': _parcelPrice,
+        'stops': [
+          for (final stop in _routeStops)
+            {'name': stop.name, 'share': stop.share},
+        ],
       }, returnEnvelope: true);
       if (serverResponse == null) {
         throw Exception(
@@ -3487,6 +3504,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
         carPlate: carInfo.plate,
         womenFamilies: _womenFamilies,
         parcelPrice: _parcelPrice,
+        // Only what the server kept: an older server knows no towns.
+        stops: [
+          for (final stop in readTripStops(serverTrip['stops'])) stop.name,
+        ],
       );
 
       // Plain async I/O (SharedPreferences) — never blocks the UI thread.
@@ -3499,6 +3520,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
       }
 
       if (!mounted) return;
+      if (_routeStops.isNotEmpty && order.stops.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Эълон нашр шуд, аммо шаҳрҳои сари роҳ нигоҳ дошта нашуданд'),
+            ),
+          ),
+        );
+      }
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
@@ -3680,7 +3710,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             ),
                           );
                           if (selected != null) {
-                            setState(() => _selectedFromLocation = selected);
+                            setState(() {
+                              _selectedFromLocation = selected;
+                              _keepStopsOnRoute();
+                            });
                             unawaited(_fillFromLastTrip());
                           }
                         },
@@ -3707,7 +3740,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                             ),
                           );
                           if (selected != null) {
-                            setState(() => _selectedToLocation = selected);
+                            setState(() {
+                              _selectedToLocation = selected;
+                              _keepStopsOnRoute();
+                            });
                             unawaited(_fillFromLastTrip());
                           }
                         },
@@ -3715,6 +3751,26 @@ class _CreateOrderScreenState extends State<CreateOrderScreen>
                       const SizedBox(height: 14),
                       _priceCard(),
                       const SizedBox(height: 14),
+                      if (_selectedFromLocation != null &&
+                          _selectedToLocation != null)
+                        ListenableBuilder(
+                          listenable: _priceController,
+                          builder: (context, _) => StopsCard(
+                            from: _selectedFromLocation!,
+                            to: _selectedToLocation!,
+                            price:
+                                int.tryParse(
+                                  _priceController.text.replaceAll(
+                                    RegExp(r'[^0-9]'),
+                                    '',
+                                  ),
+                                ) ??
+                                0,
+                            chosen: _stops,
+                            onChanged: (stops) =>
+                                setState(() => _stops = stops),
+                          ),
+                        ),
                       _dateCard(dateLabel),
                       const SizedBox(height: 22),
                       _seatsCard(),
@@ -4578,6 +4634,9 @@ class Order {
   final int parcelPrice;
   final int streetPassengers;
 
+  /// Towns on the way where the driver also takes passengers.
+  final List<String> stops;
+
   Order({
     required this.id,
     required this.fromLocation,
@@ -4601,6 +4660,7 @@ class Order {
     this.womenFamilies = false,
     this.parcelPrice = 0,
     this.streetPassengers = 0,
+    this.stops = const [],
   });
 
   Order copyWith({
@@ -4630,6 +4690,7 @@ class Order {
     womenFamilies: womenFamilies,
     parcelPrice: parcelPrice,
     streetPassengers: streetPassengers ?? this.streetPassengers,
+    stops: stops,
   );
 
   /// The same ride driven the other way, to prefill a new announcement.
@@ -4644,6 +4705,7 @@ class Order {
     createdAt: '',
     womenFamilies: womenFamilies,
     parcelPrice: parcelPrice,
+    stops: stops.reversed.toList(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -4669,6 +4731,7 @@ class Order {
     'womenFamilies': womenFamilies,
     'parcelPrice': parcelPrice,
     'streetPassengers': streetPassengers,
+    'stops': stops,
   };
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -4694,6 +4757,7 @@ class Order {
     womenFamilies: json['womenFamilies'] == true,
     parcelPrice: json['parcelPrice'] as int? ?? 0,
     streetPassengers: json['streetPassengers'] as int? ?? 0,
+    stops: [...?(json['stops'] as List?)?.whereType<String>()],
   );
 }
 
@@ -6164,6 +6228,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   ),
                 ],
               ),
+              if (order.stops.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  tr('Дар роҳ: {towns}', {
+                    'towns': order.stops.map((town) => tr(town)).join(', '),
+                  }),
+                  style: TextStyle(fontSize: 13, color: dkFgN(Colors.grey[600])),
+                ),
+              ],
               const SizedBox(height: 12),
               const Divider(height: 1),
               const SizedBox(height: 12),
@@ -7651,6 +7724,16 @@ class _BookingDecisionScreenState extends State<BookingDecisionScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
+              if (!isParcel(widget.booking) &&
+                  widget.booking['seat_price'] is int) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${tr('Нархи як ҷой:')} '
+                  '${tr('{price} сомонӣ', {'price': widget.booking['seat_price']})}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ],
               if (pickupText.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(

@@ -1052,6 +1052,8 @@ class ApiService {
     required int requestedSeats,
     String pickup = '',
     List<String> seats = const [],
+    String from = '',
+    String to = '',
   }) async {
     try {
       final base = await resolveBaseUrl();
@@ -1078,6 +1080,8 @@ class ApiService {
               'requested_seats': requestedSeats,
               'pickup': pickup,
               'seats': seats,
+              'from_location': from,
+              'to_location': to,
             }),
           )
           .timeout(const Duration(seconds: 45));
@@ -1101,6 +1105,8 @@ class ApiService {
     required String senderName,
     required String senderPhone,
     required Map<String, Object> parcel,
+    String from = '',
+    String to = '',
   }) async {
     try {
       final base = await resolveBaseUrl();
@@ -1117,6 +1123,8 @@ class ApiService {
               'passenger_name': senderName,
               'passenger_phone': senderPhone,
               'parcel': parcel,
+              'from_location': from,
+              'to_location': to,
             }),
           )
           .timeout(const Duration(seconds: 45));

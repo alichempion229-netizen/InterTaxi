@@ -37,6 +37,7 @@ from models import (
     VerificationSubmissionAttempt, RouteAlert, SEAT_CODES, seat_usage,
     FavoriteDriver, driver_rating,
     DriverStat, driver_record, UserBlock, UserReport, is_blocked,
+    pickup_time, same_place, trip_part,
 )
 from PIL import Image, ImageOps, UnidentifiedImageError
 from storage import create_verification_storage
@@ -153,6 +154,7 @@ def create_tables():
             'women_families': 'BOOLEAN DEFAULT FALSE NOT NULL',
             'parcel_price': 'INTEGER DEFAULT 0 NOT NULL',
             'street_passengers': 'INTEGER DEFAULT 0 NOT NULL',
+            'stops': "TEXT DEFAULT '' NOT NULL",
             'started_at': "TIMESTAMP NULL",
             'completed_at': "TIMESTAMP NULL",
         }
@@ -256,6 +258,7 @@ def create_tables():
             'decision_message': "VARCHAR(255) DEFAULT '' NOT NULL",
             'driver_message': "VARCHAR(500) DEFAULT '' NOT NULL",
             'requested_seats': "INTEGER DEFAULT 1 NOT NULL",
+            'seat_price': "INTEGER DEFAULT 0 NOT NULL",
             'pickup': "VARCHAR(16) DEFAULT '' NOT NULL",
             'seats': "VARCHAR(128) DEFAULT '' NOT NULL",
             'kind': "VARCHAR(8) DEFAULT 'seat' NOT NULL",
@@ -1235,6 +1238,33 @@ def _parcel_price(value):
         return 0
 
 
+MAX_TRIP_STOPS = 10
+
+
+def _read_stops(data):
+    """The checked towns on the way as JSON text, or None when they are wrong."""
+    stops = data.get('stops') or []
+    if not isinstance(stops, list) or len(stops) > MAX_TRIP_STOPS:
+        return None
+    places = [data['from_location'], data['to_location']]
+    checked, last_share = [], 0
+    for stop in stops:
+        if not isinstance(stop, dict):
+            return None
+        name, share = stop.get('name'), stop.get('share')
+        name = name.strip() if isinstance(name, str) else ''
+        if not name or len(name) > 256 or type(share) is not int:
+            return None
+        if not last_share < share < 1000:
+            return None
+        if any(same_place(name, place) for place in places):
+            return None
+        places.append(name)
+        checked.append({'name': name, 'share': share})
+        last_share = share
+    return json.dumps(checked, ensure_ascii=False) if checked else ''
+
+
 def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     """Validate payload and persist a new trip announcement.
 
@@ -1266,6 +1296,10 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
     except (ValueError, TypeError):
         duration_minutes = 0
 
+    stops = _read_stops(data)
+    if stops is None:
+        return None, 'Шаҳрҳои сари роҳ нодурустанд'
+
     trip = Trip(
         driver_id=owner_uid,
         owner_uid=owner_uid,
@@ -1281,6 +1315,7 @@ def _create_trip(data, fallback_driver_id='rest', owner_uid=None):
         car_plate=str(data.get('car_plate') or '').strip() or None,
         women_families=data.get('women_families') is True,
         parcel_price=_parcel_price(data.get('parcel_price')),
+        stops=stops,
         price=price,
         available_seats=seats,
         status='active',
@@ -1311,24 +1346,21 @@ def _notify_route_alerts(trip):
     RouteAlert.query.filter(
         RouteAlert.created_at < datetime.utcnow() - ROUTE_ALERT_LIFETIME
     ).delete()
-    route = _route_key(trip.from_location, trip.to_location)
-    waiting = [
-        alert for alert in RouteAlert.query.all()
-        if alert.passenger_uid != trip.owner_uid
-        and _route_key(alert.from_location, alert.to_location) == route
-    ]
-    passengers = [alert.passenger_uid for alert in waiting]
-    for alert in waiting:
-        db.session.delete(alert)
+    waiting = []
+    for alert in RouteAlert.query.all():
+        part = trip_part(trip, alert.from_location, alert.to_location)
+        if part and alert.passenger_uid != trip.owner_uid:
+            waiting.append((alert.passenger_uid, part))
+            db.session.delete(alert)
     db.session.commit()
-    for uid in passengers:
+    for uid, part in waiting:
         send_push(
             uid,
             'Мошин пайдо шуд',
-            f'{trip.from_location} → {trip.to_location}: {trip.price} сомонӣ',
+            f"{part['from_location']} → {part['to_location']}: {part['price']} сомонӣ",
             {'type': 'alert', 'event': 'route_alert', 'trip_id': trip.id},
         )
-    return passengers
+    return [uid for uid, _ in waiting]
 
 
 def _notify_followers(trip, skip):
@@ -1814,13 +1846,16 @@ def change_departure_rest(trip_id):
         return {'ok': True, 'trip': trip.to_dict(include_phone=True)}, 200
 
     trip.departure_time = value
-    text = f"Вақти рафтан тағйир ёфт: {departure.strftime('%d.%m %H:%M')}"
     waiting = Booking.query.filter(
         Booking.trip_id == trip.id,
         Booking.status.in_(('pending', 'approved')),
     ).all()
     for booking in waiting:
-        booking.decision_message = text
+        # Someone who gets in on the way is told the time at that place.
+        leaves = datetime.fromisoformat(pickup_time(trip, booking.from_location))
+        booking.decision_message = (
+            f"Вақти рафтан тағйир ёфт: {leaves.strftime('%d.%m %H:%M')}"
+        )
         booking.hidden_for_passenger = False
     db.session.commit()
     socketio.emit('trip_updated', trip.to_dict())
@@ -1829,7 +1864,8 @@ def change_departure_rest(trip_id):
         send_push(
             booking.passenger_uid,
             'Вақти сафар тағйир ёфт',
-            f'{trip.from_location} → {trip.to_location}. {text}',
+            f'{booking.from_location} → {booking.to_location}. '
+            f'{booking.decision_message}',
             {'type': 'alert', 'event': 'departure_changed', 'booking_id': booking.id},
         )
     return {'ok': True, 'trip': trip.to_dict(include_phone=True)}, 200
@@ -1852,11 +1888,14 @@ def _complete_trip_for_owner(trip_id, owner_uid):
     if trip.started_at is None:
         return None, None, False, ({'ok': False, 'error': 'Сафар ҳанӯз оғоз нашудааст'}, 409)
 
-    seats = int(db.session.query(
-        db.func.coalesce(db.func.sum(Booking.requested_seats), 0)
-    ).filter_by(trip_id=trip.id, status='approved', no_show=False).scalar() or 0)
-    seats += trip.street_passengers or 0
     price_per_seat = max(int(trip.price or 0), 0)
+    seats = trip.street_passengers or 0
+    fares = price_per_seat * seats
+    for booking in Booking.query.filter_by(
+        trip_id=trip.id, status='approved', no_show=False
+    ):
+        seats += booking.requested_seats or 0
+        fares += (booking.seat_price or price_per_seat) * (booking.requested_seats or 0)
     completed_at = datetime.utcnow()
     _driver_stat(owner_uid).completed += 1
     trip.status = 'completed'
@@ -1869,7 +1908,7 @@ def _complete_trip_for_owner(trip_id, owner_uid):
         to_location=trip.to_location,
         seats=seats,
         price_per_seat=price_per_seat,
-        amount=price_per_seat * seats + (trip.parcel_price or 0) * Booking.query.filter_by(
+        amount=fares + (trip.parcel_price or 0) * Booking.query.filter_by(
             trip_id=trip.id, status='approved', kind='parcel'
         ).count(),
         created_at=completed_at,
@@ -2131,6 +2170,21 @@ def _create_booking(data, passenger_uid):
         return None, 'Рақами телефони мусофир лозим аст'
     if is_blocked(passenger_uid, trip.owner_uid):
         return None, BLOCKED_TEXT
+    # Without places, as from older apps, it is the whole route.
+    whole = not data.get('from_location') and not data.get('to_location')
+    part = trip_part(
+        trip,
+        trip.from_location if whole else data.get('from_location') or '',
+        trip.to_location if whole else data.get('to_location') or '',
+    )
+    if part is None:
+        if not whole:
+            return None, 'Ин мошин дар ин масир намеравад'
+        part = {
+            'from_location': trip.from_location,
+            'to_location': trip.to_location,
+            'price': trip.price,
+        }
     parcel = data.get('parcel')
     kind = 'seat' if parcel is None else 'parcel'
     earlier = Booking.query.filter_by(
@@ -2146,7 +2200,7 @@ def _create_booking(data, passenger_uid):
     if duplicate:
         return None, 'Шумо аллакай дархост фиристодед, лутфан мунтазир монед.'
     if kind == 'parcel':
-        return _create_parcel(trip, data, parcel, passenger_uid)
+        return _create_parcel(trip, data, parcel, passenger_uid, part)
 
     seats = data.get('seats') or []
     if not isinstance(seats, list) or any(
@@ -2178,9 +2232,10 @@ def _create_booking(data, passenger_uid):
         passenger_name=str(data.get('passenger_name', '')).strip(),
         passenger_phone=passenger_phone,
         passenger_uid=passenger_uid,
-        from_location=trip.from_location,
-        to_location=trip.to_location,
+        from_location=part['from_location'],
+        to_location=part['to_location'],
         requested_seats=requested_seats,
+        seat_price=part['price'],
         seats=','.join(seats),
         pickup=pickup,
     )
@@ -2195,13 +2250,17 @@ def _create_booking(data, passenger_uid):
         'Дархости нави брон',
         f'{booking.passenger_name or booking.passenger_phone}: '
         f'{booking.requested_seats} ҷой мехоҳад'
+        + (
+            f". {part['from_location']} → {part['to_location']}, {part['price']} сомонӣ"
+            if trip.stops else ''
+        )
         + (f'. {PICKUP_TEXTS[pickup]}' if pickup else ''),
         {'type': 'alert', 'event': 'booking_request', 'booking_id': booking.id},
     )
     return {'booking': booking.to_dict(), 'trip': trip.to_dict()}, None
 
 
-def _create_parcel(trip, data, parcel, passenger_uid):
+def _create_parcel(trip, data, parcel, passenger_uid, part):
     """A request to carry a parcel. It holds no seat."""
     if not isinstance(parcel, dict):
         return None, 'Маълумоти дархост нодуруст аст'
@@ -2223,8 +2282,8 @@ def _create_parcel(trip, data, parcel, passenger_uid):
         passenger_name=str(data.get('passenger_name', '')).strip(),
         passenger_phone=str(data.get('passenger_phone', '')).strip(),
         passenger_uid=passenger_uid,
-        from_location=trip.from_location,
-        to_location=trip.to_location,
+        from_location=part['from_location'],
+        to_location=part['to_location'],
         requested_seats=0,
         kind='parcel',
         parcel_description=description,

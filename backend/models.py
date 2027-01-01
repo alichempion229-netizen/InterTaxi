@@ -1,5 +1,6 @@
 """Database models for the InterTaxi backend."""
 
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from flask import has_request_context, request
@@ -79,6 +80,9 @@ class Trip(db.Model):
     street_passengers = db.Column(db.Integer, nullable=False, default=0)
     # Somoni for one parcel; 0 when the driver takes none.
     parcel_price = db.Column(db.Integer, nullable=False, default=0)
+    # JSON list of the towns on the way, in driving order; '' for none.
+    # Each has a name and a share: how far along the route it is, in 1/1000.
+    stops = db.Column(db.Text, nullable=False, default='')
     started_at = db.Column(db.DateTime, nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -121,6 +125,7 @@ class Trip(db.Model):
             'driver_avatar_url': UserProfile.query.filter_by(uid=self.owner_uid).with_entities(UserProfile.avatar_url).scalar() if self.owner_uid else None,
             'from_location': self.from_location,
             'to_location': self.to_location,
+            'stops': trip_stops(self),
             'departure_time': self.departure_time,
             'duration_minutes': self.duration_minutes,
             'car_brand': self.car_brand,
@@ -142,6 +147,56 @@ class Trip(db.Model):
             'completed_at': self.completed_at.isoformat() + 'Z' if self.completed_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else '',
         }
+
+
+def trip_stops(trip):
+    """The towns where the driver also takes passengers, in driving order."""
+    return json.loads(trip.stops) if trip.stops else []
+
+
+def same_place(first, second):
+    # Compared in Python: SQLite cannot lower-case Cyrillic letters.
+    return (
+        ' '.join(str(first).split()).casefold()
+        == ' '.join(str(second).split()).casefold()
+    )
+
+
+def trip_part(trip, from_location, to_location):
+    """The part of the route between two places, or None if it is not driven.
+
+    The price follows the distance. lib/utils/trip_part.dart shows passengers
+    the same numbers, so both must change together.
+    """
+    points = [
+        (trip.from_location, 0),
+        *((stop['name'], stop['share']) for stop in trip_stops(trip)),
+        (trip.to_location, 1000),
+    ]
+    start = next((p for p in points if same_place(p[0], from_location)), None)
+    end = next((p for p in points if same_place(p[0], to_location)), None)
+    if start is None or end is None or start[1] >= end[1]:
+        return None
+    price = trip.price or 0
+    share = end[1] - start[1]
+    return {
+        'from_location': start[0],
+        'to_location': end[0],
+        'price': max((price * share + 500) // 1000, min(price, 5)),
+        'delay_minutes': ((trip.duration_minutes or 0) * start[1] + 500) // 1000,
+    }
+
+
+def pickup_time(trip, from_location):
+    """When the car is expected at the place where the passenger gets in."""
+    part = trip_part(trip, from_location, trip.to_location)
+    if not part or not part['delay_minutes']:
+        return trip.departure_time
+    try:
+        departure = datetime.fromisoformat(str(trip.departure_time).strip())
+    except ValueError:
+        return trip.departure_time
+    return (departure + timedelta(minutes=part['delay_minutes'])).isoformat()
 
 
 def driver_rating(driver_id):
@@ -237,6 +292,8 @@ class Booking(db.Model):
     decision_message = db.Column(db.String(255), nullable=False, default='')
     driver_message = db.Column(db.String(500), nullable=False, default='')
     requested_seats = db.Column(db.Integer, nullable=False, default=1)
+    # Somoni for one seat on a part of the route; 0 means the trip's price.
+    seat_price = db.Column(db.Integer, nullable=False, default=0)
     # Chosen places from SEAT_CODES, comma separated; '' from older apps.
     seats = db.Column(db.String(128), nullable=False, default='')
     # 'seat', or 'parcel' for something sent without a person.
@@ -303,7 +360,8 @@ class Booking(db.Model):
         if trip:
             data.update(
                 driver_name=trip.driver_name,
-                departure_time=trip.departure_time,
+                departure_time=pickup_time(trip, self.from_location),
+                seat_price=self.seat_price or trip.price,
                 car_brand=trip.car_brand,
                 car_model=trip.car_model,
                 car_color=trip.car_color,

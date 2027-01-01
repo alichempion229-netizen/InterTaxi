@@ -35,6 +35,7 @@ import '../services/api_service.dart';
 import '../services/socket_service.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
+import '../utils/trip_part.dart';
 
 import '../widgets/city_selection_modal.dart';
 import '../data/tajik_location_coordinates.dart';
@@ -2209,16 +2210,6 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
 
   /// Results are sorted: exact matches first, then by departure time.
 
-  bool _matchesRequestedRoute(DriverRide ride, String from, String to) {
-    String normalize(String value) =>
-        value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-
-    return normalize(ride.route.isNotEmpty ? ride.route.first : '') ==
-            normalize(from) &&
-        normalize(ride.route.length > 1 ? ride.route.last : '') ==
-            normalize(to);
-  }
-
   Future<void> _handleSearch() async {
     if (_fromCity == null || _toCity == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2260,10 +2251,11 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       final serverTrips = await ApiService.fetchTrips(from: from, to: to);
 
       for (final trip in serverTrips) {
-        final ride = DriverRide.fromMap(trip);
+        final part = tripPart(trip, from, to);
+        if (part == null) continue;
+        final ride = DriverRide.fromMap(part);
 
-        if (_matchesRequestedRoute(ride, from, to) &&
-            ride.availableSeats > 0 &&
+        if (ride.availableSeats > 0 &&
             !hasDeparted(ride.departureTime) &&
             seenIds.add(ride.id)) {
           rides.add(ride);
@@ -2334,9 +2326,10 @@ class _PassengerHomeScreenState extends State<PassengerHomeScreen> {
       // 1) Backend trips, filtered server-side by the EXACT route.
       final serverTrips = await ApiService.fetchTrips(from: from, to: to);
       for (final trip in serverTrips) {
-        final ride = DriverRide.fromMap(trip);
-        if (_matchesRequestedRoute(ride, from, to) &&
-            ride.availableSeats > 0 &&
+        final part = tripPart(trip, from, to);
+        if (part == null) continue;
+        final ride = DriverRide.fromMap(part);
+        if (ride.availableSeats > 0 &&
             !hasDeparted(ride.departureTime) &&
             seenIds.add(ride.id)) {
           rides.add(ride);

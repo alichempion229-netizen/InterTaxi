@@ -647,4 +647,10 @@ const Map<String, String> englishTranslations = {
   'барф': 'snow',
   'раъду барқ': 'thunderstorm',
   'ҳаво тағйирёбанда': 'changeable weather',
+  'Шаҳрҳои сари роҳ': 'Towns on the way',
+  'Шаҳрҳоеро интихоб кунед, ки аз онҳо мусофир мегиред': 'Choose the towns where you pick up passengers',
+  'Дар роҳ: {towns}': 'On the way: {towns}',
+  'Мошин аз {from} то {to} меравад. Вақт тақрибӣ аст.': 'The car goes from {from} to {to}. The time is approximate.',
+  'Дар роҳи {from} → {to}': 'On the way {from} → {to}',
+  'Эълон нашр шуд, аммо шаҳрҳои сари роҳ нигоҳ дошта нашуданд': 'The ride is posted, but the towns on the way were not saved',
 };

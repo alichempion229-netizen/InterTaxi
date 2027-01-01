@@ -34,6 +34,10 @@ class DriverRide {
   final DateTime departureTime;
   final int durationMinutes;
 
+  /// The driver's whole route when this ride is only a part of it, else ''.
+  final String wholeFrom;
+  final String wholeTo;
+
   /// Ordered stops of the trip. [route.first] = origin, [route.last] = final
   /// destination. Intermediate stops make partial-segment matching possible.
   final List<String> route;
@@ -62,6 +66,8 @@ class DriverRide {
     required this.availableSeats,
     required this.departureTime,
     this.durationMinutes = 0,
+    this.wholeFrom = '',
+    this.wholeTo = '',
     required this.route,
     required this.fullRoutePrice,
   });
@@ -121,6 +127,8 @@ class DriverRide {
           int.tryParse(map['available_seats']?.toString() ?? '') ?? 0,
       departureTime: departure,
       durationMinutes: durationMinutes,
+      wholeFrom: map['route_from']?.toString() ?? '',
+      wholeTo: map['route_to']?.toString() ?? '',
       route: [from, to],
       fullRoutePrice: int.tryParse(map['price']?.toString() ?? '') ?? 0,
     );
@@ -216,6 +224,8 @@ class DriverRide {
       'car_photo_thumbs': carPhotoThumbs,
       'from_location': route.isNotEmpty ? route.first : '',
       'to_location': route.length > 1 ? route.last : '',
+      if (wholeFrom.isNotEmpty) 'route_from': wholeFrom,
+      if (wholeTo.isNotEmpty) 'route_to': wholeTo,
       'price': fullRoutePrice,
       'available_seats': availableSeats,
       'departure_time': departureTime.toIso8601String(),
@@ -235,7 +245,7 @@ class DriverRide {
 
   /// True when the driver goes exactly from [from] to [to] (no detours).
   bool isExactMatch(String from, String to) =>
-      route.first == from && route.last == to;
+      wholeFrom.isEmpty && route.first == from && route.last == to;
 
   /// Price per seat for the requested segment, computed proportionally
   /// to the number of legs the passenger occupies on the driver's route.

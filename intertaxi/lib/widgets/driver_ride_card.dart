@@ -115,6 +115,20 @@ class _DriverRideCardState extends State<DriverRideCard> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _buildRoute(from, to),
+                              if (widget.ride.wholeFrom.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  tr('Дар роҳи {from} → {to}', {
+                                    'from': tr(widget.ride.wholeFrom),
+                                    'to': tr(widget.ride.wholeTo),
+                                  }),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: dkFg(LightGlassColors.primaryBlue),
+                                  ),
+                                ),
+                              ],
                               if (widget.ride.womenFamilies) ...[
                                 const SizedBox(height: 6),
                                 const WomenFamiliesBadge(),

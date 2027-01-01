@@ -25,6 +25,7 @@ import '../widgets/parcel_sheet.dart';
 import '../widgets/women_families.dart';
 import '../utils/app_route.dart';
 import '../utils/route_metrics.dart';
+import '../utils/trip_part.dart';
 import '../widgets/pickup_choice_dialog.dart';
 import '../data/tajik_location_coordinates.dart';
 
@@ -204,7 +205,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final trips = await ApiService.fetchTrips();
     for (final trip in trips) {
       if (trip['id']?.toString() != tripId) continue;
-      if (mounted) setState(() => _tripDetails = {..._tripDetails, ...trip});
+      // The server sends the whole route; this passenger may ride a part.
+      final shown = tripPart(trip, _from, _to) ?? trip;
+      if (mounted) setState(() => _tripDetails = {..._tripDetails, ...shown});
       return;
     }
   }
@@ -241,6 +244,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   String get _id => _tripDetails['id']?.toString() ?? '';
   String get _from => _tripDetails['from_location']?.toString() ?? '-';
   String get _to => _tripDetails['to_location']?.toString() ?? '-';
+  /// The driver's whole route when this passenger rides only a part of it.
+  String get _wholeFrom => _tripDetails['route_from']?.toString() ?? '';
+  String get _wholeTo => _tripDetails['route_to']?.toString() ?? '';
+  // Empty for the whole route, which every server version understands.
+  String get _bookedFrom => _wholeFrom.isEmpty ? '' : _from;
+  String get _bookedTo => _wholeFrom.isEmpty ? '' : _to;
   String get _price => _tripDetails['price']?.toString() ?? '0';
   String get _seats => _tripDetails['available_seats']?.toString() ?? '0';
   String get _departure {
@@ -517,6 +526,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       requestedSeats: seats.length,
       pickup: pickup.value,
       seats: seats,
+      from: _bookedFrom,
+      to: _bookedTo,
     );
     if (!mounted) return;
     setState(() => _booking = false);
@@ -664,6 +675,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       senderName: widget.passengerName,
       senderPhone: widget.passengerPhone,
       parcel: parcel,
+      from: _bookedFrom,
+      to: _bookedTo,
     );
     if (!mounted) return;
     setState(() => _booking = false);
@@ -763,6 +776,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             iconColor: dkFg(Colors.redAccent),
             text: tr(_to),
           ),
+          if (_routeNote.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                _routeNote,
+                style: TextStyle(color: dkFg(Colors.white70), fontSize: 13),
+              ),
+            ),
           if (locationCoordinatesFor(_from) == null ||
               locationCoordinatesFor(_to) == null)
             Padding(
@@ -775,6 +796,20 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         ],
       ),
     );
+  }
+
+  String get _routeNote {
+    if (_wholeFrom.isNotEmpty) {
+      return tr('Мошин аз {from} то {to} меравад. Вақт тақрибӣ аст.', {
+        'from': tr(_wholeFrom),
+        'to': tr(_wholeTo),
+      });
+    }
+    final towns = readTripStops(_tripDetails['stops']);
+    if (towns.isEmpty) return '';
+    return tr('Дар роҳ: {towns}', {
+      'towns': towns.map((town) => tr(town.name)).join(', '),
+    });
   }
 
   Widget _buildDriverProfile() {
