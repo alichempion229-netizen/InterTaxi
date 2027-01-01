@@ -496,6 +496,37 @@ def _password_matches(password, encoded):
         return False
 
 
+def _sync_admin_from_env():
+    """Make ADMIN_USERNAME / ADMIN_PASSWORD from the server settings work.
+
+    Creates the account, or replaces its password and signs its sessions out,
+    so that a forgotten password is reset without a server shell.
+    """
+    username = os.environ.get('ADMIN_USERNAME', '').strip()
+    password = os.environ.get('ADMIN_PASSWORD', '')
+    if not username or not password:
+        return
+    if len(username) > 120 or len(password) < 14:
+        logger.warning('ADMIN_PASSWORD ignored: use at least 14 characters.')
+        return
+    with app.app_context():
+        account = AdminAccount.query.filter_by(username=username).first()
+        if account is None:
+            db.session.add(AdminAccount(
+                username=username, password_hash=_password_hash(password),
+            ))
+        elif _password_matches(password, account.password_hash):
+            return
+        else:
+            account.password_hash = _password_hash(password)
+            AdminSession.query.filter_by(admin_id=account.id).delete()
+            AdminLoginAttempt.query.delete()
+        db.session.commit()
+
+
+_sync_admin_from_env()
+
+
 def _is_loopback_admin_request():
     """Only enable the development shortcut for direct loopback clients."""
     return request.remote_addr in {'127.0.0.1', '::1'}
