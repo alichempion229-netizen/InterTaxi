@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intertaxi/screens/route_screen.dart';
+import 'package:intertaxi/services/map_tile_cache.dart';
 import 'package:intertaxi/widgets/snow_overlay.dart';
 
 class _FailedTile extends Fake implements TileImage {
@@ -15,16 +16,23 @@ void main() {
   testWidgets('a failed map tile does not rebuild the whole tile layer', (
     tester,
   ) async {
+    // The saved tiles are opened first.
+    await tester.runAsync(() => MapTileCache.tiles);
     await tester.pumpWidget(
       const MaterialApp(
         home: RouteScreen(fromCity: 'Душанбе', toCity: 'Кӯлоб'),
       ),
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
-    TileLayer layer() => tester.widget<TileLayer>(find.byType(TileLayer));
+    // The detailed tiles; the wide ones lie under them.
+    TileLayer layer() =>
+        tester.widget<TileLayer>(find.byType(TileLayer).last);
     final key = layer().key;
 
-    layer().errorTileCallback!(
+    layer().errorTileCallback?.call(
       _FailedTile(),
       const SocketException('offline'),
       null,

@@ -15,6 +15,7 @@ import '../models/car_brand.dart';
 import '../models/car_color.dart';
 import '../services/api_service.dart';
 import '../services/phone_dialer.dart';
+import '../widgets/logo_plate.dart';
 import '../widgets/driver_rating_badge.dart';
 import '../widgets/driver_reliability.dart';
 import '../widgets/report_user.dart';
@@ -1279,7 +1280,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             height: 30,
             child: logoAsset == null
                 ? Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue))
-                : ClipRRect(
+                : LogoPlate(
+                    size: 30,
+                    child: ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: logoAsset.endsWith('.svg')
                         ? SvgPicture.asset(
@@ -1288,7 +1291,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             height: 30,
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) =>
-                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue)),
+                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkOn(AppColors.primaryBlue)),
                           )
                         : Image.asset(
                             logoAsset,
@@ -1296,10 +1299,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             height: 30,
                             fit: BoxFit.contain,
                             cacheWidth: 60,
-                            cacheHeight: 60,
+                            color: LogoPlate.pictureColor,
+                            colorBlendMode: BlendMode.multiply,
                             errorBuilder: (context, error, stackTrace) =>
-                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkFg(AppColors.primaryBlue)),
+                                Icon(AppIcons.directions_car_rounded, size: 24, color: dkOn(AppColors.primaryBlue)),
                           ),
+                    ),
                   ),
           ),
           const SizedBox(height: 5),

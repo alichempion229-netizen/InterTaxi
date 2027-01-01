@@ -84,11 +84,16 @@ void main() {
 
     await tester.tap(find.text('go'));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    // It flies in from the lower right corner.
+    await tester.pump(const Duration(milliseconds: 300));
+    final flying = tester.getCenter(find.byType(TalkingCar));
+    expect(flying.dx, greaterThan(400));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump();
     expect(find.byType(TalkingCar), findsOneWidget);
-    // It stops under the SOS button, at half of its earlier size.
+    // It lands under the SOS button.
     final car = tester.getRect(find.byType(TalkingCar));
-    expect(car.width, 180);
+    expect(car.width, moreOrLessEquals(144, epsilon: .5));
     expect(car.top, inInclusiveRange(66, 100));
     expect(car.left, lessThan(24));
     // The mouth waits for the sound.
@@ -142,7 +147,8 @@ void main() {
 
     await tester.tap(find.text('go'));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pump();
     voice.current!.complete(false);
     await tester.pump();
     expect(find.byType(SnackBar), findsOneWidget);
@@ -150,6 +156,41 @@ void main() {
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TalkingCar), findsNothing);
+  });
+
+  testWidgets('with animations removed it only fades in at its place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTripAssistant(
+              context,
+              from: 'Душанбе',
+              to: 'Хуҷанд',
+              distanceKm: 302,
+              durationMinutes: 290,
+              voice: _FakeVoice(),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(find.byType(TalkingCar)), const Offset(8, 74));
+
+    await tester.tap(find.byType(TalkingCar));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
     expect(find.byType(TalkingCar), findsNothing);
   });
 }

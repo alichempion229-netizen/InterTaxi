@@ -13,6 +13,7 @@ import 'package:latlong2/latlong.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 import '../widgets/map_credit.dart';
+import '../widgets/map_tiles.dart';
 import '../widgets/snow_overlay.dart';
 import '../data/tajik_location_coordinates.dart';
 import '../utils/route_metrics.dart';
@@ -496,24 +497,7 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.intertaxi.app',
-              retinaMode: false,
-              keepBuffer: 4,
-              panBuffer: 2,
-              tileDisplay: const TileDisplay.fadeIn(
-                duration: Duration(milliseconds: 100),
-              ),
-              maxNativeZoom: 19,
-              // Failed tiles are asked for again when they come back into
-              // view. Rebuilding the whole layer here made the map blink.
-              evictErrorTileStrategy:
-                  EvictErrorTileStrategy.notVisibleRespectMargin,
-              errorTileCallback: (tile, error, stackTrace) {
-                debugPrint('OSM tile ${tile.coordinates} failed: $error');
-              },
-            ),
+            const MapTiles(),
             PolylineLayer<Object>(
               polylines: [
                 if (_userToOriginPolyline.length > 1)

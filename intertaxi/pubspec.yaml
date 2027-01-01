@@ -106,7 +106,7 @@ flutter:
     - assets/backgroundannounce2.png
     - assets/informationvar2.png
     - assets/audios/
-    - assets/assistent_face.png
+    - assets/assistance2_face.png
     - assets/images/
     - assets/icon.png
     - assets/iconcar1.png
@@ -134,6 +134,11 @@ flutter:
     - assets/position1.png
     - assets/position2.png
     - assets/position3.png
+    - assets/passenger2_dark.jpg
+    - assets/driver1_dark.jpg
+    - assets/position1_dark.png
+    - assets/position2_dark.png
+    - assets/position3_dark.png
     - assets/taxi-brake.mp4
     - assets/logos/
     - assets/logos/cars/

@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_map_cache/flutter_map_cache.dart';
 import 'package:http_cache_file_store/http_cache_file_store.dart';
@@ -14,18 +16,10 @@ class MapTileCache {
   static const _maxPrefetchTilesPerZoom = 16;
   static const _userAgent = 'flutter_map (com.intertaxi.app)';
   static const _tileUrl = 'https://tile.openstreetmap.org';
-  static final Future<FileCacheStore> _store = _createStore();
-  static bool _pruned = false;
+  static final Future<CacheStore> _store = _openStore();
 
-  static Future<FileCacheStore> get store async {
-    final cacheStore = await _store;
-    // Reading the whole cache is slow, so it happens once per start.
-    if (!_pruned) {
-      _pruned = true;
-      unawaited(_pruneCache());
-    }
-    return cacheStore;
-  }
+  /// Shared by every map, so they use the same saved tiles and connections.
+  static final Future<CachedTileProvider> tiles = _store.then(provider);
 
   /// Saved tiles first. A request that stalls or fails is tried again, so no
   /// hole is left in the map.
@@ -42,20 +36,27 @@ class MapTileCache {
         headers: {'User-Agent': _userAgent},
       ),
     );
-    if (adapter != null) dio.httpClientAdapter = adapter;
+    dio.httpClientAdapter = TileQueue(
+      adapter ??
+          IOHttpClientAdapter(
+            // Opening a connection is the slow part on a phone, so they are
+            // kept for the next tiles.
+            createHttpClient: () =>
+                HttpClient()..idleTimeout = const Duration(seconds: 60),
+          ),
+      retryDelay: retryDelay,
+    );
     return CachedTileProvider(
       store: store,
       dio: dio,
       maxStale: const Duration(days: 30),
-      interceptors: [_RetryTiles(dio, retryDelay)],
     );
   }
 
   static Future<void> prefetchRoute(List<LatLng> route) async {
     if (route.length < 2) return;
     try {
-      final cacheStore = await _store;
-      final tileProvider = provider(cacheStore);
+      final tileProvider = await MapTileCache.tiles;
       final tiles = <String>[];
       for (var zoom = 8; zoom <= 12; zoom++) {
         final candidates = _corridorTiles(route, zoom);
@@ -79,7 +80,10 @@ class MapTileCache {
             try {
               await tileProvider.dio.get<List<int>>(
                 '$_tileUrl/$tile.png',
-                options: Options(responseType: ResponseType.bytes),
+                options: Options(
+                  responseType: ResponseType.bytes,
+                  extra: {TileQueue.background: true},
+                ),
               );
             } catch (_) {
               // Keep tile prefetch in the background and let the map retry.
@@ -173,9 +177,15 @@ class MapTileCache {
     }
   }
 
-  static Future<FileCacheStore> _createStore() async {
-    final directory = await _cacheDirectory();
-    return FileCacheStore(directory.path);
+  static Future<CacheStore> _openStore() async {
+    try {
+      final directory = await _cacheDirectory();
+      unawaited(_pruneCache().catchError((Object _) {}));
+      return _TileStore(directory.path);
+    } catch (_) {
+      // The map must still open when the phone gives no folder.
+      return MemCacheStore();
+    }
   }
 
   static Future<Directory> _cacheDirectory() async {
@@ -184,30 +194,141 @@ class MapTileCache {
   }
 }
 
-class _RetryTiles extends Interceptor {
-  _RetryTiles(this._dio, this._delay);
+class _TileStore extends FileCacheStore {
+  _TileStore(super.directory);
 
-  final Dio _dio;
-  final Duration _delay;
+  /// The package reads every saved tile when it starts, which holds up the
+  /// first map. Old tiles are removed by date in [MapTileCache] instead.
+  @override
+  Future<void> clean({
+    CachePriority priorityOrBelow = CachePriority.high,
+    bool staleOnly = false,
+  }) async {
+    if (staleOnly) return;
+    await super.clean(priorityOrBelow: priorityOrBelow);
+  }
+}
+
+/// Loads a few tiles at a time over connections that stay open. Tiles on the
+/// screen go before the ones saved for later, and a tile that fails is asked
+/// for again by itself, without touching the others.
+class TileQueue implements HttpClientAdapter {
+  TileQueue(this._inner, {required this.retryDelay});
+
+  /// Marks a request whose tile nobody is looking at yet.
+  static const background = 'tileBackground';
+  static const maxRunning = 6;
+  static const _maxBackground = 2;
+  static const _longestDelay = Duration(seconds: 10);
+
+  final HttpClientAdapter _inner;
+  final Duration retryDelay;
+  final _waiting = <(Completer<void>, bool)>[];
+  int _running = 0;
 
   @override
-  Future<void> onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
   ) async {
-    final attempt = err.requestOptions.extra['tileAttempt'] as int? ?? 1;
-    final status = err.response?.statusCode;
-    // A refusal stays a refusal; a lost or busy connection may pass.
-    final worthIt = status == null || status >= 500 || status == 429;
-    if (err.type == DioExceptionType.cancel || !worthIt || attempt >= 3) {
-      return handler.next(err);
-    }
-    await Future<void>.delayed(_delay * attempt);
-    err.requestOptions.extra['tileAttempt'] = attempt + 1;
-    try {
-      handler.resolve(await _dio.fetch<dynamic>(err.requestOptions));
-    } on DioException catch (error) {
-      handler.next(error);
+    var cancelled = false;
+    unawaited(cancelFuture?.then((_) => cancelled = true));
+    for (var attempt = 1; ; attempt++) {
+      await _turn(options, cancelFuture);
+      // The map stops asking for a tile once it is out of sight; until then
+      // it is worth trying. Nobody waits for the others, so they give up.
+      final last = cancelFuture == null && attempt >= 3;
+      try {
+        if (cancelled) throw _cancelled(options);
+        final body = await _load(options, requestStream, cancelFuture);
+        final busy = body.statusCode >= 500 || body.statusCode == 429;
+        if (!busy || last) return body;
+      } catch (_) {
+        if (cancelled || last) rethrow;
+      } finally {
+        _running--;
+        _startNext();
+      }
+      final delay = retryDelay * attempt;
+      await _wait(
+        delay > _longestDelay ? _longestDelay : delay,
+        cancelFuture,
+      );
+      if (cancelled) throw _cancelled(options);
     }
   }
+
+  Future<ResponseBody> _load(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final body = await _inner.fetch(options, requestStream, cancelFuture);
+    // Read here, so that the next tile starts when this one is complete.
+    final bytes = BytesBuilder(copy: false);
+    await body.stream
+        .timeout(options.receiveTimeout ?? const Duration(seconds: 10))
+        .forEach(bytes.add);
+    final type = body.headers['content-type']?.firstOrNull;
+    if (body.statusCode == 200 && type != null && !type.startsWith('image/')) {
+      // A Wi-Fi sign-in page, for example. It must not be saved as a tile.
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Not a map tile: $type',
+      );
+    }
+    return ResponseBody.fromBytes(
+      bytes.takeBytes(),
+      body.statusCode,
+      headers: body.headers,
+      statusMessage: body.statusMessage,
+    );
+  }
+
+  Future<void> _turn(RequestOptions options, Future<void>? cancelFuture) {
+    final entry = (Completer<void>(), options.extra[background] == true);
+    _waiting.add(entry);
+    unawaited(
+      cancelFuture?.then((_) {
+        if (_waiting.remove(entry)) entry.$1.completeError(_cancelled(options));
+      }),
+    );
+    _startNext();
+    return entry.$1.future;
+  }
+
+  void _startNext() {
+    while (_running < maxRunning && _waiting.isNotEmpty) {
+      var next = _waiting.indexWhere((entry) => !entry.$2);
+      if (next < 0) {
+        if (_running >= _maxBackground) return;
+        next = 0;
+      }
+      _running++;
+      _waiting.removeAt(next).$1.complete();
+    }
+  }
+
+  static Future<void> _wait(Duration delay, Future<void>? cancelFuture) {
+    final done = Completer<void>();
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    final timer = Timer(delay, finish);
+    unawaited(
+      cancelFuture?.then((_) {
+        timer.cancel();
+        finish();
+      }),
+    );
+    return done.future;
+  }
+
+  static DioException _cancelled(RequestOptions options) =>
+      DioException.requestCancelled(requestOptions: options, reason: null);
+
+  @override
+  void close({bool force = false}) => _inner.close(force: force);
 }

@@ -147,7 +147,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     children: [
                       Expanded(
                         child: SettingsEntrance(order: 1, child: _RoleCard(
-                          asset: 'assets/passenger2.png',
+                          asset: dkAsset('assets/passenger2.png'),
                           title: tr('Мусофир'),
                           subtitle: tr('Сафар ёбед ва чой банд кунед'),
                           icon: Icons.luggage_rounded,
@@ -158,7 +158,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                       const SizedBox(height: 12),
                       Expanded(
                         child: SettingsEntrance(order: 2, child: _RoleCard(
-                          asset: 'assets/driver1.png',
+                          asset: dkAsset('assets/driver1.png'),
                           title: tr('Ронанда'),
                           subtitle: tr('Сафар эълон кунед, мусофир гиред'),
                           icon: Icons.local_taxi_rounded,

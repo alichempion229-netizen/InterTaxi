@@ -9,6 +9,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'widgets/language_selector.dart';
 import 'widgets/map_credit.dart';
+import 'widgets/logo_plate.dart';
+import 'widgets/map_tiles.dart';
 import 'screens/first_setup_screen.dart';
 import 'widgets/settings_widgets.dart';
 import 'widgets/lost_item.dart';
@@ -23,7 +25,6 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_map_cache/flutter_map_cache.dart';
 import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -534,8 +535,8 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       dkAsset('assets/background all.png'),
       dkAsset('assets/backgroundannounce.png'),
       dkAsset('assets/postannounce.png'),
-      'assets/passenger2.png',
-      'assets/driver1.png',
+      dkAsset('assets/passenger2.png'),
+      dkAsset('assets/driver1.png'),
       'assets/icon.png',
       'assets/iconcar1.png',
       dkAsset('assets/informationcar.png'),
@@ -546,9 +547,9 @@ class _InterTaxiAppState extends State<InterTaxiApp> {
       dkAsset('assets/not result.png'),
       dkAsset('assets/not announce.png'),
       dkAsset('assets/notannounceyet.png'),
-      'assets/position1.png',
-      'assets/position2.png',
-      'assets/position3.png',
+      dkAsset('assets/position1.png'),
+      dkAsset('assets/position2.png'),
+      dkAsset('assets/position3.png'),
     ]) {
       precacheImage(AssetImage(asset), context);
     }
@@ -3020,6 +3021,10 @@ class _CarBrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LogoPlate(child: _picture());
+  }
+
+  Widget _picture() {
     if (brand.logoAsset.endsWith('.svg')) {
       return SvgPicture.asset(
         brand.logoAsset,
@@ -3032,7 +3037,8 @@ class _CarBrandLogo extends StatelessWidget {
       brand.logoAsset,
       fit: BoxFit.contain,
       cacheWidth: 96,
-      cacheHeight: 96,
+      color: LogoPlate.pictureColor,
+      colorBlendMode: BlendMode.multiply,
       errorBuilder: (_, _, _) => _BrandInitials(name: brand.name),
     );
   }
@@ -3048,7 +3054,8 @@ class _BrandInitials extends StatelessWidget {
     child: Text(
       name.characters.first.toUpperCase(),
       style: TextStyle(
-        color: dkFg(Color(0xFF0066FF)),
+        // On the silver plate in the dark theme.
+        color: dkOn(Color(0xFF0066FF)),
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
@@ -7763,12 +7770,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
   static const _cameraFocusDuration = Duration(milliseconds: 700);
   static const _cameraPauseDuration = Duration(seconds: 1);
   final _mapController = MapController();
-  final Future<CachedTileProvider> _tileProvider = MapTileCache.store.then(
-    MapTileCache.provider,
-  );
-  // Asks again for tiles that stayed blank, for example after a lost signal.
-  final _tileReset = StreamController<void>.broadcast();
-  Timer? _tileRetry;
   late final AnimationController _cameraAnimationController;
   late final AnimationController _routeDrawController;
   final _searchController = TextEditingController();
@@ -8302,8 +8303,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
   );
   @override
   void dispose() {
-    _tileRetry?.cancel();
-    _tileReset.close();
     WidgetsBinding.instance.removeObserver(this);
     _focusCheckTimer?.cancel();
     _speedStaleTimer?.cancel();
@@ -8351,11 +8350,6 @@ class _RouteMapTabState extends State<_RouteMapTab>
     if (!mounted || generation != _routeIntroGeneration) return;
     await Future<void>.delayed(_cameraPauseDuration);
     if (!mounted || generation != _routeIntroGeneration) return;
-    await _animateCamera(a, b, 15, 15, duration: _cameraMoveDuration);
-    if (!mounted || generation != _routeIntroGeneration) return;
-    await Future<void>.delayed(_cameraPauseDuration);
-    if (!mounted || generation != _routeIntroGeneration) return;
-
     final halfKm = const Distance().as(LengthUnit.Kilometer, a, b) / 2;
     final fitZoom = halfKm <= 8
         ? 14.0
@@ -8366,6 +8360,20 @@ class _RouteMapTabState extends State<_RouteMapTab>
         : halfKm <= 110
         ? 8.0
         : 6.0;
+    // Up to the height of the whole route and down again. At street level the
+    // tiles between two cities could never load in time.
+    await _animateCamera(
+      a,
+      b,
+      15,
+      15,
+      duration: _cameraMoveDuration,
+      rise: 15 - fitZoom,
+    );
+    if (!mounted || generation != _routeIntroGeneration) return;
+    await Future<void>.delayed(_cameraPauseDuration);
+    if (!mounted || generation != _routeIntroGeneration) return;
+
     final center = LatLng(
       (a.latitude + b.latitude) / 2,
       (a.longitude + b.longitude) / 2,
@@ -8384,6 +8392,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
     double fromZoom,
     double toZoom, {
     Duration duration = _cameraMoveDuration,
+    double rise = 0,
   }) async {
     final controller = _cameraAnimationController;
     controller.duration = duration;
@@ -8394,7 +8403,7 @@ class _RouteMapTabState extends State<_RouteMapTab>
         from.latitude + (to.latitude - from.latitude) * t,
         from.longitude + (to.longitude - from.longitude) * t,
       );
-      _zoom = fromZoom + (toZoom - fromZoom) * t;
+      _zoom = fromZoom + (toZoom - fromZoom) * t - rise * sin(pi * t);
       _mapController.move(center, _zoom);
     }
 
@@ -8547,124 +8556,95 @@ class _RouteMapTabState extends State<_RouteMapTab>
     if (kDebugMode) debugPrint('driver map build'); // TEMP DEBUG
     return Stack(
       children: [
-        FutureBuilder<CachedTileProvider>(
-          future: _tileProvider,
-          builder: (context, snapshot) {
-            final tileProvider = snapshot.data;
-            if (tileProvider == null) {
-              return ColoredBox(color: dkBg(Color(0xFFE8ECF1)));
-            }
-            return FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                backgroundColor: dkBg(Color(0xFFE8ECF1)),
-                initialCenter: _initialLocation,
-                initialZoom: 13,
-                maxZoom: 18,
-                minZoom: 3,
-                onTap: (_, point) => setState(() => _selectedLocation = point),
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            backgroundColor: dkBg(Color(0xFFE8ECF1)),
+            initialCenter: _initialLocation,
+            initialZoom: 13,
+            maxZoom: 18,
+            minZoom: 3,
+            onTap: (_, point) => setState(() => _selectedLocation = point),
+          ),
+          children: [
+            const MapTiles(),
+            if (_routePoints.isNotEmpty)
+              AnimatedBuilder(
+                animation: Listenable.merge([
+                  _routeDrawController,
+                  _carPosition,
+                ]),
+                builder: (context, _) {
+                  final visiblePoints = _visibleRoutePoints;
+                  if (visiblePoints.length < 2)
+                    return const SizedBox.shrink();
+                  return PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: visiblePoints,
+                        color: const Color(0xFF0066FF),
+                        strokeWidth: 6,
+                        borderColor: dkLine(Colors.white),
+                        borderStrokeWidth: 2,
+                      ),
+                    ],
+                  );
+                },
               ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.intertaxi.app',
-                  tileProvider: tileProvider,
-                  keepBuffer: 3,
-                  // What is on screen comes first.
-                  panBuffer: 1,
-                  reset: _tileReset.stream,
-                  evictErrorTileStrategy:
-                      EvictErrorTileStrategy.notVisibleRespectMargin,
-                  tileDisplay: const TileDisplay.fadeIn(
-                    duration: Duration(milliseconds: 150),
-                  ),
-                  maxNativeZoom: 19,
-                  errorTileCallback: (tile, error, stackTrace) {
-                    _tileRetry ??= Timer(const Duration(seconds: 8), () {
-                      _tileRetry = null;
-                      if (mounted) _tileReset.add(null);
-                    });
-                  },
-                ),
-                if (_routePoints.isNotEmpty)
-                  AnimatedBuilder(
-                    animation: Listenable.merge([
-                      _routeDrawController,
-                      _carPosition,
-                    ]),
-                    builder: (context, _) {
-                      final visiblePoints = _visibleRoutePoints;
-                      if (visiblePoints.length < 2)
-                        return const SizedBox.shrink();
-                      return PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: visiblePoints,
-                            color: const Color(0xFF0066FF),
-                            strokeWidth: 6,
-                            borderColor: dkLine(Colors.white),
-                            borderStrokeWidth: 2,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ValueListenableBuilder<LatLng?>(
-                  valueListenable: _carPosition,
-                  builder: (context, carPosition, _) => MarkerLayer(
-                    markers: _routeStart != null && _routeEnd != null
-                        ? [
-                            _routeMarker(_routeStart!, Colors.green, tr('А')),
-                            _routeMarker(_routeEnd!, Colors.red, tr('Б')),
-                            if (carPosition != null)
-                              Marker(
-                                point: carPosition,
-                                width: 48,
-                                height: 48,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: dkBg(Color(0xFF0066FF)),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: dkEdge(Colors.white),
-                                      width: 3,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.black38,
-                                        blurRadius: 5,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    AppIcons.local_taxi_rounded,
-                                    size: 28,
-                                    color: dkOn(Colors.white),
-                                  ),
+            ValueListenableBuilder<LatLng?>(
+              valueListenable: _carPosition,
+              builder: (context, carPosition, _) => MarkerLayer(
+                markers: _routeStart != null && _routeEnd != null
+                    ? [
+                        _routeMarker(_routeStart!, Colors.green, tr('А')),
+                        _routeMarker(_routeEnd!, Colors.red, tr('Б')),
+                        if (carPosition != null)
+                          Marker(
+                            point: carPosition,
+                            width: 48,
+                            height: 48,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: dkBg(Color(0xFF0066FF)),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: dkEdge(Colors.white),
+                                  width: 3,
                                 ),
-                              ),
-                          ]
-                        : [
-                            Marker(
-                              point: _selectedLocation,
-                              width: 54,
-                              height: 54,
-                              child: Icon(
-                                AppIcons.location_on_rounded,
-                                size: 54,
-                                color: dkFg(Color(0xFF0066FF)),
-                                shadows: [
-                                  Shadow(color: Colors.black38, blurRadius: 5),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black38,
+                                    blurRadius: 5,
+                                  ),
                                 ],
                               ),
+                              child: Icon(
+                                AppIcons.local_taxi_rounded,
+                                size: 28,
+                                color: dkOn(Colors.white),
+                              ),
                             ),
-                          ],
-                  ),
-                ),
-                const MapCredit(),
-              ],
-            );
-          },
+                          ),
+                      ]
+                    : [
+                        Marker(
+                          point: _selectedLocation,
+                          width: 54,
+                          height: 54,
+                          child: Icon(
+                            AppIcons.location_on_rounded,
+                            size: 54,
+                            color: dkFg(Color(0xFF0066FF)),
+                            shadows: [
+                              Shadow(color: Colors.black38, blurRadius: 5),
+                            ],
+                          ),
+                        ),
+                      ],
+              ),
+            ),
+            const MapCredit(),
+          ],
         ),
         // On top of the map itself; the panels below stay clear of it.
         const Positioned.fill(child: SnowLayer()),
@@ -11906,7 +11886,7 @@ class _DriverPhotoCollectionScreenState
                           flex: path == null ? 5 : 7,
                           child: path == null
                               ? Image.asset(
-                                  'assets/position${index + 1}.png',
+                                  dkAsset('assets/position${index + 1}.png'),
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => Icon(
                                     Icons.directions_car_filled_rounded,
@@ -12035,7 +12015,7 @@ class _BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = carBrandLogoAsset(brand);
-    if (path == null) return const _GenericCarIcon();
+    if (path == null) return const LogoPlate(child: _GenericCarIcon());
     final image = path.toLowerCase().endsWith('.svg')
         ? SvgPicture.asset(
             path,
@@ -12046,11 +12026,13 @@ class _BrandMark extends StatelessWidget {
         : Image.asset(
             path,
             fit: BoxFit.contain,
+            color: LogoPlate.pictureColor,
+            colorBlendMode: BlendMode.multiply,
             errorBuilder: (_, __, ___) => const _GenericCarIcon(),
           );
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 150),
-      child: KeyedSubtree(key: ValueKey(brand), child: image),
+      child: KeyedSubtree(key: ValueKey(brand), child: LogoPlate(child: image)),
     );
   }
 }
@@ -12383,9 +12365,10 @@ class _AppFieldState extends State<AppField> {
                 child: widget.logoBrand == null
                     ? const SizedBox.shrink()
                     : carBrandLogoAsset(widget.logoBrand!) == null
-                    ? const _GenericCarIcon()
+                    ? const LogoPlate(child: _GenericCarIcon())
                     : Padding(
-                        padding: const EdgeInsets.all(4),
+                        // The dark theme's plate has its own margin.
+                        padding: EdgeInsets.all(ThemeSetting.dark.value ? 0 : 4),
                         child: _BrandMark(brand: widget.logoBrand!),
                       ),
               ),
